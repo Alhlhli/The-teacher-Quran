@@ -1,0 +1,1035 @@
+/* ===================================================================
+   tasmi.css — واجهة التسميع والتعرف التلقائي على الصوت (Tilawa Engine)
+   تعتمد على متغيرات الثيمات الستة (--bg, --card-bg, --accent-gold...)
+   =================================================================== */
+
+/* زر التسميع الذكي في شريط الأدوات */
+.smart-tasmi-btn {
+  border-color: rgba(46, 204, 113, 0.5);
+  color: var(--text-primary);
+  gap: 5px;
+}
+
+.smart-tasmi-btn:hover {
+  border-color: var(--accent-green);
+}
+
+.smart-tasmi-btn.active,
+.smart-tasmi-btn.listening {
+  background-color: rgba(46, 204, 113, 0.16);
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+  box-shadow: 0 0 10px rgba(46, 204, 113, 0.25);
+}
+
+.tasmi-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--accent-green);
+  display: none;
+}
+
+.smart-tasmi-btn.listening .tasmi-live-dot {
+  display: inline-block;
+  animation: pulseRecord 1.1s infinite;
+}
+
+/* الشريط المصغّر العائم عند تفعيل التسميع أثناء تصفح المصحف أو التفسير */
+.tasmi-live-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: linear-gradient(90deg, rgba(46, 204, 113, 0.14), rgba(245, 197, 24, 0.1));
+  border-bottom: 1px solid var(--accent-green);
+  font-size: 0.8rem;
+  flex-wrap: wrap;
+}
+
+.tasmi-banner-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.tasmi-banner-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  flex: 0 0 auto;
+  animation: pulseRecord 1s infinite;
+}
+
+.tasmi-banner-text {
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tasmi-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.tasmi-banner-badge {
+  background: rgba(231, 76, 60, 0.18);
+  color: #e74c3c;
+  border: 1px solid rgba(231, 76, 60, 0.45);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-weight: 700;
+  font-size: 0.74rem;
+}
+
+.tasmi-banner-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--card-border);
+  background: var(--btn-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tasmi-banner-btn.stop {
+  background: rgba(231, 76, 60, 0.18);
+  border-color: rgba(231, 76, 60, 0.55);
+  color: #e74c3c;
+}
+
+/* محتوى تبويب التسميع */
+.tasmi-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 4px 18px;
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+.tasmi-mode-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 4px;
+}
+
+.tasmi-mode-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.tasmi-mode-btn:hover {
+  color: var(--text-primary);
+  background: var(--btn-hover);
+}
+
+.tasmi-mode-btn.active {
+  background: var(--card-selected);
+  border-color: var(--card-selected-border);
+  color: var(--accent-gold);
+}
+
+.tasmi-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tasmi-alert {
+  background: rgba(243, 156, 18, 0.14);
+  border: 1px solid rgba(243, 156, 18, 0.45);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+.tasmi-alert.error {
+  background: rgba(231, 76, 60, 0.14);
+  border-color: rgba(231, 76, 60, 0.45);
+}
+
+.tasmi-alert code {
+  background: var(--toolbar-bg);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  direction: ltr;
+  display: inline-block;
+}
+
+/* إعداد المقطع للتسميع */
+.tasmi-passage-grid {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.4fr) repeat(2, minmax(85px, 0.8fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.tasmi-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tasmi-field label {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.tasmi-select,
+.tasmi-input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  background: var(--toolbar-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+}
+
+.tasmi-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tasmi-chip-btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background: var(--btn-bg);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tasmi-chip-btn:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.tasmi-toggles-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+.tasmi-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.83rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.tasmi-check-label input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent-gold);
+}
+
+/* شريط التحكم الرئيسي ومؤشر الصوت */
+.tasmi-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tasmi-primary-btn {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--accent-green);
+  background: linear-gradient(135deg, rgba(46, 204, 113, 0.22), rgba(46, 204, 113, 0.1));
+  color: var(--accent-green);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all var(--transition-fast);
+}
+
+.tasmi-primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(46, 204, 113, 0.25);
+}
+
+.tasmi-primary-btn.is-listening {
+  border-color: #e74c3c;
+  background: linear-gradient(135deg, rgba(231, 76, 60, 0.24), rgba(231, 76, 60, 0.12));
+  color: #e74c3c;
+}
+
+.tasmi-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tasmi-secondary-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--card-border);
+  background: var(--btn-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tasmi-secondary-btn:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.tasmi-status-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  flex-wrap: wrap;
+}
+
+.tasmi-state-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-secondary);
+}
+
+.tasmi-state-pill.state-locked {
+  background: rgba(46, 204, 113, 0.16);
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+.tasmi-state-pill.state-acquiring,
+.tasmi-state-pill.state-ambiguous {
+  background: rgba(245, 197, 24, 0.15);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.tasmi-state-pill.state-lost {
+  background: rgba(231, 76, 60, 0.15);
+  border-color: #e74c3c;
+  color: #e74c3c;
+}
+
+.tasmi-timer {
+  font-family: monospace;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tasmi-meter-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+}
+
+.tasmi-meter-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-green), var(--accent-gold));
+  transition: width 80ms linear;
+}
+
+/* شريط تقدم تحميل النموذج */
+.tasmi-download-box {
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tasmi-download-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.tasmi-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+}
+
+.tasmi-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent-gold), var(--accent-green));
+  transition: width 150ms ease;
+}
+
+/* منصة عرض الآية المباشرة */
+.tasmi-stage-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--card-border);
+  padding-bottom: 8px;
+}
+
+.tasmi-stage-place {
+  font-weight: 700;
+  color: var(--accent-gold);
+  font-size: 0.95rem;
+}
+
+.tasmi-stage-hint {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.tasmi-verse-display {
+  font-family: "Amiri Quran", "KFGQPC Uthmanic Script HAFS", "Amiri", serif;
+  font-size: 1.75rem;
+  line-height: 2.35;
+  text-align: center;
+  direction: rtl;
+  padding: 10px 6px;
+  min-height: 82px;
+  word-spacing: 0.12em;
+}
+
+.tasmi-w {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 2px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, filter 0.2s ease, opacity 0.2s ease;
+}
+
+.tasmi-w:hover {
+  background: rgba(245, 197, 24, 0.16);
+}
+
+.tasmi-w.tasmi-w-said {
+  color: var(--accent-green);
+}
+
+.tasmi-w.tasmi-w-current {
+  background: rgba(245, 197, 24, 0.26);
+  color: var(--accent-gold);
+  border-bottom: 2.5px solid var(--accent-gold);
+}
+
+[data-theme="pearlLight"] .tasmi-w.tasmi-w-current,
+[data-theme="calmBeige"] .tasmi-w.tasmi-w-current {
+  color: #8b5704;
+  border-bottom-color: #8b5704;
+}
+
+:root {
+  --tasmi-mask-blur: 8px;
+  --tasmi-mask-opacity: 0.25;
+}
+
+.tasmi-w.tasmi-w-masked,
+.tasmi-ayah-badge.tasmi-w-masked {
+  filter: blur(var(--tasmi-mask-blur));
+  opacity: var(--tasmi-mask-opacity);
+  user-select: none;
+  cursor: pointer;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+
+@media (hover: hover) {
+  .tasmi-w.tasmi-w-masked:hover,
+  .tasmi-ayah-badge.tasmi-w-masked:hover {
+    filter: blur(calc(var(--tasmi-mask-blur) * 0.35));
+    opacity: calc(var(--tasmi-mask-opacity) + 0.35);
+  }
+}
+
+.tasmi-w.tasmi-w-mark {
+  background: rgba(231, 76, 60, 0.18);
+  border-bottom: 2.5px dashed #e74c3c;
+  filter: none !important;
+  opacity: 1 !important;
+}
+
+.tasmi-w.tasmi-w-mark[data-error-class="wrong_word"] {
+  background: rgba(243, 156, 18, 0.22);
+  border-bottom-color: #f39c12;
+}
+
+.tasmi-w.tasmi-w-mark[data-error-class="added_word"] {
+  background: rgba(155, 89, 182, 0.22);
+  border-bottom-color: #9b59b6;
+}
+
+.tasmi-w.tasmi-w-qcf4 {
+  padding: 0.04em 0.06em;
+  margin: 0;
+  font-size: 1.95rem;
+  line-height: 2.15;
+}
+
+.tasmi-ayah-badge {
+  font-family: var(--font-family);
+  font-size: 0.9rem;
+  color: var(--accent-gold);
+  padding: 0 6px;
+}
+
+.tasmi-ayah-badge.tasmi-ayah-badge-qcf4 {
+  font-size: 1.55rem;
+  margin: 0 0.12em;
+  padding: 0 2px;
+}
+
+/* تمييز الأخطاء وإخفاء النص وأرقام الآيات داخل عارض الرسم العثماني نفسه */
+.quran-word.tasmi-masked-word,
+.verse-sign.tasmi-masked-word {
+  filter: blur(var(--tasmi-mask-blur));
+  opacity: var(--tasmi-mask-opacity);
+  cursor: pointer;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+
+@media (hover: hover) {
+  .quran-word.tasmi-masked-word:hover,
+  .verse-sign.tasmi-masked-word:hover {
+    filter: blur(calc(var(--tasmi-mask-blur) * 0.35));
+    opacity: calc(var(--tasmi-mask-opacity) + 0.35);
+  }
+}
+
+.quran-word.tasmi-mistake {
+  background-color: rgba(231, 76, 60, 0.22) !important;
+  border-bottom: 2.5px dashed #e74c3c !important;
+  filter: none !important;
+  opacity: 1 !important;
+}
+
+.quran-word.tasmi-mistake[data-tasmi-error="wrong_word"] {
+  background-color: rgba(243, 156, 18, 0.24) !important;
+  border-bottom-color: #f39c12 !important;
+}
+
+.quran-word.tasmi-mistake[data-tasmi-error="added_word"] {
+  background-color: rgba(155, 89, 182, 0.24) !important;
+  border-bottom-color: #9b59b6 !important;
+}
+
+/* قائمة الأخطاء والملخص */
+.tasmi-section-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tasmi-mistakes-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tasmi-mistake-item {
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-inline-start: 4px solid #e74c3c;
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tasmi-mistake-item[data-class="wrong_word"] {
+  border-inline-start-color: #f39c12;
+}
+
+.tasmi-mistake-item[data-class="added_word"] {
+  border-inline-start-color: #9b59b6;
+}
+
+.tasmi-mistake-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.tasmi-mistake-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+}
+
+.tasmi-error-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(231, 76, 60, 0.16);
+  color: #e74c3c;
+}
+
+.tasmi-mistake-item[data-class="wrong_word"] .tasmi-error-tag {
+  background: rgba(243, 156, 18, 0.18);
+  color: #d35400;
+}
+
+.tasmi-mistake-item[data-class="added_word"] .tasmi-error-tag {
+  background: rgba(155, 89, 182, 0.18);
+  color: #8e44ad;
+}
+
+.tasmi-mistake-word {
+  font-family: "Amiri Quran", "Amiri", serif;
+  font-size: 1.05rem;
+  color: var(--accent-gold);
+}
+
+.tasmi-mistake-desc {
+  font-size: 0.77rem;
+  color: var(--text-secondary);
+}
+
+.tasmi-mistake-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tasmi-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tasmi-stat-box {
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  text-align: center;
+}
+
+.tasmi-stat-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+.tasmi-stat-lbl {
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
+.tasmi-details {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+}
+
+.tasmi-details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.84rem;
+  color: var(--text-primary);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tasmi-details > summary::after {
+  content: "⌄";
+  color: var(--text-secondary);
+}
+
+.tasmi-details[open] > summary {
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.tasmi-details[open] > summary::after {
+  content: "⌃";
+}
+
+.tasmi-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+
+.tasmi-footer-note {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.tasmi-footer-note a {
+  color: var(--accent-gold);
+  text-decoration: none;
+}
+
+.tasmi-footer-note a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 640px) {
+  .tasmi-passage-grid,
+  .tasmi-options-grid,
+  .tasmi-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tasmi-verse-display {
+    font-size: 1.45rem;
+    line-height: 2.15;
+  }
+}
+
+/* شريط التسميع المباشر داخل المصحف (الرسم العثماني / QCF4) */
+.mushaf-tasmi-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+}
+
+.mushaf-tasmi-bar.mtb-pulse {
+  box-shadow: 0 0 0 2px var(--accent-gold), 0 6px 18px rgba(245, 197, 24, 0.25);
+}
+
+.mtb-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mtb-modes {
+  display: inline-flex;
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.mtb-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mtb-mode-btn.active {
+  background: var(--btn-bg);
+  color: var(--accent-gold);
+}
+
+.mtb-mode-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mtb-start-btn {
+  border: 1px solid var(--accent-green);
+  background: linear-gradient(135deg, rgba(46, 204, 113, 0.2), rgba(46, 204, 113, 0.1));
+  color: var(--accent-green);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mtb-start-btn.is-listening {
+  border-color: #e74c3c;
+  background: linear-gradient(135deg, rgba(231, 76, 60, 0.22), rgba(231, 76, 60, 0.1));
+  color: #e74c3c;
+}
+
+.mtb-start-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+[data-theme="pearlLight"] .mtb-start-btn,
+[data-theme="calmBeige"] .mtb-start-btn {
+  color: #196f3d;
+}
+
+[data-theme="pearlLight"] .mtb-start-btn.is-listening,
+[data-theme="calmBeige"] .mtb-start-btn.is-listening {
+  color: #b03a2e;
+}
+
+.mtb-chip-btn {
+  border: 1px solid var(--card-border);
+  background: var(--btn-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mtb-chip-btn:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.mtb-pill {
+  margin-inline-start: auto;
+  font-size: 0.72rem;
+  padding: 2px 8px;
+}
+
+.mtb-timer {
+  font-size: 0.78rem;
+}
+
+.mtb-check {
+  font-size: 0.75rem;
+}
+
+.mtb-place {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  margin-inline-start: auto;
+}
+
+.mtb-badge-btn {
+  border: 1px solid rgba(231, 76, 60, 0.45);
+  background: rgba(231, 76, 60, 0.16);
+  color: #e74c3c;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.mtb-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  font-size: 0.76rem;
+  color: var(--text-primary);
+}
+
+.quran-word.tasmi-masked-word {
+  cursor: pointer;
+}
+
+/* تحكم نسبة التظليل وشريط التلاوة البديل لشريط التشغيل وقت التسميع */
+.mtb-mask-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.mtb-mask-lbl {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mtb-range {
+  width: 66px;
+  accent-color: var(--accent-gold);
+  cursor: pointer;
+  margin: 0;
+}
+
+.mtb-mask-pct {
+  font-weight: 800;
+  font-size: 0.72rem;
+  color: var(--accent-gold);
+  min-width: 30px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tasmi-mask-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tasmi-mask-row .mtb-range {
+  width: 110px;
+}
+
+.player-island-wrapper.is-tasmi-active > #playerIsland {
+  display: none !important;
+}
+
+.player-island-wrapper.is-tasmi-active > #tasmiRecitationIsland {
+  display: flex !important;
+}
+
+.tasmi-recitation-island {
+  border-color: rgba(46, 204, 113, 0.55);
+  gap: 6px;
+}
+
+.tasmi-island-meter-row {
+  height: auto;
+  min-height: 22px;
+}
+
+.tasmi-island-meter {
+  flex: 1;
+  min-width: 80px;
+  height: 8px;
+}
+
+.tasmi-island-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tasmi-island-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+.tasmi-island-mask .mtb-range {
+  width: 58px;
+}
+
+@media (max-width: 640px) {
+  .tasmi-island-controls-row {
+    gap: 6px;
+  }
+
+  .tasmi-island-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .tasmi-island-mask .mtb-range {
+    width: 50px;
+  }
+}

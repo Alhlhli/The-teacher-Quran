@@ -11,8 +11,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
-  <title>المصحف المعلم - جزء عم</title>
-  <meta name="description" content="المصحف المعلم لجزء عم كاملاً (37 سورة) مع سورة الفاتحة بتسعة من كبار القراء المعلمين، تلاوات تعليمية مكررة، عارض المصحف الشريف والتفسير، تسجيل التلاوة، وإحصائيات الحفظ.">
+  <title>المصحف المعلم - القرآن الكريم كاملاً</title>
+  <meta name="description" content="المصحف المعلم للقرآن الكريم كاملاً (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة وعارض المصحف الشريف والتفسير والتسميع الذكي.">
   <link rel="icon" type="image/x-icon" href="3ama.ico">
   <link rel="manifest" href="manifest.webmanifest">
   
@@ -22,9 +22,11 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"></noscript>
   
-  <link rel="stylesheet" href="style.css?v=2.7.5">
-  <link rel="stylesheet" href="tajweed-fonts.css?v=2.7.5">
-  <link rel="stylesheet" href="ux-enhancements.css?v=2.7.5">
+  <link rel="stylesheet" href="style.css?v=3.0.2">
+  <link rel="stylesheet" href="qcf4-fonts.css?v=3.0.2">
+  <link rel="stylesheet" href="tajweed-fonts.css?v=3.0.2">
+  <link rel="stylesheet" href="ux-enhancements.css?v=3.0.2">
+  <link rel="stylesheet" href="tasmi.css?v=3.0.2">
 </head>
 <body>
   <div id="appContainer" class="app-container" data-mobile-view="surahs">
@@ -61,8 +63,8 @@
         <div class="header-branding">
           <img src="3ama.ico" alt="Icon" class="app-icon" onerror="this.style.display='none'">
           <div class="header-titles">
-            <h1 class="app-title" id="appTitle">المصحف المعلم - جزء عم</h1>
-            <p class="app-subtitle" id="appSubtitle">تلاوات تعليمية مكررة لترسيخ الحفظ والتدبر | 37 سورة + الفاتحة</p>
+            <h1 class="app-title" id="appTitle">المصحف المعلم - القرآن الكريم</h1>
+            <p class="app-subtitle" id="appSubtitle">تلاوات تعليمية لترسيخ الحفظ والتدبر | جميع السور (114 سورة) وفق المتاح لكل قارئ</p>
           </div>
         </div>
 
@@ -132,7 +134,7 @@
       <div class="toolbar-content">
         <!-- Selection Mode Buttons & Reading Mode -->
         <div class="toolbar-group tb-chips">
-          <button type="button" class="tool-btn" id="btnSelectAll" title="تحديد جميع سور جزء عم (Ctrl+A)">
+          <button type="button" class="tool-btn" id="btnSelectAll" title="تحديد جميع السور (Ctrl+A)">
             <span id="lblSelectAll">☑ اختيار الكل</span>
           </button>
           <button type="button" class="tool-btn" id="btnMultiSelect" title="نمط الاختيار المتعدد (Ctrl+2)">
@@ -158,8 +160,13 @@
           </button>
         </div>
 
-        <!-- Student Voice Recording Practice -->
+        <!-- Student Voice Recording Practice & Smart Tasmi -->
         <div class="toolbar-group voice-practice-group" id="voicePracticeGroup">
+          <button type="button" class="tool-btn smart-tasmi-btn" id="btnSmartTasmi" title="التسميع والتعرف التلقائي على الصوت بالذكاء الاصطناعي محلياً (Tilawa)">
+            <span class="tasmi-live-dot" id="tasmiLiveDot"></span>
+            <span id="lblSmartTasmi">🎯 التسميع الذكي</span>
+          </button>
+
           <button type="button" class="tool-btn record-voice-btn" id="btnRecordVoice" title="تسجيل صوت الطالب لمقارنته بالقارئ المعلم">
             <span class="record-dot" id="recordDot"></span>
             <span id="lblRecordVoice">🎙 تسجيل التلاوة</span>
@@ -178,7 +185,7 @@
         <div class="toolbar-group tb-primary">
           <button type="button" class="action-btn-main" id="btnPlayMain">
             <span class="play-icon">▶</span>
-            <span id="lblPlayMain">تشغيل جزء عم كاملاً</span>
+            <span id="lblPlayMain">تشغيل السور المتوفرة للقارئ</span>
           </button>
 
           <!-- Favorites Filter Toggle -->
@@ -231,8 +238,23 @@
     </div>
 
 <main class="cards-viewport" id="cardsViewport">
+        <!-- شريط اختيار نطاق العرض السريع: المصحف كامل / جزء محدد / أجزاء محددة / نطاق سور -->
+        <div class="view-scope-bar" id="viewScopeBar">
+          <div class="scope-pills-group" role="group" aria-label="نطاق العرض">
+            <button type="button" class="scope-pill active" data-scope="all" id="btnScopeAll">📖 المصحف كاملاً</button>
+            <button type="button" class="scope-pill" data-scope="single_juz" id="btnScopeSingleJuz">🔖 جزء محدد</button>
+            <button type="button" class="scope-pill" data-scope="multi_juz" id="btnScopeMultiJuz">🧩 أجزاء محددة</button>
+            <button type="button" class="scope-pill" data-scope="surah_range" id="btnScopeRange">📑 نطاق سور</button>
+          </div>
+          <div class="scope-inline-controls">
+            <select id="selQuickJuz" class="scope-inline-select" style="display: none;" title="اختر الجزء لعرضه"></select>
+            <button type="button" class="scope-config-btn" id="btnOpenScopeSettings" style="display: none;">⚙️ تحديد الأجزاء</button>
+            <span class="scope-summary-badge" id="lblScopeBadge">المصحف كاملاً • 114 سورة</span>
+          </div>
+        </div>
+
         <div class="cards-grid" id="cardsGrid">
-          <!-- 37 Surah Cards + Al-Fatihah rendered dynamically by JS -->
+          <!-- Surah Cards rendered dynamically by JS -->
         </div>
 
         <!-- 6. Bottom Floating Player Island (شريط المشغل تحت منتصف البطاقات فقط دون تغطية المصحف) -->
@@ -307,6 +329,37 @@
 
             </div>
           </section>
+
+          <!-- شريط التلاوة والتسميع (يحلّ محل شريط التشغيل وقت التسميع) -->
+          <section class="player-island tasmi-recitation-island" id="tasmiRecitationIsland" aria-label="شريط التسميع والتلاوة المباشر" style="display: none;">
+            <div class="player-seek-row tasmi-island-meter-row">
+              <span class="time-label tasmi-island-timer" id="lblTasmiIslandTimer">00:00</span>
+              <div class="tasmi-meter-track tasmi-island-meter" title="مستوى صوت الميكروفون">
+                <div class="tasmi-meter-fill" id="tasmiIslandMeterFill"></div>
+              </div>
+              <span class="tasmi-state-pill" id="lblTasmiIslandState">جاري التعرّف…</span>
+            </div>
+            <div class="player-controls-row tasmi-island-controls-row">
+              <div class="player-info-box">
+                <div class="now-playing-title" id="lblTasmiIslandPlace">جاري التسميع…</div>
+                <div class="now-playing-reciter" id="lblTasmiIslandMode">تلاوة وتسميع مباشر بالذكاء الاصطناعي</div>
+              </div>
+              <div class="tasmi-island-actions">
+                <button type="button" class="mtb-chip-btn" id="btnTasmiIslandHint" style="display: none;">👁️ تلميح</button>
+                <button type="button" class="mtb-badge-btn" id="btnTasmiIslandMistakes" style="display: none;">0 تنبيهات</button>
+                <label class="mtb-mask-control tasmi-island-mask" id="wrapTasmiIslandMask">
+                  <input type="checkbox" id="chkTasmiIslandHide" checked title="إخفاء النص">
+                  <span class="mtb-mask-lbl" id="lblTasmiIslandMask">تظليل</span>
+                  <input type="range" id="rngTasmiIslandMask" class="mtb-range" min="10" max="100" step="5" value="80" aria-label="نسبة التظليل">
+                  <span class="mtb-mask-pct" id="lblTasmiIslandMaskPct">80%</span>
+                </label>
+                <button type="button" class="mtb-chip-btn" id="btnTasmiIslandOpen">⚙️ التفاصيل</button>
+                <button type="button" class="mtb-start-btn is-listening" id="btnTasmiIslandStop">
+                  <span id="lblTasmiIslandStop">⏹ إنهاء التسميع</span>
+                </button>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
       </div>
@@ -321,12 +374,27 @@
           <div class="mushaf-tabs" role="tablist">
             <button type="button" class="mushaf-tab" data-tab="image" id="tabMushafImage">🖼️ صفحة المصحف</button>
             <button type="button" class="mushaf-tab active" data-tab="text" id="tabMushafText">📜 الرسم العثماني</button>
+            <button type="button" class="mushaf-tab" data-tab="tasmi" id="tabMushafTasmi">🎤 التسميع</button>
             <button type="button" class="mushaf-tab" data-tab="info" id="tabMushafInfo">ℹ️ مقاصد السورة</button>
             <button type="button" class="mushaf-tab" data-tab="tafsir" id="tabMushafTafsir">📚 التفاسير</button>
             <button type="button" class="mushaf-tab" data-tab="mindmap" id="tabMushafMindmap">📚 الموسوعات</button>
           </div>
           <!-- Maximize / Toggle full width button instead of close button (always visible) -->
           <button type="button" class="mushaf-panel-expand" id="btnMaximizeMushaf" title="تكبير / استعادة عرض نافذة المصحف">⛶</button>
+        </div>
+
+        <!-- شريط التسميع الحي المصغر (يظهر أثناء الاستماع عند فتح تبويب آخر) -->
+        <div class="tasmi-live-banner" id="tasmiLiveBanner" style="display: none;">
+          <div class="tasmi-banner-info">
+            <span class="tasmi-banner-dot"></span>
+            <span class="tasmi-banner-text" id="lblTasmiBannerPlace">جاري الاستماع...</span>
+          </div>
+          <div class="tasmi-banner-actions">
+            <span class="tasmi-banner-badge" id="lblTasmiBannerMistakes" style="display: none;">0 تنبيهات</span>
+            <button type="button" class="tasmi-banner-btn" id="btnTasmiBannerHint" style="display: none;">👁️ تلميح</button>
+            <button type="button" class="tasmi-banner-btn" id="btnTasmiBannerOpen">🎤 التسميع</button>
+            <button type="button" class="tasmi-banner-btn stop" id="btnTasmiBannerStop">⏹ إيقاف</button>
+          </div>
         </div>
 
         <!-- Sub Toolbar: Page Navigation / Zoom / Source Picker / Font Family -->
@@ -374,6 +442,7 @@
           <button type="button" class="page-nav-btn" id="btnQuickPrevVerse" title="الآية السابقة">◀ السابقة</button>
           <button type="button" class="page-nav-btn" id="btnQuickNextVerse" title="الآية التالية">التالية ▶</button>
           <button type="button" class="page-nav-btn quicknav-switch" id="btnQuickSwitch">📚 تفسير الآية</button>
+          <button type="button" class="page-nav-btn quicknav-sync" id="btnQuickSyncMode" title="تبديل نمط المزامنة الصوتية (بالكلمة أو بالآية)">🔄 بالكلمة</button>
           <button type="button" class="page-nav-btn quicknav-follow" id="btnQuickFollow" title="العودة إلى موضع التلاوة الحالي" style="display: none;">🎯 تتبع التلاوة</button>
         </div>
 
@@ -393,6 +462,59 @@
 
           <!-- Tab 2: Quran Uthmani Text View -->
           <div class="mushaf-tab-content active" id="contentMushafText">
+            <!-- شريط التسميع المباشر داخل المصحف -->
+            <div class="mushaf-tasmi-bar" id="mushafTasmiBar">
+              <div class="mtb-row mtb-main">
+                <div class="mtb-modes" role="group" aria-label="نمط التسميع في المصحف">
+                  <button type="button" class="mtb-mode-btn active" id="btnMushafTasmiModeMem">📖 تسميع</button>
+                  <button type="button" class="mtb-mode-btn" id="btnMushafTasmiModeFree">🎙️ تعرّف حر</button>
+                </div>
+                <button type="button" class="mtb-start-btn" id="btnMushafTasmiStartStop">
+                  <span id="lblMushafTasmiStartStop">🎙️ ابدأ التسميع</span>
+                </button>
+                <button type="button" class="mtb-chip-btn" id="btnMushafTasmiHint" style="display: none;">👁️ تلميح</button>
+                <span class="tasmi-state-pill mtb-pill" id="lblMushafTasmiState">جاهز</span>
+                <span class="tasmi-timer mtb-timer" id="lblMushafTasmiTimer">00:00</span>
+              </div>
+              <div class="mtb-row mtb-options">
+                <label class="tasmi-check-label mtb-check" id="wrapMushafTasmiHide">
+                  <input type="checkbox" id="chkMushafTasmiHide" checked>
+                  <span id="lblMushafTasmiHide">🙈 إخفاء النص</span>
+                </label>
+                <label class="mtb-mask-control" id="wrapMushafTasmiMask">
+                  <span class="mtb-mask-lbl" id="lblMushafTasmiMask">التظليل</span>
+                  <input type="range" id="rngMushafTasmiMask" class="mtb-range" min="10" max="100" step="5" value="80" aria-label="نسبة التظليل">
+                  <span class="mtb-mask-pct" id="lblMushafTasmiMaskPct">80%</span>
+                </label>
+                <label class="tasmi-check-label mtb-check" id="wrapMushafTasmiCont">
+                  <input type="checkbox" id="chkMushafTasmiCont" checked>
+                  <span id="lblMushafTasmiCont">⏭ السورة التالية</span>
+                </label>
+                <span class="mtb-place" id="lblMushafTasmiPlace" style="display: none;"></span>
+                <button type="button" class="mtb-badge-btn" id="btnMushafTasmiMistakes" style="display: none;">0 تنبيهات</button>
+                <button type="button" class="mtb-chip-btn" id="btnMushafTasmiDetails" title="فتح تفاصيل التسميع والإعدادات المتقدمة">⚙️ التفاصيل</button>
+              </div>
+              <div class="mtb-meter-wrap" id="mushafTasmiMeterWrap" style="display: none;">
+                <div class="tasmi-meter-track">
+                  <div class="tasmi-meter-fill" id="mushafTasmiMeterFill"></div>
+                </div>
+              </div>
+              <div class="tasmi-download-box mtb-download" id="mushafTasmiDownloadBox" style="display: none;">
+                <div class="tasmi-download-head">
+                  <span id="lblMushafTasmiDownloadMsg">جاري تجهيز محرك التسميع...</span>
+                  <strong id="lblMushafTasmiDownloadPct">0%</strong>
+                  <button type="button" class="tasmi-chip-btn" id="btnMushafTasmiCancelLoad">✕ إلغاء</button>
+                </div>
+                <div class="tasmi-progress-track">
+                  <div class="tasmi-progress-fill" id="mushafTasmiLoadProgressFill"></div>
+                </div>
+              </div>
+              <div class="tasmi-alert error mtb-error" id="mushafTasmiErrorBox" style="display: none;"></div>
+              <div class="mtb-result" id="mushafTasmiResultBox" style="display: none;">
+                <span id="lblMushafTasmiResult"></span>
+                <button type="button" class="tasmi-chip-btn" id="btnMushafTasmiOpenReport">📊 التقرير</button>
+              </div>
+            </div>
             <div class="quran-text-header" id="quranTextHeader">
               <div class="surah-vocalized-title" id="lblTextSurahTitle">سُورَةُ النَّبَإِ</div>
               <div class="basmala-text" id="lblBasmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
@@ -428,15 +550,226 @@
             </div>
           </div>
 
+          <!-- Tab 2b: Smart Tasmi & Automatic Voice Recognition (Tilawa) -->
+          <div class="mushaf-tab-content" id="contentMushafTasmi">
+            <div class="tasmi-panel" id="tasmiPanel">
+              <!-- تحذير السياق غير الآمن (عند الفتح عبر file://) -->
+              <div class="tasmi-alert" id="tasmiInsecureNotice" style="display: none;"></div>
+
+              <!-- اختيار النمط: تسميع محدد أم تعرف تلقائي حر -->
+              <div class="tasmi-mode-switch" role="tablist" aria-label="نمط التسميع">
+                <button type="button" class="tasmi-mode-btn active" id="btnTasmiModeMemorize" data-tasmi-mode="memorization">📖 تسميع محدد (اختبار الحفظ)</button>
+                <button type="button" class="tasmi-mode-btn" id="btnTasmiModeFree" data-tasmi-mode="free">🎙️ تعرف تلقائي حر (تلاوة مفتوحة)</button>
+              </div>
+
+              <!-- إعداد المقطع في وضع التسميع المحدد -->
+              <div class="tasmi-card" id="tasmiPassageCard">
+                <div class="tasmi-passage-grid">
+                  <div class="tasmi-field">
+                    <label for="selTasmiSurah" id="lblTasmiSurah">السورة:</label>
+                    <select id="selTasmiSurah" class="tasmi-select"></select>
+                  </div>
+                  <div class="tasmi-field">
+                    <label for="inpTasmiFrom" id="lblTasmiFrom">من آية:</label>
+                    <input type="number" id="inpTasmiFrom" class="tasmi-input" min="1" value="1">
+                  </div>
+                  <div class="tasmi-field">
+                    <label for="inpTasmiTo" id="lblTasmiTo">إلى آية:</label>
+                    <input type="number" id="inpTasmiTo" class="tasmi-input" min="1" value="7">
+                  </div>
+                </div>
+                <div class="tasmi-presets-row">
+                  <button type="button" class="tasmi-chip-btn" id="btnTasmiPresetFull">📄 السورة كاملة</button>
+                  <button type="button" class="tasmi-chip-btn" id="btnTasmiPresetFromActive">📌 من الآية الحالية للنهاية</button>
+                  <button type="button" class="tasmi-chip-btn" id="btnTasmiPresetCurrentAyah">🎯 الآية الحالية فقط</button>
+                </div>
+                <div class="tasmi-toggles-row">
+                  <label class="tasmi-check-label">
+                    <input type="checkbox" id="chkTasmiContinueNext" checked>
+                    <span id="lblTasmiContinueNext">🔁 استمرار التسميع تلقائياً للسورة التالية</span>
+                  </label>
+                  <label class="tasmi-check-label">
+                    <input type="checkbox" id="chkTasmiSyncMushaf" checked>
+                    <span id="lblTasmiSyncMushaf">🔄 تتبع ومزامنة صفحة المصحف تلقائياً</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- خيار المزامنة التلقائية في وضع التعرف الحر -->
+              <div class="tasmi-card" id="tasmiFreeCard" style="display: none;">
+                <p class="tasmi-stage-hint" id="lblTasmiFreeHint">ابدأ بالتلاوة من أي سورة في القرآن الكريم، وسيتعرّف المحرك تلقائياً على السورة والآية ويتتبّع قراءتك كلمة بكلمة محلياً دون رفع الصوت.</p>
+                <div class="tasmi-toggles-row">
+                  <label class="tasmi-check-label">
+                    <input type="checkbox" id="chkTasmiFreeSyncMushaf" checked>
+                    <span id="lblTasmiFreeSyncMushaf">🔄 فتح السورة والآية المتعرَّف عليها في عارض المصحف تلقائياً</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- أزرار التحكم ومؤشر الصوت والحالة -->
+              <div class="tasmi-card">
+                <div class="tasmi-controls-row">
+                  <button type="button" class="tasmi-primary-btn" id="btnTasmiStartStop">
+                    <span id="lblTasmiStartStop">🎙️ ابدأ التسميع</span>
+                  </button>
+                  <button type="button" class="tasmi-secondary-btn" id="btnTasmiHint" style="display: none;">
+                    <span id="lblTasmiHint">👁️ تلميح الكلمة</span>
+                  </button>
+                  <button type="button" class="tasmi-secondary-btn" id="btnTasmiJumpMushaf" style="display: none;">
+                    <span id="lblTasmiJumpMushaf">📜 عرض في المصحف</span>
+                  </button>
+                  <div class="tasmi-status-meta">
+                    <span class="tasmi-timer" id="lblTasmiTimer">00:00</span>
+                    <span class="tasmi-state-pill" id="lblTasmiState">جاهز</span>
+                  </div>
+                </div>
+
+                <!-- مؤشر مستوى الصوت الحي -->
+                <div class="tasmi-meter-track" title="مستوى صوت الميكروفون">
+                  <div class="tasmi-meter-fill" id="tasmiMeterFill"></div>
+                </div>
+
+                <div class="tasmi-toggles-row">
+                  <label class="tasmi-check-label">
+                    <input type="checkbox" id="chkTasmiHideText" checked>
+                    <span id="lblTasmiHideText">🙈 إخفاء وتظليل الآيات أثناء التسميع والتعرّف التلقائي</span>
+                  </label>
+                  <div class="tasmi-mask-row" id="wrapTasmiMask">
+                    <label for="rngTasmiMask" class="mtb-mask-lbl" id="lblTasmiMask">نسبة التظليل:</label>
+                    <input type="range" id="rngTasmiMask" class="mtb-range" min="10" max="100" step="5" value="80">
+                    <span class="mtb-mask-pct" id="lblTasmiMaskPct">80%</span>
+                  </div>
+                  <label class="tasmi-check-label">
+                    <input type="checkbox" id="chkTasmiAutoShowMushaf" checked>
+                    <span id="lblTasmiAutoShowMushaf">📜 إظهار الكلمة مباشرة على مصحف QCF4 أثناء التسميع</span>
+                  </label>
+                </div>
+
+                <!-- شريط تقدم تحميل النموذج -->
+                <div class="tasmi-download-box" id="tasmiDownloadBox" style="display: none;">
+                  <div class="tasmi-download-head">
+                    <span id="lblTasmiDownloadMsg">جاري تجهيز محرك التسميع...</span>
+                    <strong id="lblTasmiDownloadPct">0%</strong>
+                    <button type="button" class="tasmi-chip-btn" id="btnTasmiCancelLoad">✕ إلغاء</button>
+                  </div>
+                  <div class="tasmi-progress-track">
+                    <div class="tasmi-progress-fill" id="tasmiLoadProgressFill"></div>
+                  </div>
+                </div>
+
+                <!-- تنبيه خطأ أثناء التحميل أو الميكروفون -->
+                <div class="tasmi-alert error" id="tasmiErrorBox" style="display: none;"></div>
+              </div>
+
+              <!-- منصة عرض الآية الحالية والكلمات والتنبيهات -->
+              <div class="tasmi-card" id="tasmiStageCard">
+                <div class="tasmi-stage-header">
+                  <span class="tasmi-stage-place" id="lblTasmiStagePlace">في انتظار البدء</span>
+                  <span class="tasmi-stage-hint" id="lblTasmiStageHint">اضغط «ابدأ التسميع» ثم اقرأ بصوت واضح.</span>
+                </div>
+                <div class="tasmi-verse-display" id="tasmiVerseDisplay" dir="rtl" lang="ar"></div>
+              </div>
+
+              <!-- ملخص الجلسة بعد الإيقاف -->
+              <div class="tasmi-card" id="tasmiSummaryCard" style="display: none;">
+                <div class="tasmi-section-title">
+                  <span id="lblTasmiSummaryTitle">📊 ملخص جلسة التسميع</span>
+                  <button type="button" class="tasmi-chip-btn" id="btnTasmiRestart">🔁 تسميع مرة أخرى</button>
+                </div>
+                <div class="tasmi-summary-grid">
+                  <div class="tasmi-stat-box">
+                    <div class="tasmi-stat-val" id="valTasmiAyahsCount">0</div>
+                    <div class="tasmi-stat-lbl" id="lblTasmiAyahsCount">آيات مقروءة</div>
+                  </div>
+                  <div class="tasmi-stat-box">
+                    <div class="tasmi-stat-val" id="valTasmiMistakesCount">0</div>
+                    <div class="tasmi-stat-lbl" id="lblTasmiMistakesCount">تنبيهات الحفظ</div>
+                  </div>
+                  <div class="tasmi-stat-box">
+                    <div class="tasmi-stat-val" id="valTasmiDuration">00:00</div>
+                    <div class="tasmi-stat-lbl" id="lblTasmiDuration">مدة التسميع</div>
+                  </div>
+                </div>
+                <p class="tasmi-stage-hint" id="lblTasmiSummaryText"></p>
+              </div>
+
+              <!-- قائمة التنبيهات والأخطاء الحية -->
+              <div class="tasmi-card" id="tasmiMistakesCard" style="display: none;">
+                <div class="tasmi-section-title">
+                  <span id="lblTasmiMistakesTitle">⚠️ تنبيهات لمراجعة الحفظ</span>
+                  <span class="tasmi-chip-btn" id="lblTasmiMistakesCounter">0</span>
+                </div>
+                <ul class="tasmi-mistakes-list" id="tasmiMistakesList"></ul>
+              </div>
+
+              <!-- فحص تسجيل الطالب أو ملف صوتي محلي -->
+              <details class="tasmi-details" id="tasmiAudioCheckDetails">
+                <summary id="lblTasmiAudioCheckSummary">🔍 فحص تسجيلك الصوتي أو ملف صوتي محفوظ</summary>
+                <div class="tasmi-controls-row">
+                  <button type="button" class="tasmi-secondary-btn" id="btnTasmiCheckRecorded">🎧 فحص آخر تسجيل من زر التسجيل</button>
+                  <label class="tasmi-secondary-btn" style="cursor: pointer;">
+                    <span id="lblTasmiPickFile">📁 اختيار ملف صوتي (WAV / MP3 / WebM)</span>
+                    <input type="file" id="inpTasmiAudioFile" accept="audio/*" style="display: none;">
+                  </label>
+                </div>
+                <p class="tasmi-stage-hint" id="lblTasmiFileHint" style="margin-top: 6px;">يمكنك التحقق من تلاوة مسجلة مسبقاً دون استخدام الميكروفون مباشرة.</p>
+              </details>
+
+              <!-- إعدادات محرك Tilawa والتخزين أوفلاين -->
+              <details class="tasmi-details" id="tasmiOptionsDetails">
+                <summary id="lblTasmiOptionsSummary">⚙️ إعدادات محرك Tilawa والتخزين بدون إنترنت</summary>
+                <div class="tasmi-options-grid">
+                  <div class="tasmi-field">
+                    <label for="selTasmiTier" id="lblTasmiTier">جودة وحجم النموذج:</label>
+                    <select id="selTasmiTier" class="tasmi-select">
+                      <option value="auto">تلقائي حسب الجهاز (موصى به)</option>
+                      <option value="lite">خفيف وسريع (Lite ~25 MB)</option>
+                      <option value="full">كامل وأعلى دقة (Full ~68 MB)</option>
+                    </select>
+                  </div>
+                  <div class="tasmi-field">
+                    <label for="selTasmiConfirm" id="lblTasmiConfirm">توقيت تأكيد الخطأ:</label>
+                    <select id="selTasmiConfirm" class="tasmi-select">
+                      <option value="next-word">فور الكلمة التالية (أسرع)</option>
+                      <option value="delay">بعد 2.5 ثانية (يسمح بالتصحيح الذاتي)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="tasmi-toggles-row" style="margin-top: 8px;">
+                  <label class="tasmi-check-label">
+                    <input type="checkbox" id="chkTasmiCountSelfCorr">
+                    <span id="lblTasmiCountSelfCorr">احتساب التصحيح الذاتي ضمن سجل التنبيهات</span>
+                  </label>
+                </div>
+                <div class="tasmi-controls-row" style="margin-top: 10px;">
+                  <button type="button" class="tasmi-secondary-btn" id="btnTasmiPreload">📥 تحميل وتجهيز المحرك أوفلاين</button>
+                  <button type="button" class="tasmi-secondary-btn" id="btnTasmiClearCache">🗑 حذف ذاكرة Tilawa</button>
+                  <span class="tasmi-stage-hint" id="lblTasmiCacheStatus"></span>
+                </div>
+              </details>
+
+              <p class="tasmi-footer-note" id="lblTasmiFooterNote">
+                يعمل محرك التسميع محلياً على جهازك بالكامل عبر <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener noreferrer">Tilawa</a> دون إرسال أي صوت عبر الإنترنت (مخصص لقراءة حفص عن عاصم؛ ولا يقيّم أحكام التجويد).
+              </p>
+            </div>
+          </div>
+
           <!-- Tab 3: Surah Info & Topics -->
           <div class="mushaf-tab-content" id="contentMushafInfo">
             <div class="surah-info-card">
-              <h3 class="info-card-title" id="infoSurahTitle">سورة النبأ</h3>
+              <div class="info-card-header-row">
+                <h3 class="info-card-title" id="infoSurahTitle">سورة النبأ</h3>
+                <div class="info-api-actions">
+                  <span class="info-api-badge" id="lblInfoApiStatus">مكتملة</span>
+                  <button type="button" class="page-nav-btn" id="btnRefreshInfoApi" title="إثراء وتحديث معلومات ومقاصد السورة تلقائياً عبر API">🔄 إثراء عبر API</button>
+                </div>
+              </div>
               <div class="info-badges-row" id="infoBadgesRow">
                 <span class="info-pill" id="pillRevelation">مكية</span>
                 <span class="info-pill" id="pillOrder">ترتيب النزول: 80</span>
                 <span class="info-pill" id="pillAyahs">عدد الآيات: 40</span>
                 <span class="info-pill" id="pillPage">الصفحة: 582</span>
+                <span class="info-pill" id="pillJuzs">الجزء: 30</span>
               </div>
               <div class="info-section">
                 <h4 class="info-section-title">✨ مقاصد السورة وفضائلها:</h4>
@@ -446,24 +779,37 @@
                 <h4 class="info-section-title">📌 محاور وموضوعات السورة:</h4>
                 <p class="info-section-body" id="lblSurahTopics">جاري التحميل...</p>
               </div>
+              <div class="info-section" id="boxSurahApiInfo" style="display: none;">
+                <h4 class="info-section-title" id="lblApiInfoTitle">🌐 بطاقة ومقدمة السورة (عبر API):</h4>
+                <div class="info-section-body" id="lblSurahApiDetails"></div>
+              </div>
             </div>
           </div>
 
           <!-- Tab 4: Tafsir View -->
           <div class="mushaf-tab-content" id="contentMushafTafsir">
             <div class="tafsir-header">
-              <h3 class="tafsir-surah-title" id="lblTafsirSurahTitle">تفسير سورة النبأ</h3>
-              <select id="selTafsirEdition" class="tafsir-edition-select" title="اختر كتاب التفسير">
-                <option value="muyassar">📖 التفسير الميسر (مجمع الملك فهد)</option>
-                <option value="saadi">📗 تفسير السعدي (تيسير الكريم الرحمن)</option>
-                <option value="ibnkathir">📚 تفسير ابن كثير (تفسير القرآن العظيم)</option>
-                <option value="baghawi">📜 تفسير البغوي (معالم التنزيل)</option>
-                <option value="qurtubi">⚖️ تفسير القرطبي (الجامع لأحكام القرآن)</option>
-                <option value="tabari">🏛️ تفسير الطبري (جامع البيان)</option>
-                <option value="jalalayn">📝 تفسير الجلالين</option>
-                <option value="mokhtasar">📑 المختصر في تفسير القرآن الكريم</option>
-                <option value="waseet">🖋️ التفسير الوسيط (طنطاوي)</option>
-              </select>
+              <div class="tafsir-title-wrap">
+                <h3 class="tafsir-surah-title" id="lblTafsirSurahTitle">تفسير سورة النبأ</h3>
+                <span class="tafsir-source-badge" id="lblTafsirSourceBadge"></span>
+              </div>
+              <div class="tafsir-controls-wrap">
+                <select id="selTafsirEdition" class="tafsir-edition-select" title="اختر كتاب التفسير">
+                  <option value="muyassar">📖 التفسير الميسر (مجمع الملك فهد)</option>
+                  <option value="saadi">📗 تفسير السعدي (تيسير الكريم الرحمن)</option>
+                  <option value="ibnkathir">📚 تفسير ابن كثير (API + أوفلاين)</option>
+                  <option value="baghawi">📜 تفسير البغوي (معالم التنزيل)</option>
+                  <option value="qurtubi">⚖️ تفسير القرطبي (الجامع لأحكام القرآن)</option>
+                  <option value="tabari">🏛️ تفسير الطبري (جامع البيان)</option>
+                  <option value="jalalayn">📝 تفسير الجلالين</option>
+                  <option value="mokhtasar">📑 المختصر في تفسير القرآن الكريم</option>
+                  <option value="waseet">🖋️ التفسير الوسيط (طنطاوي)</option>
+                  <option value="tadabbur">✨ الوقفات التدبرية والعمل (API)</option>
+                  <option value="tahrir">🏛️ التحرير والتنوير لابن عاشور (API)</option>
+                  <option value="gharib">📘 السراج في غريب القرآن (API)</option>
+                </select>
+                <button type="button" class="page-nav-btn" id="btnRefreshTafsirApi" title="إعادة جلب تفسير هذه السورة عبر API">🔄</button>
+              </div>
             </div>
             <div class="tafsir-verses-list" id="tafsirVersesList">
               <!-- Tafsir items inserted dynamically -->
@@ -476,6 +822,7 @@
               <div class="mindmap-header">
                 <h3 class="mindmap-title" id="lblMindmapTitle">📖 موسوعات السورة</h3>
                 <div class="mindmap-actions">
+                  <button type="button" class="page-nav-btn" id="btnRefreshEncyclopediaApi" title="تحديث وإثراء دراسات ومقاصد السورة عبر API">🔄 إثراء API</button>
                   <button type="button" class="encyclopedia-print-btn" id="btnPrintSurahEncyclopedia" title="طباعة أو حفظ موسوعة السورة كملف PDF">🖨️ طباعة الموسوعة PDF</button>
                 </div>
               </div>
@@ -498,7 +845,7 @@
         <span class="status-text" id="lblStatus">جاهز للاستماع والتدبر</span>
       </div>
       <div class="status-right">
-        <span class="status-info" id="lblInfo">38 سورة • الفاتحة وجزء عم</span>
+        <span class="status-info" id="lblInfo">114 سورة • القرآن الكريم كاملاً</span>
       </div>
     </footer>
 
@@ -541,7 +888,7 @@
         </div>
 
         <div class="stats-table-wrapper">
-          <h4 class="stats-table-title">سجل استماع سور جزء عم:</h4>
+          <h4 class="stats-table-title">سجل استماع السور:</h4>
           <table class="stats-detail-table">
             <thead>
               <tr>
@@ -579,7 +926,7 @@
             <tr><td class="key-cell"><kbd>▲</kbd> / <kbd>▼</kbd></td><td id="scVolume">رفع / خفض مستوى الصوت</td></tr>
             <tr><td class="key-cell"><kbd>M</kbd></td><td id="scMute">كتم / استعادة الصوت</td></tr>
             <tr><td class="key-cell"><kbd>R</kbd></td><td id="scRepeat">تبديل نمط التكرار (سورة / كل / لا)</td></tr>
-            <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>A</kbd></td><td id="scSelectAll">تحديد جميع سور جزء عم</td></tr>
+            <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>A</kbd></td><td id="scSelectAll">تحديد جميع السور (114 سورة)</td></tr>
             <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td id="scDeselectAll">إلغاء تحديد كل السور</td></tr>
             <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>1</kbd></td><td id="scSingleMode">نمط الاختيار الفردي</td></tr>
             <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>2</kbd></td><td id="scMultiMode">نمط الاختيار المتعدد</td></tr>
@@ -603,14 +950,14 @@
     <div class="modal-card">
       <div class="modal-header">
         <div class="about-header-titles">
-          <h3 class="modal-title" id="aboutTitle">المصحف المعلم - جزء عم</h3>
-          <span class="about-version" id="aboutVersion">الإصدار 2.7.0</span>
+          <h3 class="modal-title" id="aboutTitle">المصحف المعلم - القرآن الكريم</h3>
+          <span class="about-version" id="aboutVersion">الإصدار 3.0.0</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
       <div class="modal-body">
         <p class="about-desc" id="aboutDesc">
-          برنامج قرآني تعليمي تفاعلي لجزء عم كاملاً (37 سورة) مع سورة الفاتحة بتسعة من كبار القراء المعلمين، يتيح الاستماع والتكرار لترسيخ الحفظ، وعارض المصحف الشريف والتفاسير، مع تسجيل صوت الطالب ومقارنته بالمعلم، والتحميل للاستخدام دون اتصال، مع تحكم سلس ودعم كامل للغات والثيمات المتعددة.
+          برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة وعارض المصحف الشريف والتفاسير والتسميع الذكي، مع تسجيل صوت الطالب والتحميل للاستخدام دون اتصال.
         </p>
         
         <div class="about-credits-box">
@@ -701,28 +1048,222 @@
               </label>
             </div>
           </fieldset>
+
+          <fieldset class="settings-group" id="legendStartupFocus">
+            <legend id="lblStartupFocusLegend">🚀 بدء التشغيل، التظليل، والاختصارات</legend>
+            <div class="settings-row">
+              <div class="setting-item">
+                <label for="selStartupSurahMode" id="lblStartupSurahMode">السورة المفتوحة عند تشغيل البرنامج:</label>
+                <select id="selStartupSurahMode" class="settings-select">
+                  <option value="last_session" selected>📌 استعادة آخر سورة وجلسة استماع</option>
+                  <option value="scope_first">🔖 أول سورة في نطاق العرض المختار</option>
+                  <option value="surah_1">📖 سورة الفاتحة دائماً</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="selDefaultMushafTab" id="lblDefaultMushafTab">التبويب الافتراضي في لوحة المصحف:</label>
+                <select id="selDefaultMushafTab" class="settings-select">
+                  <option value="remember" selected>🧠 تذكر آخر تبويب مفتوح</option>
+                  <option value="text">📜 الرسم العثماني (QCF4)</option>
+                  <option value="image">🖼️ صفحة المصحف المصور</option>
+                  <option value="tasmi">🎤 التسميع الذكي</option>
+                  <option value="info">ℹ️ مقاصد السورة</option>
+                  <option value="tafsir">📚 التفاسير</option>
+                  <option value="mindmap">📖 الموسوعات</option>
+                </select>
+              </div>
+            </div>
+            <div class="settings-row" style="margin-top: 10px;">
+              <div class="setting-item">
+                <label for="selHighlightStyle" id="lblHighlightStyle">لون ونمط تظليل التلاوة النشطة:</label>
+                <select id="selHighlightStyle" class="settings-select">
+                  <option value="gold" selected>✨ ذهبي كلاسيكي متوهج</option>
+                  <option value="emerald">🌿 زمردي هادئ للقراءة الطويلة</option>
+                  <option value="blue">💠 سماوي مركز للكلمة والآية</option>
+                  <option value="underline">〰️ تسطير سفلي خفيف بلا خلفية</option>
+                </select>
+              </div>
+            </div>
+            <div class="checkbox-list" style="margin-top: 10px;">
+              <label class="check-label">
+                <input type="checkbox" id="chkKeyboardShortcuts" checked>
+                <span id="lblKeyboardShortcuts">تفعيل اختصارات لوحة المفاتيح السريعة (المسافة، الأسهم، تكبير المصحف)</span>
+              </label>
+            </div>
+          </fieldset>
         </div>
 
-        <!-- Tab 2: UI Customization -->
+        <!-- Tab 2: UI & View Scope Customization -->
         <div class="settings-tab-pane" id="paneSetCustomization" style="display: none;">
+          <!-- نطاق العرض: المصحف كامل / جزء محدد / أجزاء محددة / نطاق سور -->
+          <fieldset class="settings-group">
+            <legend id="legendViewScope">🔖 نطاق العرض: جزء محدد / أجزاء محددة / المصحف كامل</legend>
+            <div class="radio-options radio-grid-row">
+              <label class="radio-label">
+                <input type="radio" name="viewScopeMode" value="all" id="rbScopeAll" checked>
+                <span id="lblScopeAllOpt">المصحف كاملاً (114 سورة • 30 جزءاً)</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="viewScopeMode" value="single_juz" id="rbScopeSingleJuz">
+                <span id="lblScopeSingleOpt">جزء محدد (جزء واحد من 1 إلى 30)</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="viewScopeMode" value="multi_juz" id="rbScopeMultiJuz">
+                <span id="lblScopeMultiOpt">أجزاء محددة (تحديد متعدد من الـ 30 جزءاً)</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="viewScopeMode" value="surah_range" id="rbScopeRange">
+                <span id="lblScopeRangeOpt">نطاق سور مخصص (من سورة إلى سورة)</span>
+              </label>
+            </div>
+
+            <div class="scope-subpanel" id="scopeSingleJuzWrap" style="display: none;">
+              <div class="setting-item">
+                <label for="selSingleJuz" id="lblSelSingleJuz">اختر الجزء المطلوب عرضه:</label>
+                <select id="selSingleJuz" class="settings-select"></select>
+              </div>
+            </div>
+
+            <div class="scope-subpanel" id="scopeMultiJuzWrap" style="display: none;">
+              <div class="juz-presets-row">
+                <button type="button" class="btn-chip-mini" id="btnPresetJuz30">جزء عم (30)</button>
+                <button type="button" class="btn-chip-mini" id="btnPresetJuz29_30">عم وتبارك (29–30)</button>
+                <button type="button" class="btn-chip-mini" id="btnPresetJuz28_30">الأجزاء الثلاثة الأخيرة (28–30)</button>
+                <button type="button" class="btn-chip-mini" id="btnPresetJuz21_30">العشر الأواخر (21–30)</button>
+                <button type="button" class="btn-chip-mini" id="btnPresetJuz1_15">النصف الأول (1–15)</button>
+                <button type="button" class="btn-chip-mini" id="btnPresetJuz16_30">النصف الثاني (16–30)</button>
+                <button type="button" class="btn-chip-mini" id="btnMultiJuzClear">مسح</button>
+              </div>
+              <div class="juz-picker-grid" id="multiJuzGrid"></div>
+            </div>
+
+            <div class="scope-subpanel" id="scopeRangeWrap" style="display: none;">
+              <div class="settings-row">
+                <div class="setting-item">
+                  <label for="inpScopeFromSurah">من السورة (1–114):</label>
+                  <input type="number" id="inpScopeFromSurah" class="settings-select" min="1" max="114" value="1">
+                </div>
+                <div class="setting-item">
+                  <label for="inpScopeToSurah">إلى السورة (1–114):</label>
+                  <input type="number" id="inpScopeToSurah" class="settings-select" min="1" max="114" value="114">
+                </div>
+              </div>
+            </div>
+
+            <div class="checkbox-list" style="margin-top: 10px;">
+              <label class="check-label">
+                <input type="checkbox" id="chkScopeSyncQuickNav" checked>
+                <span id="lblScopeSyncQuickNav">قصر قائمة الانتقال السريع وتشغيل الكل/التالي على نطاق العرض المختار</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkScopeAutoOpenFirst" checked>
+                <span id="lblScopeAutoOpenFirst">الانتقال تلقائياً إلى أول سورة في الجزء/النطاق عند التبديل</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkShowJuzBadgesOnCards" checked>
+                <span id="lblShowJuzBadgesOnCards">عرض أرقام الأجزاء ونطاق الصفحات داخل بطاقات السور</span>
+              </label>
+            </div>
+          </fieldset>
+
           <fieldset class="settings-group">
             <legend id="legendMushafLines">📖 خيارات خط وعرض المصحف (QCF4)</legend>
-            <div class="checkbox-list">
+            <div class="settings-row">
+              <div class="setting-item">
+                <label for="selSettingQuranFont" id="lblSettingQuranFont">الخط الافتراضي للقرآن:</label>
+                <select id="selSettingQuranFont" class="settings-select">
+                  <option value="qcf4">مصحف مجمع الملك فهد (QCF4)</option>
+                  <option value="tajweed">🎨 مصحف التجويد (ملون)</option>
+                  <option value="uthmanic">العثماني النصي (KFGQPC HAFS)</option>
+                  <option value="naskh">النسخ العثماني (Uthman Naskh)</option>
+                  <option value="mequran">خط مكة النصي (ME Quran)</option>
+                  <option value="amiri">خط المصحف الأميري (Amiri Quran)</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="selSettingQuranFontScale" id="lblSettingQuranFontScale">حجم خط المصحف:</label>
+                <select id="selSettingQuranFontScale" class="settings-select">
+                  <option value="80">صغير (80%)</option>
+                  <option value="90">متوسط أصغر (90%)</option>
+                  <option value="100" selected>قياسي (100%)</option>
+                  <option value="110">واضح (110%)</option>
+                  <option value="120">كبير (120%)</option>
+                  <option value="140">كبير جداً (140%)</option>
+                  <option value="160">ضخم (160%)</option>
+                </select>
+              </div>
+            </div>
+            <div class="settings-row" style="margin-top: 10px;">
+              <div class="setting-item">
+                <label for="selSettingMushafEdition" id="lblSettingMushafEdition">طبعة صور المصحف المصور:</label>
+                <select id="selSettingMushafEdition" class="settings-select"></select>
+              </div>
+              <div class="setting-item">
+                <label for="selWordClickAction" id="lblWordClickAction">إجراء النقر على الكلمة في المصحف:</label>
+                <select id="selWordClickAction" class="settings-select">
+                  <option value="seek">🔊 الانتقال الصوتي للكلمة والآية فوراً</option>
+                  <option value="copy">📋 نسخ الآية مع تظليلها دون تشغيل الصوت</option>
+                  <option value="tafsir">📚 فتح تفسير هذه الآية مباشرة</option>
+                </select>
+              </div>
+            </div>
+            <div class="settings-row" style="margin-top: 10px;">
+              <div class="setting-item">
+                <label for="selMushafPaperBg" id="lblMushafPaperBg">خلفية صفحات المصحف الورقية:</label>
+                <select id="selMushafPaperBg" class="settings-select">
+                  <option value="theme" selected>🎨 متناسق مع الثيم المختار</option>
+                  <option value="parchment">📜 ورق مصحف عتيق دافئ</option>
+                  <option value="cream">🥛 أبيض كريمي مريح للعين</option>
+                  <option value="pure">⬜ أبيض ناصع للنهار</option>
+                  <option value="oled">🌑 داكن ليلي عميق (OLED)</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="selMushafLineHeight" id="lblMushafLineHeight">تباعد الأسطر في القراءة النصية:</label>
+                <select id="selMushafLineHeight" class="settings-select">
+                  <option value="1.7">متقارب (1.7×)</option>
+                  <option value="2.05" selected>قياسي متوازن (2.05×)</option>
+                  <option value="2.4">مريح وواسع (2.4×)</option>
+                </select>
+              </div>
+            </div>
+            <div class="checkbox-list" style="margin-top: 10px;">
               <label class="check-label">
                 <input type="checkbox" id="chkPreserveMushafLines" checked>
                 <span id="lblPreserveMushafLines">الحفاظ على صفحات المصحف في النص القرآني (QCF4) — 15 سطراً للصفحة كما في مصحف مجمع الملك فهد</span>
               </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkAutoScrollMushaf" checked>
+                <span id="lblAutoScrollMushaf">التمرير التلقائي لإبقاء الكلمة والآية النشطة في منتصف المصحف أثناء التلاوة</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkShowQuickNavBar" checked>
+                <span id="lblShowQuickNavBar">إظهار شريط التنقل السريع (السورة / الآية / التفسير) أعلى المصحف</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkWheelPageFlip" checked>
+                <span id="lblWheelPageFlip">تقليب صفحات صور المصحف باستخدام عجلة الفأرة</span>
+              </label>
             </div>
           </fieldset>
+
           <fieldset class="settings-group">
-            <legend id="legendCardSize">حجم بطاقات السور في القائمة</legend>
+            <legend id="legendCardSize">🃏 إعدادات عرض بطاقات السور في القائمة</legend>
             <div class="setting-item">
+              <label for="selCardSize" id="lblCardSizeSelect">حجم بطاقات السور:</label>
               <select id="selCardSize" class="settings-select">
                 <option value="small">صغير (120 × 70)</option>
                 <option value="medium" selected>قياسي متوازن (145 × 80)</option>
                 <option value="large">كبير وواضح (175 × 95)</option>
                 <option value="xlarge">كبير جداً (210 × 115)</option>
               </select>
+            </div>
+            <div class="checkbox-grid" style="margin-top: 10px;">
+              <label class="check-label"><input type="checkbox" id="chkHideUnavailableSurahs"> <span>إخفاء السور غير المسجلة للقارئ الحالي</span></label>
+              <label class="check-label"><input type="checkbox" id="chkShowCardNumbers" checked> <span>إظهار أرقام السور</span></label>
+              <label class="check-label"><input type="checkbox" id="chkShowCardAyahs" checked> <span>إظهار عدد الآيات</span></label>
+              <label class="check-label"><input type="checkbox" id="chkShowCardRevelation"> <span>إظهار شارة (مكية / مدنية)</span></label>
+              <label class="check-label"><input type="checkbox" id="chkShowCardPages"> <span>إظهار نطاق الصفحات على البطاقة</span></label>
             </div>
           </fieldset>
 
@@ -755,11 +1296,12 @@
               <label class="check-label"><input type="checkbox" id="chkShowReset" checked> <span>زر «إعادة ضبط»</span></label>
               <label class="check-label"><input type="checkbox" id="chkShowFavorites" checked> <span>زر «المفضلة ⭐»</span></label>
               <label class="check-label"><input type="checkbox" id="chkShowVoiceRecord" checked> <span>زر «تسجيل صوتي 🎙️»</span></label>
+              <label class="check-label"><input type="checkbox" id="chkShowSmartTasmi" checked> <span>زر «التسميع الذكي 🎯»</span></label>
             </div>
           </fieldset>
         </div>
 
-        <!-- Tab 3: Recitation & Audio Settings -->
+        <!-- Tab 3: Recitation, Auto Sync & API Settings -->
         <div class="settings-tab-pane" id="paneSetAudio" style="display: none;">
           <fieldset class="settings-group">
             <legend id="legendAudioOptions">خيارات الاستماع والتقديم التلقائي</legend>
@@ -776,23 +1318,105 @@
                 <input type="checkbox" id="chkWordSyncActive" checked>
                 <span id="lblWordSyncActive">تفعيل المزامنة اللحظية للكلمات والآيات أثناء التلاوة</span>
               </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkAutoOpenTextOnPlay" checked>
+                <span id="lblAutoOpenTextOnPlay">فتح تبويب «الرسم العثماني» تلقائياً عند بدء التلاوة الصوتية</span>
+              </label>
             </div>
           </fieldset>
 
           <fieldset class="settings-group">
-            <legend>سرعة التلاوة الافتراضية</legend>
-            <div class="setting-item">
-              <select id="selDefaultSpeed" class="settings-select">
-                <option value="0.75">0.75× (بطيئة للتعليم والتدبر)</option>
-                <option value="1" selected>1.0× (السرعة الطبيعية المعتدلة)</option>
-                <option value="1.25">1.25× (أسرع قليلاً للمراجعة)</option>
-                <option value="1.5">1.5× (سريعة للحرد والتثبيت)</option>
-              </select>
+            <legend id="legendAutoSyncApi">🔄 المزامنة الآلية (بالآية أو بالكلمة) وواجهات API</legend>
+            <div class="settings-row">
+              <div class="setting-item">
+                <label for="selSyncGranularity" id="lblSyncGranularity">دقة التتبع والمزامنة:</label>
+                <select id="selSyncGranularity" class="settings-select">
+                  <option value="word" selected>🔤 بالكلمة والآية (Word + Ayah)</option>
+                  <option value="ayah">📖 بالآية فقط (Ayah Level)</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="selSyncSourceMode" id="lblSyncSourceMode">مصدر مزامنة بقية السور (2–77):</label>
+                <select id="selSyncSourceMode" class="settings-select">
+                  <option value="auto" selected>🤖 تلقائي ذكي (محلي + QDC + MP3Quran + محلل صوتي)</option>
+                  <option value="qdc">📘 Quran.com QDC Word-Sync (للمنشاوي والحصري المعلم)</option>
+                  <option value="mp3quran">🎙️ MP3Quran Ayat API + توزيع صوتي للكلمات</option>
+                  <option value="phonetic_only">⚡ تقدير وتوزيع صوتي محلي فوري</option>
+                </select>
+              </div>
+            </div>
+            <div class="checkbox-list" style="margin-top: 10px;">
+              <label class="check-label">
+                <input type="checkbox" id="chkPreferQdcAudio" checked>
+                <span id="lblPreferQdcAudio">استخدام البث المتزامن من QDC للمنشاوي والحصري في السور (2–77) لمطابقة دقيقة 100% بالكلمة</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkAutoDetectSpeechOnset" checked>
+                <span id="lblAutoDetectSpeechOnset">تحليل صوتي تلقائي (Web Audio VAD) لتجاوز مقدمة الاستعاذة والبسملة في بقية السور</span>
+              </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkAutoFetchMetadataApi" checked>
+                <span id="lblAutoFetchMetadataApi">إكمال التفاسير ومقاصد السور ومعلوماتها تلقائياً عبر واجهات API المفتوحة</span>
+              </label>
+            </div>
+            <div class="sync-status-actions-row">
+              <span class="sync-source-pill" id="lblSyncSourceStatus">مصدر المزامنة: تلقائي ذكي</span>
+              <button type="button" class="btn download-btn" id="btnRunQudAlign" title="تشغيل محاذاة ذكية عبر مستودع QUD Universal Aligner للفظ المتكرر في السورة الحالية">
+                🤖 مزامنة السورة الحالية بالذكاء الاصطناعي (QUD AI)
+              </button>
+            </div>
+          </fieldset>
+
+          <fieldset class="settings-group" id="legendPlaybackBehavior">
+            <legend id="lblPlaybackBehaviorLegend">🎚️ سلوك المشغل، السرعة، ومؤقت النوم</legend>
+            <div class="settings-row">
+              <div class="setting-item">
+                <label for="selDefaultSpeed" id="lblDefaultSpeed">سرعة التلاوة الافتراضية:</label>
+                <select id="selDefaultSpeed" class="settings-select">
+                  <option value="0.75">0.75× (بطيئة للتعليم والتدبر)</option>
+                  <option value="1" selected>1.0× (السرعة الطبيعية المعتدلة)</option>
+                  <option value="1.25">1.25× (أسرع قليلاً للمراجعة)</option>
+                  <option value="1.5">1.5× (سريعة للحرد والتثبيت)</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="selUnavailableSurahBehavior" id="lblUnavailableSurahBehavior">عند اختيار سورة غير متوفرة للقارئ الحالي:</label>
+                <select id="selUnavailableSurahBehavior" class="settings-select">
+                  <option value="auto_switch" selected>🔄 التبديل تلقائياً لقارئ متاح لهذه السورة</option>
+                  <option value="warn">⚠️ إيقاف الصوت وعرض أسماء القراء المتوفرين</option>
+                </select>
+              </div>
+            </div>
+            <div class="settings-row" style="margin-top: 10px;">
+              <div class="setting-item">
+                <label for="selSeekStepSec" id="lblSeekStepSec">مقدار القفز الصوتي (Shift + الأسهم):</label>
+                <select id="selSeekStepSec" class="settings-select">
+                  <option value="5">5 ثوانٍ</option>
+                  <option value="10" selected>10 ثوانٍ (افتراضي)</option>
+                  <option value="15">15 ثانية</option>
+                  <option value="30">30 ثانية</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="selSleepTimer" id="lblSleepTimer">مؤقت النوم التلقائي لإيقاف التلاوة:</label>
+                <select id="selSleepTimer" class="settings-select">
+                  <option value="0" selected>معطل</option>
+                  <option value="surah_end">عند انتهاء السورة الحالية</option>
+                  <option value="10">بعد 10 دقائق</option>
+                  <option value="15">بعد 15 دقيقة</option>
+                  <option value="30">بعد 30 دقيقة</option>
+                  <option value="45">بعد 45 دقيقة</option>
+                  <option value="60">بعد 60 دقيقة</option>
+                </select>
+              </div>
+            </div>
+            <div class="sync-status-actions-row">
+              <span class="sleep-timer-pill" id="lblSleepTimerStatus">مؤقت النوم: متوقف</span>
             </div>
           </fieldset>
         </div>
 
-        <!-- Tab 4: Offline Browser Cache & Storage -->
+        <!-- Tab 4: Advanced Offline Download Manager -->
         <div class="settings-tab-pane" id="paneSetDownloads" style="display: none;">
           <fieldset class="settings-group">
             <legend id="legendBrowserCache">⚡ خيارات التخزين المؤقت في المتصفح (Offline Cache)</legend>
@@ -809,10 +1433,79 @@
           </fieldset>
 
           <fieldset class="settings-group download-manager-group">
-            <legend id="legendDownloads">مدير تحميل وحفظ تلاوات جزء عم في ذاكرة المتصفح</legend>
-            
-            <div class="download-status-info">
+            <legend id="legendDownloads">مدير التحميل الشامل (جزء محدد / أجزاء / المصحف كامل / التفاسير والمقاصد)</legend>
+
+            <div class="settings-row">
+              <div class="setting-item">
+                <label for="selDownloadScope" id="lblDownloadScope">نطاق السور للتحميل:</label>
+                <select id="selDownloadScope" class="settings-select">
+                  <option value="current_view" selected>📌 النطاق المعروض حالياً (جزء / أجزاء / الكل)</option>
+                  <option value="single_juz">🔖 جزء محدد (اختيار جزء 1–30)</option>
+                  <option value="multi_juz">🧩 أجزاء محددة (تحديد أجزاء متعددة)</option>
+                  <option value="selected_cards">☑ السور المحددة يدوياً في القائمة</option>
+                  <option value="all_quran">📖 المصحف كاملاً (جميع السور الـ 114)</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="selDownloadReciters" id="lblDownloadReciters">القراء المشمولون بالتحميل:</label>
+                <select id="selDownloadReciters" class="settings-select">
+                  <option value="current" selected>🎙 القارئ الحالي فقط</option>
+                  <option value="custom">☑️ قراء محددون (اختيار متعدد)</option>
+                  <option value="all">📦 جميع القراء الـ 9 (وفق المتاح)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="scope-subpanel" id="dlSingleJuzWrap" style="display: none;">
+              <div class="setting-item">
+                <label for="selDlSingleJuz">الجزء المطلوب تحميله:</label>
+                <select id="selDlSingleJuz" class="settings-select"></select>
+              </div>
+            </div>
+
+            <div class="scope-subpanel" id="dlMultiJuzWrap" style="display: none;">
+              <div class="juz-presets-row">
+                <button type="button" class="btn-chip-mini" id="btnDlCopyViewJuzs">📋 نسخ من نطاق العرض الحالي</button>
+                <button type="button" class="btn-chip-mini" id="btnDlJuzClear">مسح الأجزاء</button>
+              </div>
+              <div class="juz-picker-grid" id="dlMultiJuzGrid"></div>
+            </div>
+
+            <div class="scope-subpanel" id="dlRecitersWrap" style="display: none;">
+              <div class="checkbox-grid" id="dlRecitersChecklist"></div>
+            </div>
+
+            <div class="settings-row" style="margin-top: 10px;">
+              <div class="setting-item">
+                <label for="selDlTafsirScope">حفظ التفاسير أوفلاين (API / محلي):</label>
+                <select id="selDlTafsirScope" class="settings-select">
+                  <option value="none">بدون تحميل تفاسير إضافية</option>
+                  <option value="current" selected>📖 كتاب التفسير الحالي فقط</option>
+                  <option value="core4">📚 التفاسير الأربعة الأساسية (الميسر، المختصر، الجلالين، السعدي)</option>
+                  <option value="all9">📦 جميع كتب التفسير الـ 9 عبر API</option>
+                </select>
+              </div>
+              <div class="setting-item">
+                <label for="selDlConcurrency">عدد التحميلات المتزامنة (السرعة):</label>
+                <select id="selDlConcurrency" class="settings-select">
+                  <option value="1">1 ملف (هادئ وآمن للاتصالات البطيئة)</option>
+                  <option value="2" selected>2 ملف بالتوازي (متوازن)</option>
+                  <option value="4">4 ملفات بالتوازي (سريع)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="checkbox-grid" style="margin-top: 10px;">
+              <label class="check-label"><input type="checkbox" id="chkDlAudio" checked> <span>🎵 تحميل التلاوات الصوتية (MP3)</span></label>
+              <label class="check-label"><input type="checkbox" id="chkDlTimings" checked> <span>⏱ تحميل بيانات التوقيت والمزامنة (API)</span></label>
+              <label class="check-label"><input type="checkbox" id="chkDlInfoApi" checked> <span>ℹ️ حفظ معلومات ومقاصد السور (API)</span></label>
+              <label class="check-label"><input type="checkbox" id="chkDlSkipExisting" checked> <span>⏭ تخطي الملفات المخزنة مسبقاً</span></label>
+            </div>
+
+            <div class="download-status-info" style="margin-top: 12px;">
               <p id="lblStorageStatus">حالة التخزين المحلي: جاري الفحص...</p>
+              <p class="dl-estimate-line" id="lblDownloadEstimate">التقدير للنطاق الحالي: جاري الحساب...</p>
+              <p class="dl-quota-line" id="lblBrowserQuota"></p>
               <div class="download-progress-bar-wrapper">
                 <div class="download-progress-bar" id="downloadProgressBar" style="width: 0%;"></div>
               </div>
@@ -823,18 +1516,49 @@
             </div>
 
             <div class="download-actions-row">
+              <button type="button" class="btn download-btn highlight" id="btnStartCustomDownload">
+                🚀 <span id="lblStartCustomDownload">بدء التحميل وفق الإعدادات أعلاه</span>
+              </button>
               <button type="button" class="btn download-btn" id="btnDownloadCurrentReciter">
-                📥 <span id="lblDownloadOneReciter">تحميل جزء عم لهذا القارئ (38 سورة)</span>
+                📥 <span id="lblDownloadOneReciter">تحميل السور المتوفرة لهذا القارئ (114 سورة)</span>
               </button>
               <button type="button" class="btn download-btn" id="btnDownloadAllReciters">
-                📦 <span id="lblDownloadAllReciters">تحميل جزء عم لجميع الـ 9 قراء (342 ملفاً)</span>
+                📦 <span id="lblDownloadAllReciters">تحميل السور المتوفرة لجميع الـ 9 قراء (794 ملفاً)</span>
               </button>
               <button type="button" class="btn download-cancel-btn" id="btnCancelDownload" style="display: none;">
                 ✕ <span id="lblDownloadCancel">إلغاء التحميل</span>
               </button>
+              <button type="button" class="btn clear-cache-btn" id="btnClearApiCaches" title="حذف التفاسير والمقاصد والتوقيتات المحفوظة عبر API">
+                🧹 <span>مسح كاش الـ API</span>
+              </button>
               <button type="button" class="btn clear-cache-btn" id="btnClearOfflineCache" title="حذف الملفات المحملة لتفريغ المساحة">
                 🗑 <span id="lblClearCache">تفريغ الذاكرة</span>
               </button>
+            </div>
+          </fieldset>
+
+          <fieldset class="settings-group download-manager-group">
+            <legend id="legendTasmiDownloads">🎯 محرك التسميع الذكي أوفلاين (Tilawa)</legend>
+            <div class="download-status-info">
+              <p id="lblSettingsTasmiCacheStatus">حالة نموذج التسميع: جاري الفحص...</p>
+            </div>
+            <div class="download-actions-row">
+              <button type="button" class="btn download-btn" id="btnSettingsTasmiPreload">
+                📥 <span id="lblSettingsTasmiPreload">تحميل محرك التسميع للاستخدام بدون إنترنت</span>
+              </button>
+              <button type="button" class="btn clear-cache-btn" id="btnSettingsTasmiClear">
+                🗑 <span id="lblSettingsTasmiClear">حذف ذاكرة التسميع</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <fieldset class="settings-group" id="legendBackupData">
+            <legend id="lblBackupDataLegend">💾 النسخ الاحتياطي للإعدادات والمفضلة والإحصائيات</legend>
+            <p class="dl-quota-line" id="lblBackupStatus">يمكنك حفظ جميع إعداداتك ونطاق الأجزاء والمفضلة وسجل الحفظ في ملف JSON أو استعادتها لاحقاً.</p>
+            <div class="backup-actions-row">
+              <button type="button" class="btn download-btn" id="btnExportSettingsBackup">📤 تصدير نسخة احتياطية (JSON)</button>
+              <button type="button" class="btn clear-cache-btn" id="btnImportSettingsBackup">📥 استيراد نسخة احتياطية</button>
+              <input type="file" id="inpImportBackup" accept="application/json,.json" style="display: none;">
             </div>
           </fieldset>
         </div>
@@ -853,15 +1577,17 @@
   <div id="encyclopediaPrintRoot" class="encyclopedia-print-root" aria-hidden="true"></div>
 
   <!-- Scripts -->
-  <script src="quran-data.js"></script>
-  <script src="qcf4-data.js"></script>
-  <script src="quran-timing.js"></script>
-  <script src="tajweed-data.js"></script>
-  <script src="chapter-studies.js"></script>
-  <script src="almatny-data.js"></script>
-  <script src="basmala-svg.js"></script>
-  <script src="midad-audio.js"></script>
-  <script src="app.js?v=2.7.5"></script>
-  <script src="ux-enhancements.js?v=2.7.5"></script>
+  <script src="quran-data.js?v=3.0.2"></script>
+  <script src="qcf4-data.js?v=3.0.2"></script>
+  <script src="quran-timing.js?v=3.0.2"></script>
+  <script src="tajweed-data.js?v=3.0.2"></script>
+  <script src="chapter-studies.js?v=3.0.2"></script>
+  <script src="almatny-data.js?v=3.0.2"></script>
+  <script src="basmala-svg.js?v=3.0.2"></script>
+  <script src="midad-audio.js?v=3.0.2"></script>
+  <script src="quran-sync-api.js?v=3.0.2"></script>
+  <script src="app.js?v=3.0.2"></script>
+  <script src="tasmi.js?v=3.0.2"></script>
+  <script src="ux-enhancements.js?v=3.0.2"></script>
 </body>
 </html>

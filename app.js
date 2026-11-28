@@ -10,22 +10,31 @@
   // 1. DATA MODELS & RECITERS
   // ==========================================
   
-  // 38 Surahs (Surah 1: Al-Fatihah + 78 to 114: Juz Amma)
-  const SURAHS = Object.values(window.QURAN_DATA || {}).map(s => ({
-    number: s.number,
-    nameAr: s.nameAr,
-    vocalized: s.vocalized,
-    nameEn: s.nameEn,
-    nameFr: s.nameFr,
-    ayahs: s.ayahs,
-    startPage: s.startPage,
-    endPage: s.endPage,
-    isMeccan: s.isMeccan,
-    revelationOrder: s.revelationOrder,
-    overview: s.overview,
-    topics: s.topics,
-    verses: s.verses
-  }));
+  // 114 Surahs (Complete Quran: 1 to 114)
+  const SURAHS = Object.values(window.QURAN_DATA || {})
+    .map(s => ({
+      number: s.number,
+      nameAr: s.nameAr,
+      vocalized: s.vocalized,
+      nameEn: s.nameEn,
+      nameFr: s.nameFr,
+      ayahs: s.ayahs,
+      startPage: s.startPage,
+      endPage: s.endPage,
+      juzs: s.juzs,
+      isMeccan: s.isMeccan,
+      revelationOrder: s.revelationOrder,
+      overview: s.overview,
+      topics: s.topics,
+      verses: s.verses
+    }))
+    .sort((a, b) => a.number - b.number);
+
+  const makeSurahRange = (from, to) => {
+    const out = [];
+    for (let i = from; i <= to; i++) out.push(i);
+    return out;
+  };
 
   const RECITERS = [
     {
@@ -36,8 +45,9 @@
       nameEnShort: 'Al-Minshawi',
       nameFrFull: 'Muhammad Siddiq Al-Minshawi (Enseignant)',
       nameFrShort: 'Al-Minshawi',
-      baseUrl: 'https://server10.mp3quran.net/minsh/Almusshaf-Al-Mo-lim/',
-      folder: 'minshawi'
+      baseUrl: 'https://cdn.mp3quran.net/audio/muhammad-minshawi/r3/',
+      folder: 'minshawi',
+      availableSurahs: null
     },
     {
       id: 2,
@@ -48,7 +58,8 @@
       nameFrFull: 'Maher Al-Muaiqly (Enseignant)',
       nameFrShort: 'Al-Muaiqly',
       baseUrl: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r2/',
-      folder: 'maher'
+      folder: 'maher',
+      availableSurahs: [1].concat(makeSurahRange(78, 114))
     },
     {
       id: 3,
@@ -59,7 +70,8 @@
       nameFrFull: 'Abdul-Bari Muhammad (Enseignant)',
       nameFrShort: 'Abdul-Bari',
       baseUrl: 'https://cdn.mp3quran.net/audio/abdulbari-muhammad/r2/',
-      folder: 'abdulbari'
+      folder: 'abdulbari',
+      availableSurahs: [1, 3, 5].concat(makeSurahRange(27, 114))
     },
     {
       id: 4,
@@ -69,8 +81,9 @@
       nameEnShort: 'Al-Azazi',
       nameFrFull: 'Al-Husayni Al-Azazi (Enseignant)',
       nameFrShort: 'Al-Azazi',
-      baseUrl: 'https://server8.mp3quran.net/3zazi/',
-      folder: '3zazi'
+      baseUrl: 'https://cdn.mp3quran.net/audio/husayni-azazi/r1/',
+      folder: '3zazi',
+      availableSurahs: makeSurahRange(58, 114)
     },
     {
       id: 5,
@@ -80,8 +93,9 @@
       nameEnShort: 'Al-Mousa',
       nameFrFull: 'Abdullah Al-Mousa (Enseignant)',
       nameFrShort: 'Al-Mousa',
-      baseUrl: 'https://server14.mp3quran.net/mousa/Almusshaf-Al-Mo-lim/',
-      folder: 'mousa'
+      baseUrl: 'https://cdn.mp3quran.net/audio/abdullah-mousa/r2/',
+      folder: 'mousa',
+      availableSurahs: [1].concat(makeSurahRange(78, 114))
     },
     {
       id: 6,
@@ -92,7 +106,8 @@
       nameFrFull: 'Mahmoud Khalil Al-Hussary (Enseignant)',
       nameFrShort: 'Al-Hussary',
       baseUrl: 'https://server13.mp3quran.net/husr/',
-      folder: 'hussary'
+      folder: 'hussary',
+      availableSurahs: null
     },
     {
       id: 7,
@@ -103,7 +118,8 @@
       nameFrFull: 'Saad Al-Ghamdi (Enseignant)',
       nameFrShort: 'Saad Al-Ghamdi',
       baseUrl: 'https://server7.mp3quran.net/s_gmd/',
-      folder: 'ghamdi'
+      folder: 'ghamdi',
+      availableSurahs: null
     },
     {
       id: 8,
@@ -114,7 +130,8 @@
       nameFrFull: 'Fares Abbad (Enseignant)',
       nameFrShort: 'Fares Abbad',
       baseUrl: 'https://server8.mp3quran.net/abba/',
-      folder: 'abbad'
+      folder: 'abbad',
+      availableSurahs: null
     },
     {
       id: 9,
@@ -125,23 +142,41 @@
       nameFrFull: 'Mahmoud Khalil Al-Hussary (Warsh - Enseignant)',
       nameFrShort: 'Warsh - Al-Hussary',
       baseUrl: 'https://server13.mp3quran.net/husr/warsh/',
-      folder: 'warsh'
+      folder: 'warsh',
+      availableSurahs: null
     }
   ];
+
+  function isReciterSurahAvailable(reciterOrId, surahNumber) {
+    const r = (reciterOrId && typeof reciterOrId === 'object') ? reciterOrId : RECITERS.find(x => x.id === reciterOrId);
+    if (!r) return false;
+    if (!Array.isArray(r.availableSurahs)) return true;
+    return r.availableSurahs.includes(surahNumber);
+  }
+
+  function getAvailableSurahNumbers(reciterOrId) {
+    const r = (reciterOrId && typeof reciterOrId === 'object') ? reciterOrId : RECITERS.find(x => x.id === reciterOrId);
+    if (!r) return [];
+    return SURAHS.filter(s => isReciterSurahAvailable(r, s.number)).map(s => s.number);
+  }
+
+  function getAvailableRecitersForSurah(surahNumber) {
+    return RECITERS.filter(r => isReciterSurahAvailable(r, surahNumber));
+  }
 
   // ==========================================
   // 2. LOCALIZATION DICTIONARY
   // ==========================================
   const I18N = {
     ar: {
-      appTitle: 'المصحف المعلم - جزء عم',
-      appSubtitle: 'تلاوات تعليمية مكررة لترسيخ الحفظ والتدبر | 37 سورة + الفاتحة',
+      appTitle: 'المصحف المعلم - القرآن الكريم',
+      appSubtitle: 'تلاوات تعليمية لترسيخ الحفظ والتدبر | جميع السور (114 سورة) وفق المتاح لكل قارئ',
       langBtn: 'العربية ▾',
       shortcuts: 'الاختصارات',
       about: 'حول البرنامج',
       stats: 'الإحصائيات',
       settingsBtn: 'الإعدادات والتحميل',
-      playAll: 'تشغيل جزء عم كاملاً',
+      playAll: 'تشغيل السور المتوفرة للقارئ',
       playSelected: 'تشغيل المحدد ({0})',
       noSelection: 'لم يتم تحديد سور',
       selectionSummary: 'تم اختيار {0} من {1} سورة',
@@ -160,15 +195,15 @@
       ayahs: 'آيات',
       nowPlaying: 'جاري الاستماع الآن',
       readyStatus: 'جاهز للاستماع والتدبر',
-      infoStatus: '38 سورة • الفاتحة وجزء عم',
+      infoStatus: '114 سورة • القرآن الكريم كاملاً',
       repeatNormal: 'بدون تكرار',
       repeatSurah: 'تكرار السورة',
       repeatList: 'تكرار الكل',
       speed: 'السرعة: {0}×',
       mute: 'كتم الصوت (M)',
       unmute: 'تشغيل الصوت',
-      downloadOneReciter: 'تحميل جزء عم لهذا القارئ (38 سورة)',
-      downloadAllReciters: 'تحميل جزء عم لجميع الـ 9 قراء (342 ملفاً)',
+      downloadOneReciter: 'تحميل السور المتوفرة لهذا القارئ ({0} سورة)',
+      downloadAllReciters: 'تحميل السور المتوفرة لجميع القراء ({0} ملفاً)',
       downloadCancel: 'إلغاء التحميل',
       storageStatus: 'تم تخزين {0} من {1} ملفاً في الذاكرة المحلية',
       downloadFinished: 'اكتمل التحميل بنجاح!',
@@ -184,14 +219,14 @@
       mobileTabMushaf: 'المصحف'
     },
     en: {
-      appTitle: 'Teacher Quran - Juz Amma',
-      appSubtitle: 'Educational recitations for memorization | 37 Surahs + Al-Fatihah',
+      appTitle: 'Teacher Quran - Full Quran',
+      appSubtitle: 'Educational recitations for memorization | All 114 Surahs by reciter availability',
       langBtn: 'English ▾',
       shortcuts: 'Shortcuts',
       about: 'About',
       stats: 'Statistics',
       settingsBtn: 'Settings & Downloads',
-      playAll: 'Play Full Juz Amma',
+      playAll: 'Play Available Surahs',
       playSelected: 'Play Selected ({0})',
       noSelection: 'No surahs selected',
       selectionSummary: '{0} of {1} surahs selected',
@@ -210,15 +245,15 @@
       ayahs: 'Verses',
       nowPlaying: 'Now Playing',
       readyStatus: 'Ready for listening & memorization',
-      infoStatus: '38 Surahs • Al-Fatihah & Juz Amma',
+      infoStatus: '114 Surahs • Full Noble Quran',
       repeatNormal: 'No Repeat',
       repeatSurah: 'Repeat Surah',
       repeatList: 'Repeat All',
       speed: 'Speed: {0}×',
       mute: 'Mute (M)',
       unmute: 'Unmute',
-      downloadOneReciter: 'Download Juz Amma for this reciter (38 files)',
-      downloadAllReciters: 'Download Juz Amma for all 9 reciters (342 files)',
+      downloadOneReciter: 'Download available surahs for this reciter ({0} files)',
+      downloadAllReciters: 'Download available surahs for all 9 reciters ({0} files)',
       downloadCancel: 'Cancel Download',
       storageStatus: 'Stored {0} of {1} files in local offline cache',
       downloadFinished: 'Download completed successfully!',
@@ -234,14 +269,14 @@
       mobileTabMushaf: 'Mushaf'
     },
     fr: {
-      appTitle: 'Le Coran Enseignant - Juz Amma',
-      appSubtitle: 'Récitations éducatives pour la mémorisation | 37 Sourates + Al-Fatiha',
+      appTitle: 'Le Coran Enseignant - Coran Complet',
+      appSubtitle: 'Récitations éducatives pour la mémorisation | 114 Sourates selon disponibilité',
       langBtn: 'Français ▾',
       shortcuts: 'Raccourcis',
       about: 'À propos',
       stats: 'Statistiques',
       settingsBtn: 'Paramètres & Téléchargements',
-      playAll: 'Lire tout Juz Amma',
+      playAll: 'Lire les sourates disponibles',
       playSelected: 'Lire la sélection ({0})',
       noSelection: 'Aucune sourate sélectionnée',
       selectionSummary: '{0} sur {1} sourates sélectionnées',
@@ -260,15 +295,15 @@
       ayahs: 'Versets',
       nowPlaying: 'En cours de lecture',
       readyStatus: 'Prêt pour l\'écoute et la mémorisation',
-      infoStatus: '38 Sourates • Al-Fatiha & Juz Amma',
+      infoStatus: '114 Sourates • Coran complet',
       repeatNormal: 'Sans répétition',
       repeatSurah: 'Répéter la sourate',
       repeatList: 'Répéter tout',
       speed: 'Vitesse : {0}×',
       mute: 'Muet (M)',
       unmute: 'Activer le son',
-      downloadOneReciter: 'Télécharger Juz Amma pour ce récitateur (38 fichiers)',
-      downloadAllReciters: 'Télécharger pour les 9 récitateurs (342 fichiers)',
+      downloadOneReciter: 'Télécharger les sourates disponibles ({0} fichiers)',
+      downloadAllReciters: 'Télécharger pour les 9 récitateurs ({0} fichiers)',
       downloadCancel: 'Annuler le téléchargement',
       storageStatus: '{0} sur {1} fichiers stockés hors-ligne',
       downloadFinished: 'Téléchargement terminé avec succès !',
@@ -339,12 +374,13 @@
     }
   ];
   const MUSHAF_EDITIONS = MUSHAF_SOURCES.map(s => s.id);
-  const TAFSIR_EDITIONS = ['muyassar', 'saadi', 'ibnkathir', 'baghawi', 'qurtubi', 'tabari', 'jalalayn', 'mokhtasar', 'waseet'];
+  const TAFSIR_EDITIONS = ['muyassar', 'saadi', 'ibnkathir', 'baghawi', 'qurtubi', 'tabari', 'jalalayn', 'mokhtasar', 'waseet', 'tadabbur', 'tahrir', 'gharib'];
   const FONT_SCALE = { min: 60, max: 200, step: 10, default: 100 };
   const MOBILE_BREAKPOINT = 860;
-  const MUSHAF_TABS = ['image', 'text', 'info', 'tafsir', 'mindmap'];
+  const MUSHAF_TABS = ['image', 'text', 'tasmi', 'info', 'tafsir', 'mindmap'];
+  const QCF4_FONT_FAMILIES = Array.from({ length: 47 }, (_, i) => `'QCF4_Hafs_${String(i + 1).padStart(2, '0')}'`).join(', ');
   const QURAN_FONTS = {
-    qcf4: "'QCF4_Hafs_45', 'QCF4_Hafs_46', 'QCF4_Hafs_47', 'QCF4_Hafs_01', 'QCF4_QBSML', 'Amiri Quran', serif",
+    qcf4: `${QCF4_FONT_FAMILIES}, 'QCF4_QBSML', 'Amiri Quran', serif`,
     amiri: "'Amiri Quran', 'KFGQPC Uthmanic Script HAFS', 'Amiri', 'Traditional Arabic', serif",
     uthmanic: "'KFGQPC Uthmanic Script HAFS', 'Amiri Quran', 'Traditional Arabic', serif",
     naskh: "'Uthman Naskh', 'Noto Naskh Arabic', Tahoma, sans-serif",
@@ -372,6 +408,16 @@
     return Math.max(FONT_SCALE.min, Math.min(FONT_SCALE.max, v));
   }
 
+  function clampSurahNum(v, fallback) {
+    const n = parseInt(v, 10);
+    return (!isNaN(n) && n >= 1 && n <= 114) ? n : fallback;
+  }
+
+  function clampJuzNum(v, fallback) {
+    const n = parseInt(v, 10);
+    return (!isNaN(n) && n >= 1 && n <= 30) ? n : fallback;
+  }
+
   function createEmptyStats() {
     return { totalSeconds: 0, completedSurahs: 0, surahPlays: {}, reciterPlays: {}, surahSeconds: {}, lastPlayed: {} };
   }
@@ -392,7 +438,17 @@
     filterFavorites: false,
     searchQuery: '',
 
-    // عارض المصحف
+    // نطاق العرض (المصحف كامل / جزء محدد / أجزاء محددة / نطاق سور)
+    viewScopeMode: pickAllowed(localStorage.getItem('quran_view_scope_mode'), ['all', 'single_juz', 'multi_juz', 'surah_range'], 'all'),
+    singleJuz: clampJuzNum(localStorage.getItem('quran_single_juz'), 30),
+    multiJuzs: new Set((loadJson('quran_multi_juzs', [30]) || [30]).map(n => clampJuzNum(n, 30))),
+    rangeFromSurah: clampSurahNum(localStorage.getItem('quran_range_from_surah'), 1),
+    rangeToSurah: clampSurahNum(localStorage.getItem('quran_range_to_surah'), 114),
+    scopeSyncQuickNav: localStorage.getItem('quran_scope_sync_quicknav') !== 'false',
+    scopeAutoOpenFirst: localStorage.getItem('quran_scope_auto_open_first') !== 'false',
+    showJuzBadgesOnCards: localStorage.getItem('quran_show_juz_badges') !== 'false',
+
+    // عارض المصحف وتخصيص العرض
     mushafZoom: 100,
     panX: 0,
     panY: 0,
@@ -402,17 +458,57 @@
     preserveMushafLines: localStorage.getItem('quran_preserve_lines') !== 'false',
     enableBrowserCache: localStorage.getItem('quran_enable_browser_cache') !== 'false',
     autoCachePlayed: localStorage.getItem('quran_auto_cache_played') !== 'false',
-    currentMushafTab: 'text', // 'image' | 'text' | 'info' | 'tafsir' | 'mindmap'
+    currentMushafTab: 'text',
     currentMushafPage: 582,
-    viewSurahNumber: null, // السورة المعروضة في عارض المصحف (قد تختلف عن السورة قيد التشغيل)
+    viewSurahNumber: null,
     mushafEdition: pickAllowed(localStorage.getItem('quran_mushaf_edition'), MUSHAF_EDITIONS, MUSHAF_EDITIONS[0]),
     tafsirEdition: pickAllowed(localStorage.getItem('quran_tafsir_edition'), TAFSIR_EDITIONS, 'muyassar'),
     wordSyncActive: localStorage.getItem('quran_word_sync') !== 'false',
+    wordClickAction: pickAllowed(localStorage.getItem('quran_word_click_action'), ['seek', 'copy', 'tafsir'], 'seek'),
+    autoScrollMushaf: localStorage.getItem('quran_auto_scroll_mushaf') !== 'false',
+    showQuickNavBar: localStorage.getItem('quran_show_quick_nav_bar') !== 'false',
+    wheelPageFlip: localStorage.getItem('quran_wheel_page_flip') !== 'false',
+    hideUnavailableSurahs: localStorage.getItem('quran_hide_unavailable') === 'true',
+    showCardNumbers: localStorage.getItem('quran_show_card_numbers') !== 'false',
+    showCardAyahs: localStorage.getItem('quran_show_card_ayahs') !== 'false',
+    showCardRevelation: localStorage.getItem('quran_show_card_rev') === 'true',
+    showCardPages: localStorage.getItem('quran_show_card_pages') === 'true',
+    startupSurahMode: pickAllowed(localStorage.getItem('quran_startup_surah_mode'), ['last_session', 'scope_first', 'surah_1'], 'last_session'),
+    defaultMushafTab: pickAllowed(localStorage.getItem('quran_default_mushaf_tab'), ['remember', 'text', 'image', 'tasmi', 'info', 'tafsir', 'mindmap'], 'remember'),
+    highlightStyle: pickAllowed(localStorage.getItem('quran_highlight_style'), ['gold', 'emerald', 'blue', 'underline'], 'gold'),
+    mushafPaperBg: pickAllowed(localStorage.getItem('quran_mushaf_paper'), ['theme', 'parchment', 'cream', 'pure', 'oled'], 'theme'),
+    mushafLineHeight: pickAllowed(localStorage.getItem('quran_mushaf_line_height'), ['1.7', '2.05', '2.4'], '2.05'),
+    keyboardShortcutsEnabled: localStorage.getItem('quran_keyboard_shortcuts') !== 'false',
     cardSize: localStorage.getItem('quran_card_size') || 'medium',
     uiSize: parseInt(localStorage.getItem('quran_ui_size') || '17', 10),
     darkImages: localStorage.getItem('quran_dark_images') !== 'false',
     autoAdvance: localStorage.getItem('quran_auto_advance') !== 'false',
     autoResume: localStorage.getItem('quran_auto_resume') !== 'false',
+    autoOpenTextOnPlay: localStorage.getItem('quran_auto_open_text_on_play') !== 'false',
+    unavailableSurahBehavior: pickAllowed(localStorage.getItem('quran_unavailable_behavior'), ['auto_switch', 'warn'], 'auto_switch'),
+    seekStepSec: parseInt(localStorage.getItem('quran_seek_step_sec') || '10', 10) || 10,
+    sleepTimerMode: '0',
+    sleepTimerEndsAt: 0,
+
+    // إعدادات المزامنة الآلية والـ API
+    syncGranularity: pickAllowed(localStorage.getItem('quran_sync_granularity'), ['word', 'ayah'], 'word'),
+    syncSourceMode: pickAllowed(localStorage.getItem('quran_sync_source_mode'), ['auto', 'qdc', 'mp3quran', 'phonetic_only'], 'auto'),
+    preferQdcAudio: localStorage.getItem('quran_prefer_qdc_audio') !== 'false',
+    autoDetectSpeechOnset: localStorage.getItem('quran_auto_detect_onset') !== 'false',
+    autoFetchMetadataApi: localStorage.getItem('quran_auto_fetch_metadata') !== 'false',
+
+    // إعدادات مدير التحميل المتقدم
+    dlScope: pickAllowed(localStorage.getItem('quran_dl_scope'), ['current_view', 'single_juz', 'multi_juz', 'selected_cards', 'all_quran'], 'current_view'),
+    dlSingleJuz: clampJuzNum(localStorage.getItem('quran_dl_single_juz'), 30),
+    dlMultiJuzs: new Set((loadJson('quran_dl_multi_juzs', [30]) || [30]).map(n => clampJuzNum(n, 30))),
+    dlRecitersMode: pickAllowed(localStorage.getItem('quran_dl_reciters_mode'), ['current', 'custom', 'all'], 'current'),
+    dlRecitersCustom: new Set((loadJson('quran_dl_reciters_custom', [1]) || [1]).map(n => parseInt(n, 10)).filter(n => n >= 1 && n <= 9)),
+    dlTafsirScope: pickAllowed(localStorage.getItem('quran_dl_tafsir_scope'), ['none', 'current', 'core4', 'all9'], 'current'),
+    dlConcurrency: Math.max(1, Math.min(4, parseInt(localStorage.getItem('quran_dl_concurrency') || '2', 10) || 2)),
+    dlAudio: localStorage.getItem('quran_dl_audio') !== 'false',
+    dlTimings: localStorage.getItem('quran_dl_timings') !== 'false',
+    dlInfoApi: localStorage.getItem('quran_dl_info_api') !== 'false',
+    dlSkipExisting: localStorage.getItem('quran_dl_skip_existing') !== 'false',
 
     // حالة التشغيل
     currentSurahNumber: null,
@@ -452,27 +548,57 @@
   // ==========================================
   document.addEventListener('DOMContentLoaded', initApp);
 
+  function applyReadingAppearancePrefs() {
+    if (dom.html) {
+      dom.html.setAttribute('data-highlight-style', state.highlightStyle || 'gold');
+    }
+    if (dom.quranVersesContainer) {
+      dom.quranVersesContainer.setAttribute('data-mushaf-paper', state.mushafPaperBg || 'theme');
+      dom.quranVersesContainer.style.setProperty('--mushaf-line-height', state.mushafLineHeight || '2.05');
+    }
+  }
+
   async function initApp() {
     cacheDomElements();
     refreshMidadLinks();
     applyTheme(state.theme);
     applyUiSize(state.uiSize);
     applyDarkImages(state.darkImages);
+    applyReadingAppearancePrefs();
+    initScopeAndDownloadPickers();
     applyLanguage(state.lang);
     applyQuranFontFamily(state.quranFont);
     applyQuranFontScale();
     initMushafResizer();
     initMushafImageZoomAndPan();
+    updateViewScopeUI();
     populateQuickNavSurahs();
     populateMushafEditionSelect();
+    updateSyncStatusUI();
+    updateDownloadEstimateUI();
     bindEvents();
     initAudioPlayer();
 
-    // روابط مباشرة: ?surah=78&tab=tafsir
+    // روابط مباشرة: ?surah=78&tab=tafsir أو حسب إعداد البدء المختار
     const urlParams = new URLSearchParams(window.location.search);
     const requestedSurah = parseInt(urlParams.get('surah'), 10);
-    const initialSurah = SURAHS.some(s => s.number === requestedSurah) ? requestedSurah : 1;
-    const initialTab = pickAllowed(urlParams.get('tab') || localStorage.getItem('quran_mushaf_tab'), MUSHAF_TABS, 'text');
+    const scopeSurahs = getScopedSurahsList();
+    let defaultInitial = 1;
+    if (state.startupSurahMode === 'scope_first' && scopeSurahs.length > 0) {
+      defaultInitial = scopeSurahs[0].number;
+    } else if (state.startupSurahMode === 'last_session') {
+      const savedSess = loadJson('quran_last_session', null);
+      if (savedSess && savedSess.surah && SURAHS.some(s => s.number === savedSess.surah)) {
+        defaultInitial = savedSess.surah;
+      } else if (scopeSurahs.length > 0) {
+        defaultInitial = scopeSurahs[0].number;
+      }
+    }
+    const initialSurah = SURAHS.some(s => s.number === requestedSurah) ? requestedSurah : defaultInitial;
+    const savedTabPref = (state.defaultMushafTab && state.defaultMushafTab !== 'remember')
+      ? state.defaultMushafTab
+      : localStorage.getItem('quran_mushaf_tab');
+    const initialTab = pickAllowed(urlParams.get('tab') || savedTabPref, MUSHAF_TABS, 'text');
 
     loadSurahInMushaf(initialSurah);
     switchMushafTab(initialTab);
@@ -485,6 +611,46 @@
     renderSurahCards();
     checkSessionResume();
     updateStatus(t('readyStatus'));
+
+    window.QuranTeacherBridge = {
+      getSurahs: () => SURAHS,
+      getJuzs: () => window.QURAN_JUZS || [],
+      getState: () => ({
+        lang: state.lang,
+        theme: state.theme,
+        quranFont: state.quranFont,
+        viewSurahNumber: state.viewSurahNumber,
+        currentSurahNumber: state.currentSurahNumber,
+        currentMushafTab: state.currentMushafTab,
+        reciterId: state.reciterId,
+        syncGranularity: state.syncGranularity,
+        viewScopeMode: state.viewScopeMode,
+        recordedBlob: state.recordedBlob || null,
+        activeVerse,
+        activeWord
+      }),
+      isMobileView,
+      switchMobileView,
+      switchMushafTab,
+      loadSurahInMushaf,
+      loadRefSurahInMushaf,
+      navigateToVerse,
+      getQcfWord,
+      getQcfEnd,
+      setQuranFontFamily: (fontKey) => {
+        if (QURAN_FONTS[fontKey] && state.quranFont !== fontKey) {
+          applyQuranFontFamily(fontKey);
+        }
+      },
+      highlightActiveVerseAndWord,
+      setFollowPlayback,
+      seekToWord,
+      seekToVerse,
+      pauseTeacherAudio: () => { if (dom.audio && !dom.audio.paused) dom.audio.pause(); },
+      updateStatus,
+      scrollIntoPanel
+    };
+    document.dispatchEvent(new CustomEvent('quran:appready'));
   }
 
   function isMobileView() {
@@ -523,6 +689,8 @@
     dom.recordTimer = document.getElementById('recordTimer');
     dom.btnPlayRecording = document.getElementById('btnPlayRecording');
     dom.lblPlayRecording = document.getElementById('lblPlayRecording');
+    dom.btnSmartTasmi = document.getElementById('btnSmartTasmi');
+    dom.lblSmartTasmi = document.getElementById('lblSmartTasmi');
 
     dom.btnPlayMain = document.getElementById('btnPlayMain');
     dom.lblPlayMain = document.getElementById('lblPlayMain');
@@ -564,6 +732,7 @@
 
     dom.tabMushafImage = document.getElementById('tabMushafImage');
     dom.tabMushafText = document.getElementById('tabMushafText');
+    dom.tabMushafTasmi = document.getElementById('tabMushafTasmi');
     dom.tabMushafInfo = document.getElementById('tabMushafInfo');
     dom.tabMushafTafsir = document.getElementById('tabMushafTafsir');
     dom.tabMushafMindmap = document.getElementById('tabMushafMindmap');
@@ -607,6 +776,7 @@
     dom.mushafLoadingSpinner = document.getElementById('mushafLoadingSpinner');
 
     dom.contentMushafText = document.getElementById('contentMushafText');
+    dom.contentMushafTasmi = document.getElementById('contentMushafTasmi');
     dom.lblTextSurahTitle = document.getElementById('lblTextSurahTitle');
     dom.lblBasmala = document.getElementById('lblBasmala');
     dom.quranVersesContainer = document.getElementById('quranVersesContainer');
@@ -688,12 +858,103 @@
     dom.btnClearOfflineCache = document.getElementById('btnClearOfflineCache');
 
     dom.selTafsirEdition = document.getElementById('selTafsirEdition');
+    dom.btnRefreshTafsirApi = document.getElementById('btnRefreshTafsirApi');
+    dom.lblTafsirSourceBadge = document.getElementById('lblTafsirSourceBadge');
     dom.selCardSize = document.getElementById('selCardSize');
     dom.selUiSize = document.getElementById('selUiSize');
     dom.chkDarkImages = document.getElementById('chkDarkImages');
     dom.chkAutoAdvance = document.getElementById('chkAutoAdvance');
     dom.chkAutoResume = document.getElementById('chkAutoResume');
     dom.chkWordSyncActive = document.getElementById('chkWordSyncActive');
+    dom.chkAutoOpenTextOnPlay = document.getElementById('chkAutoOpenTextOnPlay');
+
+    // نطاق العرض، الخط الإضافي، التظليل، المزامنة الآلية، والنسخ الاحتياطي
+    dom.viewScopeBar = document.getElementById('viewScopeBar');
+    dom.selQuickJuz = document.getElementById('selQuickJuz');
+    dom.btnOpenScopeSettings = document.getElementById('btnOpenScopeSettings');
+    dom.lblScopeBadge = document.getElementById('lblScopeBadge');
+    dom.btnQuickSyncMode = document.getElementById('btnQuickSyncMode');
+
+    dom.pillJuzs = document.getElementById('pillJuzs');
+    dom.btnRefreshInfoApi = document.getElementById('btnRefreshInfoApi');
+    dom.lblInfoApiStatus = document.getElementById('lblInfoApiStatus');
+    dom.boxSurahApiInfo = document.getElementById('boxSurahApiInfo');
+    dom.lblApiInfoTitle = document.getElementById('lblApiInfoTitle');
+    dom.lblSurahApiDetails = document.getElementById('lblSurahApiDetails');
+    dom.btnRefreshEncyclopediaApi = document.getElementById('btnRefreshEncyclopediaApi');
+
+    dom.selStartupSurahMode = document.getElementById('selStartupSurahMode');
+    dom.selDefaultMushafTab = document.getElementById('selDefaultMushafTab');
+    dom.selHighlightStyle = document.getElementById('selHighlightStyle');
+    dom.chkKeyboardShortcuts = document.getElementById('chkKeyboardShortcuts');
+
+    dom.rbScopeAll = document.getElementById('rbScopeAll');
+    dom.rbScopeSingleJuz = document.getElementById('rbScopeSingleJuz');
+    dom.rbScopeMultiJuz = document.getElementById('rbScopeMultiJuz');
+    dom.rbScopeRange = document.getElementById('rbScopeRange');
+    dom.scopeSingleJuzWrap = document.getElementById('scopeSingleJuzWrap');
+    dom.selSingleJuz = document.getElementById('selSingleJuz');
+    dom.scopeMultiJuzWrap = document.getElementById('scopeMultiJuzWrap');
+    dom.multiJuzGrid = document.getElementById('multiJuzGrid');
+    dom.scopeRangeWrap = document.getElementById('scopeRangeWrap');
+    dom.inpScopeFromSurah = document.getElementById('inpScopeFromSurah');
+    dom.inpScopeToSurah = document.getElementById('inpScopeToSurah');
+    dom.chkScopeSyncQuickNav = document.getElementById('chkScopeSyncQuickNav');
+    dom.chkScopeAutoOpenFirst = document.getElementById('chkScopeAutoOpenFirst');
+    dom.chkShowJuzBadgesOnCards = document.getElementById('chkShowJuzBadgesOnCards');
+
+    dom.selSettingQuranFont = document.getElementById('selSettingQuranFont');
+    dom.selSettingQuranFontScale = document.getElementById('selSettingQuranFontScale');
+    dom.selSettingMushafEdition = document.getElementById('selSettingMushafEdition');
+    dom.selWordClickAction = document.getElementById('selWordClickAction');
+    dom.selMushafPaperBg = document.getElementById('selMushafPaperBg');
+    dom.selMushafLineHeight = document.getElementById('selMushafLineHeight');
+    dom.chkAutoScrollMushaf = document.getElementById('chkAutoScrollMushaf');
+    dom.chkShowQuickNavBar = document.getElementById('chkShowQuickNavBar');
+    dom.chkWheelPageFlip = document.getElementById('chkWheelPageFlip');
+    dom.chkHideUnavailableSurahs = document.getElementById('chkHideUnavailableSurahs');
+    dom.chkShowCardNumbers = document.getElementById('chkShowCardNumbers');
+    dom.chkShowCardAyahs = document.getElementById('chkShowCardAyahs');
+    dom.chkShowCardRevelation = document.getElementById('chkShowCardRevelation');
+    dom.chkShowCardPages = document.getElementById('chkShowCardPages');
+
+    dom.selSyncGranularity = document.getElementById('selSyncGranularity');
+    dom.selSyncSourceMode = document.getElementById('selSyncSourceMode');
+    dom.chkPreferQdcAudio = document.getElementById('chkPreferQdcAudio');
+    dom.chkAutoDetectSpeechOnset = document.getElementById('chkAutoDetectSpeechOnset');
+    dom.chkAutoFetchMetadataApi = document.getElementById('chkAutoFetchMetadataApi');
+    dom.lblSyncSourceStatus = document.getElementById('lblSyncSourceStatus');
+    dom.btnRunQudAlign = document.getElementById('btnRunQudAlign');
+    dom.selUnavailableSurahBehavior = document.getElementById('selUnavailableSurahBehavior');
+    dom.selSeekStepSec = document.getElementById('selSeekStepSec');
+    dom.selSleepTimer = document.getElementById('selSleepTimer');
+    dom.lblSleepTimerStatus = document.getElementById('lblSleepTimerStatus');
+
+    dom.selDownloadScope = document.getElementById('selDownloadScope');
+    dom.selDownloadReciters = document.getElementById('selDownloadReciters');
+    dom.dlSingleJuzWrap = document.getElementById('dlSingleJuzWrap');
+    dom.selDlSingleJuz = document.getElementById('selDlSingleJuz');
+    dom.dlMultiJuzWrap = document.getElementById('dlMultiJuzWrap');
+    dom.btnDlCopyViewJuzs = document.getElementById('btnDlCopyViewJuzs');
+    dom.btnDlJuzClear = document.getElementById('btnDlJuzClear');
+    dom.dlMultiJuzGrid = document.getElementById('dlMultiJuzGrid');
+    dom.dlRecitersWrap = document.getElementById('dlRecitersWrap');
+    dom.dlRecitersChecklist = document.getElementById('dlRecitersChecklist');
+    dom.selDlTafsirScope = document.getElementById('selDlTafsirScope');
+    dom.selDlConcurrency = document.getElementById('selDlConcurrency');
+    dom.chkDlAudio = document.getElementById('chkDlAudio');
+    dom.chkDlTimings = document.getElementById('chkDlTimings');
+    dom.chkDlInfoApi = document.getElementById('chkDlInfoApi');
+    dom.chkDlSkipExisting = document.getElementById('chkDlSkipExisting');
+    dom.lblDownloadEstimate = document.getElementById('lblDownloadEstimate');
+    dom.lblBrowserQuota = document.getElementById('lblBrowserQuota');
+    dom.btnStartCustomDownload = document.getElementById('btnStartCustomDownload');
+    dom.lblStartCustomDownload = document.getElementById('lblStartCustomDownload');
+    dom.btnClearApiCaches = document.getElementById('btnClearApiCaches');
+    dom.btnExportSettingsBackup = document.getElementById('btnExportSettingsBackup');
+    dom.btnImportSettingsBackup = document.getElementById('btnImportSettingsBackup');
+    dom.inpImportBackup = document.getElementById('inpImportBackup');
+    dom.lblBackupStatus = document.getElementById('lblBackupStatus');
   }
 
   function t(key, ...args) {
@@ -810,6 +1071,9 @@ function applyLanguage(lang) {
     dom.lblReadingMode.textContent = t('readingMode');
     dom.lblRecordVoice.textContent = state.isRecording ? t('recordStop') : t('recordStart');
     dom.lblPlayRecording.textContent = t('playRecord');
+    if (dom.lblSmartTasmi) {
+      dom.lblSmartTasmi.textContent = (lang === 'en') ? '🎯 Smart Tasmi\'' : (lang === 'fr' ? '🎯 Récitation IA' : '🎯 التسميع الذكي');
+    }
     document.getElementById('lblOptionsMenu').textContent = t('options');
     document.getElementById('lblSearch').textContent = t('search');
     dom.txtSearch.placeholder = t('searchPlaceholder');
@@ -828,6 +1092,7 @@ function applyLanguage(lang) {
     // Mushaf Tabs & Quick Navigation
     if (dom.tabMushafImage) dom.tabMushafImage.textContent = tr('🖼️ صفحة المصحف', '🖼️ Mushaf Page', '🖼️ Page du Mushaf');
     if (dom.tabMushafText) dom.tabMushafText.textContent = tr('📜 الرسم العثماني', '📜 Uthmani Script', '📜 Texte Othmani');
+    if (dom.tabMushafTasmi) dom.tabMushafTasmi.textContent = tr('🎤 التسميع', '🎤 Tasmi\'', '🎤 Récitation');
     if (dom.tabMushafInfo) dom.tabMushafInfo.textContent = tr('ℹ️ مقاصد السورة', 'ℹ️ Surah Info', 'ℹ️ Infos Sourate');
     if (dom.tabMushafTafsir) dom.tabMushafTafsir.textContent = tr('📚 التفاسير', '📚 Tafsir', '📚 Tafsir');
     if (dom.tabMushafMindmap) dom.tabMushafMindmap.textContent = tr('📚 الموسوعات', '📚 Encyclopedia', '📚 Encyclopédie');
@@ -848,7 +1113,7 @@ function applyLanguage(lang) {
       scVolume: ['رفع / خفض مستوى الصوت', 'Volume Up / Down', 'Augmenter / Baisser le volume'],
       scMute: ['كتم / استعادة الصوت', 'Mute / Unmute', 'Activer / Couper le son'],
       scRepeat: ['تبديل نمط التكرار (سورة / كل / لا)', 'Cycle Repeat Mode (Surah / All / Off)', 'Mode de répétition (Sourate / Tout / Non)'],
-      scSelectAll: ['تحديد جميع سور جزء عم', 'Select All Surahs', 'Sélectionner toutes les sourates'],
+      scSelectAll: ['تحديد جميع السور (114 سورة)', 'Select All Surahs', 'Sélectionner toutes les sourates'],
       scDeselectAll: ['إلغاء تحديد كل السور', 'Deselect All Surahs', 'Tout désélectionner'],
       scSingleMode: ['نمط الاختيار الفردي', 'Single-Select Mode', 'Mode sélection unique'],
       scMultiMode: ['نمط الاختيار المتعدد', 'Multi-Select Mode', 'Mode sélection multiple'],
@@ -858,30 +1123,54 @@ function applyLanguage(lang) {
       scHelp: ['عرض نافذة الاختصارات', 'Show Shortcuts Dialog', 'Afficher les raccourcis'],
       scClose: ['إغلاق النوافذ المنبثقة وعارض المصحف', 'Close Modals / Mushaf Viewer', 'Fermer les fenêtres et le Mushaf'],
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
-      aboutTitle: ['المصحف المعلم - جزء عم', 'Teacher Quran - Juz Amma', 'Le Coran Enseignant - Juz Amma'],
-      aboutVersion: ['الإصدار 2.7.0', 'Version 2.7.0', 'Version 2.7.0'],
+      aboutTitle: ['المصحف المعلم - القرآن الكريم', 'Teacher Quran - Full Quran', 'Le Coran Enseignant - Coran Complet'],
+      aboutVersion: ['الإصدار 3.0.0', 'Version 3.0.0', 'Version 3.0.0'],
       aboutDesc: [
-        'برنامج قرآني تعليمي تفاعلي لجزء عم كاملاً (37 سورة) مع سورة الفاتحة بتسعة من كبار القراء المعلمين، يتيح الاستماع والتكرار لترسيخ الحفظ، وعارض المصحف الشريف والتفاسير، مع تسجيل صوت الطالب ومقارنته بالمعلم، والتحميل للاستخدام دون اتصال، مع تحكم سلس ودعم كامل للغات والثيمات المتعددة.',
-        'Interactive educational Quran application for full Juz Amma (37 Surahs) plus Al-Fatihah with 9 renowned teacher reciters, featuring word-by-word sync, Mushaf & Tafsir viewer, student voice recording, and offline caching.',
-        'Application éducative interactive du Coran pour tout Juz Amma (37 sourates) et Al-Fatiha avec 9 récitateurs enseignants, synchronisation mot à mot, visionneuse du Mushaf et Tafsir, enregistrement vocal et mode hors-ligne.'
+        'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
+        'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete QCF4 Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',
+        'Application éducative interactive du Coran pour les 114 sourates avec 9 récitateurs enseignants, polices QCF4 complètes, synchronisation automatique mot/verset, Tafsir et Maqasid via API, filtrage par Juz et récitation IA.'
       ],
       creditsHeader: ['✨ تم التطوير والبرمجة بواسطة:', '✨ Developed & Programmed by:', '✨ Développé et programmé par :'],
       aboutRecitersTitle: ['🎙 القراء المعلمون (9 قراء معلمين):', '🎙 Teacher Reciters (9 Reciters):', '🎙 Récitateurs enseignants (9 récitateurs) :'],
       btnAboutClose: ['إغلاق', 'Close', 'Fermer'],
-      settingsTitle: ['⚙️ خيارات البرنامج وإعدادات التلاوة والتحميل', '⚙️ Application, Audio & Offline Settings', '⚙️ Paramètres de l’application, audio et hors-ligne'],
+      settingsTitle: ['⚙️ خيارات البرنامج وإعدادات العرض والمزامنة والتحميل', '⚙️ App, Display, Sync & Download Settings', '⚙️ Paramètres d’affichage, synchronisation et téléchargements'],
       tabSetGeneral: ['🎨 المظهر واللغة', '🎨 Appearance & Language', '🎨 Apparence & Langue'],
-      tabSetCustom: ['📐 تخصيص الواجهة', '📐 UI Customization', '📐 Personnalisation'],
-      tabSetAudio: ['🎙️ التلاوة والصوت', '🎙️ Audio & Playback', '🎙️ Audio & Lecture'],
-      tabSetDownloads: ['📥 تحميل الأوفلاين', '📥 Offline Downloads', '📥 Téléchargements'],
+      tabSetCustom: ['📐 النطاق والواجهة', '📐 Scope & Display', '📐 Portée & Affichage'],
+      tabSetAudio: ['🎙️ التلاوة والمزامنة', '🎙️ Audio & Auto-Sync', '🎙️ Audio & Sync'],
+      tabSetDownloads: ['📥 التحميل والنسخ', '📥 Offline & Backup', '📥 Hors-ligne & Sauvegarde'],
       legendGeneral: ['المظهر والألوان', 'Appearance & Themes', 'Apparence et thèmes'],
       lblSettingTheme: ['الثيم اللوني المفضل:', 'Preferred Color Theme:', 'Thème de couleur préféré :'],
       lblSettingLang: ['لغة الواجهة:', 'Interface Language:', 'Langue de l’interface :'],
       legendNameFormat: ['صيغة عرض أسماء القراء في الشريط العلوي', 'Reciter Name Display Format', 'Format d’affichage du nom des récitateurs'],
       lblShowFullNameOption: ['عرض الاسم الكامل للقارئ (مثال: محمد صديق المنشاوي)', 'Show full reciter name (e.g., Muhammad Siddiq Al-Minshawi)', 'Afficher le nom complet du récitateur'],
       lblShowTitleOnlyOption: ['عرض اللقب فقط (مثال: المنشاوي)', 'Show short title only (e.g., Al-Minshawi)', 'Afficher uniquement le titre court'],
+      lblStartupFocusLegend: ['🚀 بدء التشغيل، التظليل، والاختصارات', '🚀 Startup, Highlighting & Shortcuts', '🚀 Démarrage, surbrillance & raccourcis'],
+      lblStartupSurahMode: ['السورة المفتوحة عند تشغيل البرنامج:', 'Initial Surah on startup:', 'Sourate initiale au démarrage :'],
+      lblDefaultMushafTab: ['التبويب الافتراضي في لوحة المصحف:', 'Default Mushaf panel tab:', 'Onglet par défaut du Mushaf :'],
+      lblHighlightStyle: ['لون ونمط تظليل التلاوة النشطة:', 'Active word/ayah highlight style:', 'Style de surbrillance :'],
+      lblKeyboardShortcuts: ['تفعيل اختصارات لوحة المفاتيح السريعة (المسافة، الأسهم، تكبير المصحف)', 'Enable keyboard shortcuts (Space, Arrows, Zoom)', 'Activer les raccourcis clavier'],
+      legendViewScope: ['🔖 نطاق العرض: جزء محدد / أجزاء محددة / المصحف كامل', '🔖 View Scope: Single Juz / Multi-Juz / Full Quran', '🔖 Portée : Un Juz / Plusieurs Juz / Coran complet'],
+      lblScopeAllOpt: ['المصحف كاملاً (114 سورة • 30 جزءاً)', 'Full Noble Quran (114 Surahs • 30 Juz)', 'Coran complet (114 sourates • 30 Juz)'],
+      lblScopeSingleOpt: ['جزء محدد (جزء واحد من 1 إلى 30)', 'Single Juz (pick 1 to 30)', 'Juz unique (1 à 30)'],
+      lblScopeMultiOpt: ['أجزاء محددة (تحديد متعدد من الـ 30 جزءاً)', 'Multiple Juzs (multi-select from 30 Juz)', 'Plusieurs Juz (sélection multiple)'],
+      lblScopeRangeOpt: ['نطاق سور مخصص (من سورة إلى سورة)', 'Custom Surah range (From – To)', 'Plage personnalisée de sourates'],
+      lblSelSingleJuz: ['اختر الجزء المطلوب عرضه:', 'Select Juz to display:', 'Choisir le Juz à afficher :'],
+      lblScopeSyncQuickNav: ['قصر قائمة الانتقال السريع وتشغيل الكل/التالي على نطاق العرض المختار', 'Restrict Quick Nav & Play All/Next to active scope', 'Limiter la navigation et lecture à la portée'],
+      lblScopeAutoOpenFirst: ['الانتقال تلقائياً إلى أول سورة في الجزء/النطاق عند التبديل', 'Auto-open first Surah when switching scope', 'Ouvrir automatiquement la 1re sourate'],
+      lblShowJuzBadgesOnCards: ['عرض أرقام الأجزاء ونطاق الصفحات داخل بطاقات السور', 'Show Juz & page badges inside Surah cards', 'Afficher les badges de Juz sur les cartes'],
+      lblSettingQuranFont: ['الخط الافتراضي للقرآن:', 'Default Quran font:', 'Police par défaut du Coran :'],
+      lblSettingQuranFontScale: ['حجم خط المصحف:', 'Mushaf font scale:', 'Taille du texte :'],
+      lblSettingMushafEdition: ['طبعة صور المصحف المصور:', 'Mushaf page image edition:', 'Édition des images du Mushaf :'],
+      lblWordClickAction: ['إجراء النقر على الكلمة في المصحف:', 'Word click action:', 'Action au clic sur un mot :'],
+      lblAutoScrollMushaf: ['التمرير التلقائي لإبقاء الكلمة والآية النشطة في منتصف المصحف أثناء التلاوة', 'Auto-scroll Mushaf to keep active word centered', 'Défilement automatique vers le mot actif'],
+      lblShowQuickNavBar: ['إظهار شريط التنقل السريع (السورة / الآية / التفسير) أعلى المصحف', 'Show Quick Navigation bar above Mushaf', 'Afficher la barre de navigation rapide'],
+      lblWheelPageFlip: ['تقليب صفحات صور المصحف باستخدام عجلة الفأرة', 'Flip Mushaf page images with mouse wheel', 'Tourner les pages avec la molette'],
+      lblCardSizeSelect: ['حجم بطاقات السور:', 'Surah card size:', 'Taille des cartes :'],
+      lblMushafPaperBg: ['خلفية صفحات المصحف الورقية:', 'Mushaf page background:', 'Fond des pages du Mushaf :'],
+      lblMushafLineHeight: ['تباعد الأسطر في القراءة النصية:', 'Mushaf line spacing:', 'Interligne du Mushaf :'],
       legendMushafLines: ['📖 خيارات خط وعرض المصحف (QCF4)', '📖 Mushaf Layout & Font Options (QCF4)', '📖 Options d’affichage du Mushaf (QCF4)'],
       lblPreserveMushafLines: ['الحفاظ على صفحات المصحف في النص القرآني (QCF4) — 15 سطراً للصفحة كما في مصحف مجمع الملك فهد', 'Preserve 15-line King Fahd Complex Mushaf page layout (QCF4)', 'Conserver la mise en page de 15 lignes du Mushaf (QCF4)'],
-      legendCardSize: ['حجم بطاقات السور في القائمة', 'Surah Card Size in Grid', 'Taille des cartes de sourates'],
+      legendCardSize: ['🃏 إعدادات عرض بطاقات السور في القائمة', '🃏 Surah Cards Display Options', '🃏 Affichage des cartes de sourates'],
       legendUiImprovements: ['🖥️ تحسينات العرض والقراءة', '🖥️ Display & Reading Enhancements', '🖥️ Améliorations d’affichage'],
       lblUiSize: ['حجم خط البرنامج بشكل عام:', 'Overall UI Font Size:', 'Taille globale de la police :'],
       lblDarkImages: ['تغميق صور المصحف تلقائياً عند تفعيل الثيمات الغامقة', 'Automatically dim Mushaf page images in dark themes', 'Assombrir les images du Mushaf avec les thèmes sombres'],
@@ -890,10 +1179,25 @@ function applyLanguage(lang) {
       lblAutoAdvance: ['الانتقال التلقائي للسورة التالية عند انتهاء التلاوة', 'Automatically advance to next surah when playback ends', 'Passer automatiquement à la sourate suivante'],
       lblAutoResume: ['حفظ موضع الاستماع الأخير وعرض شريط المتابعة التلقائية', 'Save last playback position and show resume banner', 'Enregistrer la dernière position d’écoute'],
       lblWordSyncActive: ['تفعيل المزامنة اللحظية للكلمات والآيات أثناء التلاوة', 'Enable real-time word and verse highlighting during playback', 'Activer la synchronisation mot à mot en temps réel'],
+      lblAutoOpenTextOnPlay: ['فتح تبويب «الرسم العثماني» تلقائياً عند بدء التلاوة الصوتية', 'Automatically switch to Uthmani Script tab on playback', 'Ouvrir automatiquement le texte à la lecture'],
+      legendAutoSyncApi: ['🔄 المزامنة الآلية (بالآية أو بالكلمة) وواجهات API', '🔄 Auto-Sync (Ayah / Word) & APIs', '🔄 Synchronisation automatique & APIs'],
+      lblSyncGranularity: ['دقة التتبع والمزامنة:', 'Sync granularity:', 'Granularité de synchronisation :'],
+      lblSyncSourceMode: ['مصدر مزامنة بقية السور (2–77):', 'Surah 2–77 sync source:', 'Source de synchronisation (2–77) :'],
+      lblPreferQdcAudio: ['استخدام البث المتزامن من QDC للمنشاوي والحصري في السور (2–77) لمطابقة دقيقة 100% بالكلمة', 'Use QDC synchronized audio stream for Minshawi & Hussary (Surahs 2–77)', 'Utiliser le flux synchronisé QDC (Sourates 2–77)'],
+      lblAutoDetectSpeechOnset: ['تحليل صوتي تلقائي (Web Audio VAD) لتجاوز مقدمة الاستعاذة والبسملة في بقية السور', 'Auto-detect speech onset (Web Audio VAD) for intro offset', 'Détection vocale automatique du début'],
+      lblAutoFetchMetadataApi: ['إكمال التفاسير ومقاصد السور ومعلوماتها تلقائياً عبر واجهات API المفتوحة', 'Auto-complete Tafsir, Maqasid & info via open APIs', 'Compléter automatiquement Tafsir & infos via API'],
+      lblPlaybackBehaviorLegend: ['🎚️ سلوك المشغل، السرعة، ومؤقت النوم', '🎚️ Playback Behavior, Speed & Sleep Timer', '🎚️ Lecture, vitesse et minuterie'],
+      lblDefaultSpeed: ['سرعة التلاوة الافتراضية:', 'Default playback speed:', 'Vitesse par défaut :'],
+      lblUnavailableSurahBehavior: ['عند اختيار سورة غير متوفرة للقارئ الحالي:', 'If Surah unavailable for reciter:', 'Si la sourate n’est pas disponible :'],
+      lblSeekStepSec: ['مقدار القفز الصوتي (Shift + الأسهم):', 'Seek step (Shift + Arrows):', 'Pas d’avance/retour :'],
+      lblSleepTimer: ['مؤقت النوم التلقائي لإيقاف التلاوة:', 'Auto sleep timer:', 'Minuterie de sommeil :'],
       legendBrowserCache: ['⚡ خيارات التخزين المؤقت في المتصفح (Offline Cache)', '⚡ Browser Offline Cache Options', '⚡ Options du cache hors-ligne'],
       lblEnableBrowserCache: ['تفعيل الذاكرة المؤقتة للمتصفح للاستماع والتصفح بدون إنترنت (Offline Cache)', 'Enable browser cache for offline listening and browsing', 'Activer le cache du navigateur pour le mode hors-ligne'],
       lblAutoCachePlayed: ['حفظ تلقائي لجميع ما يتم الاستماع إليه أو قراءته في ذاكرة المتصفح للرجوع إليه أوفلاين', 'Automatically cache played audio and viewed pages for offline use', 'Mettre automatiquement en cache les fichiers écoutés'],
-      legendDownloads: ['مدير تحميل وحفظ تلاوات جزء عم في ذاكرة المتصفح', 'Juz Amma Offline Audio Download Manager', 'Gestionnaire de téléchargement hors-ligne de Juz Amma'],
+      legendDownloads: ['مدير التحميل الشامل (جزء محدد / أجزاء / المصحف كامل / التفاسير والمقاصد)', 'Comprehensive Offline Download Manager (Juz / Multi-Juz / Full / Tafsir)', 'Gestionnaire de téléchargement complet'],
+      lblDownloadScope: ['نطاق السور للتحميل:', 'Surahs download scope:', 'Portée de téléchargement :'],
+      lblDownloadReciters: ['القراء المشمولون بالتحميل:', 'Reciters to download:', 'Récitateurs à télécharger :'],
+      lblBackupDataLegend: ['💾 النسخ الاحتياطي للإعدادات والمفضلة والإحصائيات', '💾 Settings, Favorites & Stats Backup', '💾 Sauvegarde et restauration'],
       btnSettingsClose: ['إغلاق', 'Close', 'Fermer']
     };
     for (const [id, texts] of Object.entries(modalMap)) {
@@ -901,13 +1205,21 @@ function applyLanguage(lang) {
       if (el) el.textContent = tr(texts[0], texts[1], texts[2]);
     }
 
-    // Downloader Dialog Texts
-    document.getElementById('lblDownloadOneReciter').textContent = t('downloadOneReciter');
-    document.getElementById('lblDownloadAllReciters').textContent = t('downloadAllReciters');
-    document.getElementById('lblDownloadCancel').textContent = t('downloadCancel');
-    document.getElementById('lblClearCache').textContent = t('clearCache');
+    if (document.getElementById('btnScopeAll')) document.getElementById('btnScopeAll').textContent = tr('📖 المصحف كاملاً', '📖 Full Quran', '📖 Coran complet');
+    if (document.getElementById('btnScopeSingleJuz')) document.getElementById('btnScopeSingleJuz').textContent = tr('🔖 جزء محدد', '🔖 Single Juz', '🔖 Un Juz');
+    if (document.getElementById('btnScopeMultiJuz')) document.getElementById('btnScopeMultiJuz').textContent = tr('🧩 أجزاء محددة', '🧩 Multi-Juz', '🧩 Plusieurs Juz');
+    if (document.getElementById('btnScopeRange')) document.getElementById('btnScopeRange').textContent = tr('📑 نطاق سور', '📑 Surah Range', '📑 Plage');
+    if (dom.btnOpenScopeSettings) dom.btnOpenScopeSettings.textContent = tr('⚙️ تحديد الأجزاء', '⚙️ Configure Juz', '⚙️ Configurer Juz');
+    if (dom.btnRefreshInfoApi) dom.btnRefreshInfoApi.textContent = tr('🔄 إثراء عبر API', '🔄 Enrich via API', '🔄 Enrichir via API');
+    if (dom.btnRefreshEncyclopediaApi) dom.btnRefreshEncyclopediaApi.textContent = tr('🔄 إثراء API', '🔄 API Enrich', '🔄 Enrichir API');
 
-    dom.lblInfo.textContent = t('infoStatus');
+    updateViewScopeUI();
+    updateQuickSyncButtonLabel();
+    updateDownloadButtonsLabels();
+    updateDownloadEstimateUI();
+    updateSleepTimerStatusUI();
+
+    if (dom.lblInfo) dom.lblInfo.textContent = getScopeDisplayTitle();
     if (dom.selLang) dom.selLang.value = lang;
     if (dom.lblMobileTabSurahs) dom.lblMobileTabSurahs.textContent = t('mobileTabSurahs');
     if (dom.lblMobileTabMushaf) dom.lblMobileTabMushaf.textContent = t('mobileTabMushaf');
@@ -918,6 +1230,20 @@ function applyLanguage(lang) {
     renderSurahCards();
     updateNowPlayingInfo();
     updateStatus(t('readyStatus'));
+    document.dispatchEvent(new CustomEvent('quran:langchange', { detail: { lang } }));
+  }
+
+  function updateDownloadButtonsLabels() {
+    const curAvailCount = getAvailableSurahNumbers(getCurrentReciter()).length;
+    const totalAll = RECITERS.reduce((sum, r) => sum + getAvailableSurahNumbers(r).length, 0);
+    const elOne = document.getElementById('lblDownloadOneReciter');
+    const elAll = document.getElementById('lblDownloadAllReciters');
+    const elCancel = document.getElementById('lblDownloadCancel');
+    const elClear = document.getElementById('lblClearCache');
+    if (elOne) elOne.textContent = t('downloadOneReciter', curAvailCount);
+    if (elAll) elAll.textContent = t('downloadAllReciters', totalAll);
+    if (elCancel) elCancel.textContent = t('downloadCancel');
+    if (elClear) elClear.textContent = t('clearCache');
   }
 
   function cycleLanguage() {
@@ -929,15 +1255,42 @@ function applyLanguage(lang) {
   // ==========================================
   // 7. RECITERS SELECTOR BAR
   // ==========================================
+  function formatReciterTag(reciter) {
+    const count = getAvailableSurahNumbers(reciter).length;
+    if (state.lang === 'fr') return `${count} sourates`;
+    if (state.lang === 'en') return `${count} surahs`;
+    return `${count} سورة`;
+  }
+
+  function syncRecitersAvailabilityBadges() {
+    const surahNum = state.viewSurahNumber;
+    document.querySelectorAll('.reciter-card').forEach(c => {
+      const rId = parseInt(c.getAttribute('data-id'), 10);
+      c.classList.toggle('active', rId === state.reciterId);
+      const avail = !surahNum || isReciterSurahAvailable(rId, surahNum);
+      c.classList.toggle('reciter-unavailable-surah', !avail);
+      const r = RECITERS.find(x => x.id === rId);
+      if (r) {
+        const name = getReciterDisplayName(r);
+        c.title = avail
+          ? `${name} (${formatReciterTag(r)})`
+          : `${name} — السورة الحالية غير متوفرة بصوته`;
+      }
+    });
+  }
+
   function renderRecitersBar() {
     dom.recitersList.innerHTML = '';
 
     RECITERS.forEach(reciter => {
       const card = document.createElement('div');
-      card.className = `reciter-card ${reciter.id === state.reciterId ? 'active' : ''}`;
+      const curView = state.viewSurahNumber;
+      const availForView = !curView || isReciterSurahAvailable(reciter, curView);
+      card.className = `reciter-card ${reciter.id === state.reciterId ? 'active' : ''} ${availForView ? '' : 'reciter-unavailable-surah'}`;
       card.setAttribute('role', 'button');
       card.setAttribute('tabindex', '0');
       card.setAttribute('data-id', reciter.id);
+      card.title = `${getReciterDisplayName(reciter)} (${formatReciterTag(reciter)})`;
 
       const info = document.createElement('div');
       info.className = 'reciter-info';
@@ -946,7 +1299,8 @@ function applyLanguage(lang) {
       name.textContent = getReciterDisplayName(reciter);
       const tag = document.createElement('span');
       tag.className = 'reciter-tag';
-      tag.textContent = (state.lang === 'ar') ? 'المصحف المعلم' : ((state.lang === 'fr') ? 'Coran Enseignant' : 'Teacher Quran');
+      const prefix = (state.lang === 'ar') ? 'المصحف المعلم' : ((state.lang === 'fr') ? 'Coran Enseignant' : 'Teacher Quran');
+      tag.textContent = `${prefix} · ${formatReciterTag(reciter)}`;
       info.appendChild(name);
       info.appendChild(tag);
 
@@ -979,10 +1333,11 @@ function applyLanguage(lang) {
     const newReciter = getCurrentReciter();
     updateStatus((state.lang === 'ar' ? 'تم اختيار: ' : 'Selected: ') + getReciterDisplayName(newReciter));
 
-    document.querySelectorAll('.reciter-card').forEach(c => {
-      c.classList.toggle('active', parseInt(c.getAttribute('data-id'), 10) === reciterId);
-    });
-
+    syncRecitersAvailabilityBadges();
+    updateDownloadButtonsLabels();
+    updateDownloadEstimateUI();
+    updateSyncStatusUI();
+    renderSurahCards();
     updateNowPlayingInfo();
 
     if (!hasActiveAudio) return;
@@ -999,6 +1354,240 @@ function applyLanguage(lang) {
   }
 
   // ==========================================
+  // 7b. JUZ & VIEW SCOPE ENGINE (114 السور • 30 جزءاً)
+  // ==========================================
+  function getJuzNumber(j) {
+    return (j && (j.number || j.id)) || 0;
+  }
+
+  function getSurahJuzs(surah) {
+    if (surah && Array.isArray(surah.juzs) && surah.juzs.length > 0) return surah.juzs;
+    const juzs = window.QURAN_JUZS || [];
+    const out = [];
+    for (const j of juzs) {
+      const s0 = j.startSurah || j.firstSurah || 0;
+      const s1 = j.endSurah || j.lastSurah || 0;
+      if (surah && ((Array.isArray(j.surahs) && j.surahs.includes(surah.number)) || (surah.number >= s0 && surah.number <= s1))) {
+        const jNum = getJuzNumber(j);
+        if (jNum) out.push(jNum);
+      }
+    }
+    return out.length > 0 ? out : [1];
+  }
+
+  function formatJuzOptionLabel(j) {
+    if (!j) return '';
+    const num = getJuzNumber(j);
+    const name = j.nameAr ? `: ${j.nameAr}` : '';
+    const pages = (j.startPage && j.endPage) ? ` (ص ${j.startPage}–${j.endPage})` : '';
+    if (state.lang === 'en') return `Juz ${num}${name}${j.startPage ? ` (p.${j.startPage}–${j.endPage})` : ''}`;
+    if (state.lang === 'fr') return `Juz ${num}${name}${j.startPage ? ` (p.${j.startPage}–${j.endPage})` : ''}`;
+    return `الجزء ${num}${name}${pages}`;
+  }
+
+  function getScopeSurahsSet(scopeMode, singleJuz, multiJuzSet, rangeFrom, rangeTo) {
+    const mode = scopeMode || state.viewScopeMode;
+    const allNums = SURAHS.map(s => s.number);
+    if (mode === 'all') return new Set(allNums);
+
+    const juzList = window.QURAN_JUZS || [];
+    if (mode === 'single_juz') {
+      const targetJuz = clampJuzNum(singleJuz !== undefined ? singleJuz : state.singleJuz, 30);
+      const jObj = juzList.find(j => getJuzNumber(j) === targetJuz);
+      if (jObj && Array.isArray(jObj.surahs)) return new Set(jObj.surahs);
+      return new Set(allNums.filter(n => {
+        const sObj = SURAHS.find(s => s.number === n);
+        return sObj && getSurahJuzs(sObj).includes(targetJuz);
+      }));
+    }
+
+    if (mode === 'multi_juz') {
+      const picked = multiJuzSet || state.multiJuzs;
+      if (!picked || picked.size === 0) return new Set();
+      const out = new Set();
+      picked.forEach(jId => {
+        const jObj = juzList.find(j => getJuzNumber(j) === jId);
+        if (jObj && Array.isArray(jObj.surahs)) {
+          jObj.surahs.forEach(n => out.add(n));
+        } else {
+          SURAHS.forEach(s => { if (getSurahJuzs(s).includes(jId)) out.add(s.number); });
+        }
+      });
+      return out;
+    }
+
+    if (mode === 'surah_range') {
+      const a = clampSurahNum(rangeFrom !== undefined ? rangeFrom : state.rangeFromSurah, 1);
+      const b = clampSurahNum(rangeTo !== undefined ? rangeTo : state.rangeToSurah, 114);
+      const lo = Math.min(a, b);
+      const hi = Math.max(a, b);
+      return new Set(allNums.filter(n => n >= lo && n <= hi));
+    }
+
+    return new Set(allNums);
+  }
+
+  function getScopedSurahsList() {
+    const set = getScopeSurahsSet();
+    return SURAHS.filter(s => set.has(s.number));
+  }
+
+  function getScopeDisplayTitle() {
+    const isAr = (state.lang === 'ar');
+    const isFr = (state.lang === 'fr');
+    const count = getScopedSurahsList().length;
+    if (state.viewScopeMode === 'single_juz') {
+      const j = (window.QURAN_JUZS || []).find(x => getJuzNumber(x) === state.singleJuz);
+      const title = j ? (isAr ? `الجزء ${getJuzNumber(j)} (${j.nameAr || ''})` : `Juz ${getJuzNumber(j)}`) : `Juz ${state.singleJuz}`;
+      return isAr ? `${title} • ${count} سورة` : (isFr ? `${title} • ${count} sourates` : `${title} • ${count} surahs`);
+    }
+    if (state.viewScopeMode === 'multi_juz') {
+      const nums = Array.from(state.multiJuzs).sort((a, b) => a - b);
+      const label = nums.length > 0 ? nums.join('، ') : '—';
+      return isAr ? `${nums.length} أجزاء (${label}) • ${count} سورة` : `${nums.length} Juz (${nums.join(', ')}) • ${count}`;
+    }
+    if (state.viewScopeMode === 'surah_range') {
+      const lo = Math.min(state.rangeFromSurah, state.rangeToSurah);
+      const hi = Math.max(state.rangeFromSurah, state.rangeToSurah);
+      return isAr ? `السور (${lo} – ${hi}) • ${count} سورة` : `Surahs (${lo}–${hi}) • ${count}`;
+    }
+    return isAr ? `المصحف كاملاً • ${count} سورة` : (isFr ? `Coran complet • ${count} sourates` : `Full Quran • ${count} surahs`);
+  }
+
+  function renderJuzPickerGrid(gridEl, selectedSet, onToggle) {
+    if (!gridEl) return;
+    gridEl.innerHTML = '';
+    const juzs = window.QURAN_JUZS || Array.from({ length: 30 }, (_, i) => ({ number: i + 1, nameAr: `الجزء ${i + 1}` }));
+    juzs.forEach(j => {
+      const jNum = getJuzNumber(j);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `juz-btn-cell ${selectedSet.has(jNum) ? 'selected' : ''}`;
+      btn.textContent = String(jNum);
+      btn.title = formatJuzOptionLabel(j);
+      btn.addEventListener('click', () => onToggle(jNum));
+      gridEl.appendChild(btn);
+    });
+  }
+
+  function renderDlRecitersChecklist() {
+    if (!dom.dlRecitersChecklist) return;
+    dom.dlRecitersChecklist.innerHTML = '';
+    RECITERS.forEach(r => {
+      const lbl = document.createElement('label');
+      lbl.className = 'check-label';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = state.dlRecitersCustom.has(r.id);
+      chk.addEventListener('change', () => {
+        if (chk.checked) state.dlRecitersCustom.add(r.id);
+        else state.dlRecitersCustom.delete(r.id);
+        localStorage.setItem('quran_dl_reciters_custom', JSON.stringify(Array.from(state.dlRecitersCustom)));
+        updateDownloadEstimateUI();
+      });
+      const sp = document.createElement('span');
+      sp.textContent = `${getReciterDisplayName(r)} (${getAvailableSurahNumbers(r).length})`;
+      lbl.appendChild(chk);
+      lbl.appendChild(sp);
+      dom.dlRecitersChecklist.appendChild(lbl);
+    });
+  }
+
+  function populateJuzSelect(selectEl, selectedJuz) {
+    if (!selectEl) return;
+    selectEl.innerHTML = '';
+    const juzs = window.QURAN_JUZS || Array.from({ length: 30 }, (_, i) => ({ number: i + 1, nameAr: '', startPage: 1, endPage: 604 }));
+    juzs.forEach(j => {
+      selectEl.appendChild(new Option(formatJuzOptionLabel(j), String(getJuzNumber(j))));
+    });
+    selectEl.value = String(selectedJuz);
+  }
+
+  function refreshDlMultiJuzGrid() {
+    renderJuzPickerGrid(dom.dlMultiJuzGrid, state.dlMultiJuzs, (jId) => {
+      if (state.dlMultiJuzs.has(jId)) state.dlMultiJuzs.delete(jId);
+      else state.dlMultiJuzs.add(jId);
+      localStorage.setItem('quran_dl_multi_juzs', JSON.stringify(Array.from(state.dlMultiJuzs)));
+      refreshDlMultiJuzGrid();
+      updateDownloadEstimateUI();
+    });
+  }
+
+  function initScopeAndDownloadPickers() {
+    populateJuzSelect(dom.selQuickJuz, state.singleJuz);
+    populateJuzSelect(dom.selSingleJuz, state.singleJuz);
+    populateJuzSelect(dom.selDlSingleJuz, state.dlSingleJuz);
+
+    renderJuzPickerGrid(dom.multiJuzGrid, state.multiJuzs, (jId) => {
+      if (state.multiJuzs.has(jId)) state.multiJuzs.delete(jId);
+      else state.multiJuzs.add(jId);
+      localStorage.setItem('quran_multi_juzs', JSON.stringify(Array.from(state.multiJuzs)));
+      setViewScopeMode('multi_juz', { preserveModal: true });
+    });
+
+    refreshDlMultiJuzGrid();
+    renderDlRecitersChecklist();
+  }
+
+  function updateViewScopeUI() {
+    const mode = state.viewScopeMode;
+    document.querySelectorAll('#viewScopeBar .scope-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-scope') === mode);
+    });
+
+    if (dom.selQuickJuz) {
+      dom.selQuickJuz.style.display = (mode === 'single_juz') ? 'inline-block' : 'none';
+      dom.selQuickJuz.value = String(state.singleJuz);
+    }
+    if (dom.btnOpenScopeSettings) {
+      dom.btnOpenScopeSettings.style.display = (mode === 'multi_juz' || mode === 'surah_range') ? 'inline-flex' : 'none';
+    }
+    if (dom.lblScopeBadge) {
+      dom.lblScopeBadge.textContent = getScopeDisplayTitle();
+    }
+    if (dom.lblInfo) {
+      dom.lblInfo.textContent = getScopeDisplayTitle();
+    }
+
+    if (dom.rbScopeAll) dom.rbScopeAll.checked = (mode === 'all');
+    if (dom.rbScopeSingleJuz) dom.rbScopeSingleJuz.checked = (mode === 'single_juz');
+    if (dom.rbScopeMultiJuz) dom.rbScopeMultiJuz.checked = (mode === 'multi_juz');
+    if (dom.rbScopeRange) dom.rbScopeRange.checked = (mode === 'surah_range');
+
+    if (dom.scopeSingleJuzWrap) dom.scopeSingleJuzWrap.style.display = (mode === 'single_juz') ? 'block' : 'none';
+    if (dom.scopeMultiJuzWrap) dom.scopeMultiJuzWrap.style.display = (mode === 'multi_juz') ? 'block' : 'none';
+    if (dom.scopeRangeWrap) dom.scopeRangeWrap.style.display = (mode === 'surah_range') ? 'block' : 'none';
+
+    if (dom.selSingleJuz) dom.selSingleJuz.value = String(state.singleJuz);
+    if (dom.inpScopeFromSurah) dom.inpScopeFromSurah.value = String(state.rangeFromSurah);
+    if (dom.inpScopeToSurah) dom.inpScopeToSurah.value = String(state.rangeToSurah);
+
+    renderJuzPickerGrid(dom.multiJuzGrid, state.multiJuzs, (jId) => {
+      if (state.multiJuzs.has(jId)) state.multiJuzs.delete(jId);
+      else state.multiJuzs.add(jId);
+      localStorage.setItem('quran_multi_juzs', JSON.stringify(Array.from(state.multiJuzs)));
+      setViewScopeMode('multi_juz', { preserveModal: true });
+    });
+  }
+
+  function setViewScopeMode(mode, options = {}) {
+    state.viewScopeMode = pickAllowed(mode, ['all', 'single_juz', 'multi_juz', 'surah_range'], 'all');
+    localStorage.setItem('quran_view_scope_mode', state.viewScopeMode);
+    updateViewScopeUI();
+    renderSurahCards();
+    populateQuickNavSurahs();
+    updateSelectionToolbar();
+    updateDownloadEstimateUI();
+
+    if (state.scopeAutoOpenFirst && !options.skipAutoOpen) {
+      const scoped = getScopedSurahsList();
+      if (scoped.length > 0 && (!state.viewSurahNumber || !scoped.some(s => s.number === state.viewSurahNumber))) {
+        loadSurahInMushaf(scoped[0].number);
+      }
+    }
+  }
+
+  // ==========================================
   // 8. SURAH CARDS GRID & RENDERING
   // ==========================================
   function renderSurahCards() {
@@ -1008,7 +1597,7 @@ function applyLanguage(lang) {
     if (filteredSurahs.length === 0) {
       const emptyMsg = document.createElement('div');
       emptyMsg.style.cssText = 'grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-secondary); font-size: 1rem;';
-      emptyMsg.textContent = (state.lang === 'ar') ? 'لا توجد سور مطابقة لخيارات البحث أو المفضلة' : 'No matching surahs found';
+      emptyMsg.textContent = (state.lang === 'ar') ? 'لا توجد سور مطابقة لنطاق العرض أو البحث الحالي' : 'No matching surahs found';
       dom.cardsGrid.appendChild(emptyMsg);
       return;
     }
@@ -1018,13 +1607,17 @@ function applyLanguage(lang) {
       const isPlaying = (state.currentSurahNumber === surah.number && state.isPlaying);
       const isFav = state.favorites.has(surah.number);
       const isCached = isSurahCached(surah.number);
+      const isAvail = isReciterSurahAvailable(state.reciterId, surah.number);
 
       const card = document.createElement('div');
-      card.className = `surah-card ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''} ${isFav ? 'is-favorite' : ''}`;
+      card.className = `surah-card ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''} ${isFav ? 'is-favorite' : ''} ${isAvail ? '' : 'surah-unavailable'}`;
       card.setAttribute('data-number', surah.number);
       card.setAttribute('tabindex', '0');
       card.setAttribute('role', 'button');
       card.setAttribute('aria-label', `${getSurahName(surah)}, ${surah.ayahs} ${t('ayahs')}`);
+      if (!isAvail) {
+        card.title = 'للقراءة والتسميع (الصوت غير متوفر للقارئ الحالي — يتوفر لدى المنشاوي والحصري والغامدي وعباد)';
+      }
 
       // Row 1: Header (Number Badge + State Icon / Fav Star)
       const headerRow = document.createElement('div');
@@ -1032,14 +1625,14 @@ function applyLanguage(lang) {
 
       const numBadge = document.createElement('span');
       numBadge.className = 'surah-num-badge';
-      numBadge.textContent = surah.number;
+      numBadge.textContent = state.showCardNumbers ? surah.number : '';
+      if (!state.showCardNumbers) numBadge.style.visibility = 'hidden';
 
       const rightIcons = document.createElement('div');
       rightIcons.style.display = 'flex';
       rightIcons.style.alignItems = 'center';
       rightIcons.style.gap = '4px';
 
-      // Favorite button
       const favBtn = document.createElement('button');
       favBtn.type = 'button';
       favBtn.className = 'card-fav-btn';
@@ -1051,7 +1644,6 @@ function applyLanguage(lang) {
       });
       rightIcons.appendChild(favBtn);
 
-      // Selection or Playing Icon
       if (isPlaying) {
         const playIcon = document.createElement('span');
         playIcon.className = 'card-state-icon';
@@ -1067,26 +1659,32 @@ function applyLanguage(lang) {
       headerRow.appendChild(numBadge);
       headerRow.appendChild(rightIcons);
 
-      // Row 2: Title (Calligraphy Image with Fallback)
+      // Row 2: Title (Calligraphy Image for Juz Amma & Al-Fatihah; clean Quranic Typography for Surahs 2..77)
       const titleRow = document.createElement('div');
       titleRow.className = 'card-title-row';
 
-      const formattedNumber = String(surah.number).padStart(3, '0');
-      const imgPath = `Assets/SurahTitles/${formattedNumber}.png`;
-
-      const img = document.createElement('img');
-      img.className = 'surah-calligraphy-img';
-      img.src = imgPath;
-      img.alt = surah.nameAr;
-      img.loading = 'lazy';
-      img.onerror = () => {
-        img.remove();
+      const hasTitlePng = (surah.number === 1 || surah.number >= 78);
+      if (hasTitlePng) {
+        const formattedNumber = String(surah.number).padStart(3, '0');
+        const img = document.createElement('img');
+        img.className = 'surah-calligraphy-img';
+        img.src = `Assets/SurahTitles/${formattedNumber}.png`;
+        img.alt = surah.nameAr;
+        img.loading = 'lazy';
+        img.onerror = () => {
+          img.remove();
+          const textSpan = document.createElement('span');
+          textSpan.className = 'surah-text-title';
+          textSpan.textContent = surah.nameAr;
+          titleRow.appendChild(textSpan);
+        };
+        titleRow.appendChild(img);
+      } else {
         const textSpan = document.createElement('span');
         textSpan.className = 'surah-text-title';
         textSpan.textContent = surah.nameAr;
         titleRow.appendChild(textSpan);
-      };
-      titleRow.appendChild(img);
+      }
 
       // Row 3: Bottom Info (Ayah count or Now Playing)
       const infoRow = document.createElement('div');
@@ -1096,10 +1694,17 @@ function applyLanguage(lang) {
       ayahLabel.className = 'ayah-count-label';
       if (isPlaying) {
         ayahLabel.textContent = `▶ ${t('nowPlaying')}`;
-      } else {
+      } else if (state.showCardAyahs) {
         ayahLabel.textContent = `${surah.ayahs} ${t('ayahs')}`;
       }
-      infoRow.appendChild(ayahLabel);
+      if (ayahLabel.textContent) infoRow.appendChild(ayahLabel);
+
+      if (!isAvail && !isCached) {
+        const unavailBadge = document.createElement('span');
+        unavailBadge.className = 'card-unavail-badge';
+        unavailBadge.textContent = (state.lang === 'ar') ? 'بلا صوت' : 'No audio';
+        infoRow.appendChild(unavailBadge);
+      }
 
       if (isCached) {
         const offlineDot = document.createElement('span');
@@ -1111,6 +1716,32 @@ function applyLanguage(lang) {
       card.appendChild(headerRow);
       card.appendChild(titleRow);
       card.appendChild(infoRow);
+
+      // Optional extra meta badges (Juz / Revelation / Pages)
+      if (state.showJuzBadgesOnCards || state.showCardRevelation || state.showCardPages) {
+        const metaRow = document.createElement('div');
+        metaRow.className = 'card-meta-tags';
+        if (state.showJuzBadgesOnCards) {
+          const juzs = getSurahJuzs(surah);
+          const jb = document.createElement('span');
+          jb.className = 'surah-juz-badge';
+          jb.textContent = juzs.length > 1 ? `ج ${juzs[0]}–${juzs[juzs.length - 1]}` : `ج ${juzs[0]}`;
+          metaRow.appendChild(jb);
+        }
+        if (state.showCardRevelation) {
+          const rb = document.createElement('span');
+          rb.className = 'surah-rev-badge';
+          rb.textContent = surah.isMeccan ? 'مكية' : 'مدنية';
+          metaRow.appendChild(rb);
+        }
+        if (state.showCardPages) {
+          const pb = document.createElement('span');
+          pb.className = 'surah-juz-badge';
+          pb.textContent = surah.startPage === surah.endPage ? `ص ${surah.startPage}` : `ص ${surah.startPage}–${surah.endPage}`;
+          metaRow.appendChild(pb);
+        }
+        card.appendChild(metaRow);
+      }
 
       card.addEventListener('click', () => handleCardClick(surah.number));
       card.addEventListener('dblclick', () => { if (!state.instantPlay) playSurah(surah.number); });
@@ -1173,7 +1804,12 @@ function applyLanguage(lang) {
   }
 
   function getFilteredSurahs() {
-    let list = SURAHS;
+    const scopeSet = getScopeSurahsSet();
+    let list = SURAHS.filter(s => scopeSet.has(s.number));
+
+    if (state.hideUnavailableSurahs) {
+      list = list.filter(s => isReciterSurahAvailable(state.reciterId, s.number));
+    }
 
     if (state.filterFavorites) {
       list = list.filter(s => state.favorites.has(s.number));
@@ -1217,7 +1853,8 @@ function applyLanguage(lang) {
   }
 
   function selectAllSurahs() {
-    state.selectedSurahNumbers = new Set(SURAHS.map(s => s.number));
+    const visible = getFilteredSurahs();
+    state.selectedSurahNumbers = new Set((visible.length ? visible : SURAHS).map(s => s.number));
     setSelectionMode('multi');
     updateSelectionToolbar();
     renderSurahCards();
@@ -1230,8 +1867,9 @@ function applyLanguage(lang) {
   }
 
   function invertSelection() {
+    const pool = getScopedSurahsList();
     const inverted = new Set();
-    SURAHS.forEach(s => {
+    (pool.length ? pool : SURAHS).forEach(s => {
       if (!state.selectedSurahNumbers.has(s.number)) {
         inverted.add(s.number);
       }
@@ -1260,13 +1898,13 @@ function applyLanguage(lang) {
 
   function updateSelectionToolbar() {
     const count = state.selectedSurahNumbers.size;
-    const total = SURAHS.length;
+    const scopedTotal = getScopedSurahsList().length || SURAHS.length;
 
     if (count === 0) {
       dom.lblSelectionSummary.textContent = t('noSelection');
       dom.lblPlayMain.textContent = t('playAll');
     } else {
-      dom.lblSelectionSummary.textContent = t('selectionSummary', count, total);
+      dom.lblSelectionSummary.textContent = t('selectionSummary', count, scopedTotal);
       dom.lblPlayMain.textContent = t('playSelected', count);
     }
   }
@@ -1286,11 +1924,12 @@ function applyLanguage(lang) {
     const contents = {
       image: dom.contentMushafImage,
       text: dom.contentMushafText,
+      tasmi: dom.contentMushafTasmi,
       info: dom.contentMushafInfo,
       tafsir: dom.contentMushafTafsir,
       mindmap: dom.contentMushafMindmap
     };
-    Object.entries(contents).forEach(([name, el]) => el.classList.toggle('active', name === tabName));
+    Object.entries(contents).forEach(([name, el]) => el && el.classList.toggle('active', name === tabName));
 
     const isImage = (tabName === 'image');
     const isText = (tabName === 'text');
@@ -1299,15 +1938,23 @@ function applyLanguage(lang) {
     dom.mushafFontControls.style.display = isText ? 'flex' : 'none';
     updateQuickNav();
 
+    if (isImage && state.viewSurahNumber) {
+      const s = SURAHS.find(x => x.number === state.viewSurahNumber);
+      loadMushafPageImage(state.currentMushafPage || (s ? s.startPage : 1));
+    }
     if (isText || tabName === 'tafsir') {
       scrollActiveVerseIntoView('center');
     }
     if (isText && state.quranFont === 'tajweed') {
       requestAnimationFrame(fitTajweedPages);
     }
+    if (tabName === 'info' && state.viewSurahNumber && state.autoFetchMetadataApi) {
+      enrichSurahFromApi(state.viewSurahNumber, false);
+    }
     if (tabName === 'mindmap') {
       loadEncyclopediaForCurrentSurah();
     }
+    document.dispatchEvent(new CustomEvent('quran:tabchange', { detail: { tab: tabName } }));
   }
 
   // تمرير الآية الحالية إلى منتصف التبويب المعروض (نص أو تفسير)
@@ -1357,15 +2004,25 @@ function applyLanguage(lang) {
   // QCF4 Page Data Helper
   let qcfIndex = null;
 
-  // فهرس يُبنى مرة واحدة من بيانات QCF4: الكلمات حسب (آية:موضع) وأول صفحة لكل آية
+  // فهرس يُبنى مرة واحدة من بيانات QCF4: الكلمات حسب (آية:موضع)، أول صفحة لكل آية، وصفحات كل سورة
   function getQcfIndex() {
     if (qcfIndex) return qcfIndex;
-    qcfIndex = { words: new Map(), versePage: new Map() };
+    qcfIndex = { words: new Map(), ends: new Map(), versePage: new Map(), surahPages: new Map() };
     const pages = window.QCF4_PAGES || {};
     Object.keys(pages).map(Number).sort((a, b) => a - b).forEach(pageNum => {
+      const seenSurahsOnPage = new Set();
       for (const line of (pages[pageNum].lines || [])) {
         for (const w of (line.words || [])) {
+          const wSurah = w.sura || (w.verse_key ? parseInt(w.verse_key.split(':')[0], 10) : 0);
+          if (wSurah && !seenSurahsOnPage.has(wSurah)) {
+            seenSurahsOnPage.add(wSurah);
+            if (!qcfIndex.surahPages.has(wSurah)) qcfIndex.surahPages.set(wSurah, []);
+            qcfIndex.surahPages.get(wSurah).push(pageNum);
+          }
           if (!w.verse_key) continue;
+          if (w.type === 'end') {
+            qcfIndex.ends.set(w.verse_key, w);
+          }
           qcfIndex.words.set(`${w.verse_key}:${w.position}`, w);
           if (!qcfIndex.versePage.has(w.verse_key)) qcfIndex.versePage.set(w.verse_key, pageNum);
         }
@@ -1376,6 +2033,10 @@ function applyLanguage(lang) {
 
   function getQcfWord(verseKey, wordPos) {
     return getQcfIndex().words.get(`${verseKey}:${wordPos}`) || null;
+  }
+
+  function getQcfEnd(verseKey) {
+    return getQcfIndex().ends.get(verseKey) || null;
   }
 
   function getPageForVerse(surahNum, verseNum) {
@@ -1392,7 +2053,6 @@ function applyLanguage(lang) {
 
   function renderUthmaniTextTab(surah) {
     if (!dom.quranVersesContainer) return;
-    dom.quranVersesContainer.innerHTML = '';
 
     // تلميحات ألوان التجويد تظهر فقط مع خط التجويد
     if (dom.tajweedLegend) {
@@ -1405,8 +2065,13 @@ function applyLanguage(lang) {
       dom.btnToggleMushafLines.classList.toggle('active', state.preserveMushafLines);
     }
 
+    delete dom.quranVersesContainer.dataset.refSurah;
+    dom.quranVersesContainer.style.fontFamily = QURAN_FONTS[state.quranFont] || QURAN_FONTS.qcf4;
+
     // وضع مصحف التجويد (خطوط quranpedia الملوّنة لكل صفحة)
     if (state.quranFont === 'tajweed' && window.TAJWEED_SURAHS && window.TAJWEED_SURAHS[surah.number]) {
+      delete dom.quranVersesContainer.dataset.qcfPages;
+      dom.quranVersesContainer.innerHTML = '';
       dom.quranVersesContainer.classList.remove('continuous-flow');
       dom.lblTextSurahTitle.style.display = 'none';
       dom.lblBasmala.style.display = 'none';
@@ -1423,36 +2088,33 @@ function applyLanguage(lang) {
       dom.lblTextSurahTitle.style.display = 'none';
       dom.lblBasmala.style.display = 'none';
 
-      // نجمع أرقام الصفحات التي تحتوي هذه السورة، ثم نعرض كل أسطر تلك الصفحات
-      // (فتظهر السور الصغيرة المجاورة معها في الصفحة نفسها كما في المصحف المطبوع)
-      const surahPageNums = [];
-      const sortedPageKeys = Object.keys(window.QCF4_PAGES).sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-      for (const pStr of sortedPageKeys) {
-        const pData = window.QCF4_PAGES[pStr];
-        const hasSurah = (pData.lines || []).some(line => (line.words || []).some(w => {
-          if (w.sura === surah.number) return true;
-          if (w.verse_key && parseInt(w.verse_key.split(':')[0], 10) === surah.number) return true;
-          return false;
-        }));
-        if (hasSurah) surahPageNums.push(parseInt(pStr, 10));
-      }
+      // صفحات هذه السورة من الفهرس المخزن مع كل السور المشاركة لها في الصفحة نفسها
+      const sortedPages = (getQcfIndex().surahPages.get(surah.number) || []).slice();
 
-      if (surahPageNums.length > 0) {
-        surahPageNums.sort((a, b) => a - b).forEach((pageNum) => {
+      if (sortedPages.length > 0) {
+        const pagesKey = sortedPages.join(',');
+        if (dom.quranVersesContainer.dataset.qcfPages === pagesKey && dom.quranVersesContainer.querySelector('.mushaf-real-page')) {
+          document.dispatchEvent(new CustomEvent('quran:textrendered', { detail: { surahNumber: surah.number } }));
+          return;
+        }
+        dom.quranVersesContainer.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        const qcfRefSeq = {};
+        sortedPages.forEach((pageNum) => {
           const pData = window.QCF4_PAGES[String(pageNum)];
           const pageBox = document.createElement('div');
           pageBox.className = 'mushaf-real-page';
           const divider = (window.TAJWEED_DIVIDERS && window.TAJWEED_DIVIDERS[pageNum]) || 17.65;
           pageBox.style.setProperty('--page-divider', String(divider));
 
-          if (surahPageNums.length > 1) {
+          if (sortedPages.length > 1) {
             const pageBadge = document.createElement('div');
             pageBadge.className = 'mushaf-page-badge-header';
             pageBadge.textContent = `صفحة ${pageNum}`;
             pageBox.appendChild(pageBadge);
           }
 
-          (pData.lines || []).forEach((line, lIdx) => {
+          (pData.lines || []).forEach((line) => {
             const words = line.words || [];
             const lineEl = document.createElement('div');
             let lineClass = 'mushaf-line';
@@ -1475,6 +2137,7 @@ function applyLanguage(lang) {
                   const bSpan = document.createElement('span');
                   bSpan.className = 'bismillah-glyph';
                   bSpan.textContent = w.char;
+                  bSpan.style.fontFamily = `'${w.font || pData.font || 'QCF4_Hafs_01'}', 'QCF4_QBSML', 'Amiri Quran', serif`;
                   lineEl.appendChild(bSpan);
                 }
               } else if (w.type === 'word') {
@@ -1487,12 +2150,17 @@ function applyLanguage(lang) {
                 wSpan.setAttribute('data-surah', wSurah);
                 wSpan.setAttribute('data-verse', vNum);
                 wSpan.setAttribute('data-word', wPos);
+                if (w.text !== '#1969') {
+                  const vk = `${wSurah}:${vNum}`;
+                  qcfRefSeq[vk] = (qcfRefSeq[vk] || 0) + 1;
+                  wSpan.setAttribute('data-ref-word', qcfRefSeq[vk]);
+                }
                 wSpan.textContent = w.char;
                 wSpan.title = `${w.text || ''} (آية ${vNum})`;
                 wSpan.style.fontFamily = `'${w.font || pData.font}', 'QCF4_QBSML', 'Amiri Quran', serif`;
                 wSpan.addEventListener('click', (e) => {
                   e.stopPropagation();
-                  seekToWord(vNum, wPos, wSurah);
+                  handleWordClick(wSurah, vNum, wPos);
                 });
                 lineEl.appendChild(wSpan);
               } else if (w.type === 'end') {
@@ -1517,24 +2185,32 @@ function applyLanguage(lang) {
             pageBox.appendChild(lineEl);
           });
 
-          dom.quranVersesContainer.appendChild(pageBox);
+          frag.appendChild(pageBox);
         });
+        dom.quranVersesContainer.appendChild(frag);
+        dom.quranVersesContainer.dataset.qcfPages = pagesKey;
+        document.dispatchEvent(new CustomEvent('quran:textrendered', { detail: { surahNumber: surah.number } }));
         return;
       }
     }
 
     // Continuous flow mode (or non-QCF4 fonts)
+    delete dom.quranVersesContainer.dataset.qcfPages;
+    dom.quranVersesContainer.innerHTML = '';
     dom.lblTextSurahTitle.style.display = 'block';
     dom.lblBasmala.style.display = (surah.number === 1 || surah.number === 9) ? 'none' : 'block';
     dom.lblTextSurahTitle.textContent = surah.vocalized || `سُورَةُ ${surah.nameAr}`;
     dom.quranVersesContainer.classList.add('continuous-flow');
 
+    const pauseMarkRe = /^[\u06D6-\u06DC\u06DE\u06E9]+$/;
     (surah.verses || []).forEach(v => {
       const verseSpan = document.createElement('span');
       verseSpan.className = 'quran-verse-span';
       verseSpan.setAttribute('data-verse', v.num);
 
       const words = (v.text || '').trim().split(/\s+/).filter(w => w.length > 0);
+      const hasLeadingBasmala = (surah.number === 95 || surah.number === 97) && v.num === 1;
+      let refWordIdx = 0;
       words.forEach((wordText, wIdx) => {
         const wordPos = wIdx + 1;
         const wordSpan = document.createElement('span');
@@ -1542,6 +2218,11 @@ function applyLanguage(lang) {
         wordSpan.setAttribute('data-surah', surah.number);
         wordSpan.setAttribute('data-verse', v.num);
         wordSpan.setAttribute('data-word', wordPos);
+        const cleanTok = wordText.replace(/\uFEFF/g, '');
+        if (!pauseMarkRe.test(cleanTok) && !(hasLeadingBasmala && wIdx < 4)) {
+          refWordIdx++;
+          wordSpan.setAttribute('data-ref-word', refWordIdx);
+        }
 
         const qcfWord = (state.quranFont === 'qcf4') ? getQcfWord(`${surah.number}:${v.num}`, wordPos) : null;
         if (qcfWord) {
@@ -1552,10 +2233,10 @@ function applyLanguage(lang) {
           wordSpan.style.fontFamily = QURAN_FONTS[state.quranFont] || QURAN_FONTS.qcf4;
         }
 
-        wordSpan.title = `انقر للانتقال الصوتي إلى كلمة: ${wordText}`;
+        wordSpan.title = `كلمة: ${wordText}`;
         wordSpan.addEventListener('click', (e) => {
           e.stopPropagation();
-          seekToWord(v.num, wordPos, surah.number);
+          handleWordClick(surah.number, v.num, wordPos);
         });
 
         verseSpan.appendChild(wordSpan);
@@ -1585,6 +2266,7 @@ function applyLanguage(lang) {
 
       dom.quranVersesContainer.appendChild(verseSpan);
     });
+    document.dispatchEvent(new CustomEvent('quran:textrendered', { detail: { surahNumber: surah.number } }));
   }
 
   // رسم سورة في وضع «مصحف التجويد» باستخدام glyphات quranpedia وخطوط صفحاتها
@@ -1611,6 +2293,7 @@ function applyLanguage(lang) {
   function renderTajweedLines(surah) {
     const data = window.TAJWEED_SURAHS[surah.number];
     const pages = [...new Set(data.lines.map(l => l.page))].sort((a, b) => a - b);
+    const tajweedRefSeq = {};
 
     pages.forEach(page => {
       const pageBox = document.createElement('div');
@@ -1691,12 +2374,15 @@ function applyLanguage(lang) {
               span.title = `انقر للاستماع للآية ${w.a}`;
               span.addEventListener('click', (e) => { e.stopPropagation(); seekToVerse(w.a, sNum); });
             } else {
+              const vk = `${sNum}:${w.a}`;
+              tajweedRefSeq[vk] = (tajweedRefSeq[vk] || 0) + 1;
               span.className = 'quran-word';
               span.setAttribute('data-surah', sNum);
               span.setAttribute('data-verse', w.a);
               span.setAttribute('data-word', w.p || 1);
+              span.setAttribute('data-ref-word', tajweedRefSeq[vk]);
               span.textContent = w.c;
-              span.addEventListener('click', (e) => { e.stopPropagation(); seekToWord(w.a, w.p || 1, sNum); });
+              span.addEventListener('click', (e) => { e.stopPropagation(); handleWordClick(sNum, w.a, w.p || 1); });
             }
             lineEl.appendChild(span);
           });
@@ -1707,6 +2393,8 @@ function applyLanguage(lang) {
 
       dom.quranVersesContainer.appendChild(pageBox);
     });
+
+    document.dispatchEvent(new CustomEvent('quran:textrendered', { detail: { surahNumber: surah.number } }));
 
     // بعد تحميل الخطوط: اضبط حجم كل صفحة حسب العرض الفعلي لمنع خروج النص
     requestAnimationFrame(() => {
@@ -1746,11 +2434,15 @@ function applyLanguage(lang) {
     });
   }
 
+  const surahApiEnrichCache = new Map();
+  let infoEnrichToken = 0;
+
   function loadSurahInMushaf(surahNumber) {
     const surah = SURAHS.find(s => s.number === surahNumber);
     if (!surah) return;
 
-    const surahChanged = (state.viewSurahNumber !== surahNumber);
+    const wasRefSurah = Boolean(dom.quranVersesContainer && dom.quranVersesContainer.dataset.refSurah);
+    const surahChanged = (state.viewSurahNumber !== surahNumber) || wasRefSurah;
     state.viewSurahNumber = surahNumber;
 
     if (surahChanged) {
@@ -1763,10 +2455,89 @@ function applyLanguage(lang) {
       renderMindmap(surah);
       if (state.currentMushafTab === 'mindmap') loadEncyclopediaForCurrentSurah();
       populateQuickNavVerses(surah);
+      if (state.autoFetchMetadataApi || state.currentMushafTab === 'info') {
+        enrichSurahFromApi(surahNumber, false);
+      }
     }
 
-    loadMushafPageImage(surah.startPage);
+    state.currentMushafPage = surah.startPage;
+    if (dom.lblMushafPageNumber) dom.lblMushafPageNumber.textContent = `صفحة ${surah.startPage}`;
+    if (state.currentMushafTab === 'image') {
+      loadMushafPageImage(surah.startPage);
+    }
     syncQuickNavSelection();
+    syncRecitersAvailabilityBadges();
+    if (surahChanged) {
+      document.dispatchEvent(new CustomEvent('quran:surahchange', { detail: { surahNumber } }));
+    }
+  }
+
+  // عرض أي سورة من السور (1..114) في تبويب النص العثماني عند عدم توفر بيانات QCF4 لها
+  function loadRefSurahInMushaf(surahNumber, titleText, ayahsList) {
+    if (!dom.quranVersesContainer || !ayahsList || !ayahsList.length) return;
+    const sameRef = (state.viewSurahNumber === surahNumber) &&
+      (dom.quranVersesContainer.dataset.refSurah === String(surahNumber)) &&
+      Boolean(dom.quranVersesContainer.querySelector(`.quran-word[data-surah="${surahNumber}"]`));
+    state.viewSurahNumber = surahNumber;
+    if (sameRef) return;
+
+    activeVerse = 0;
+    activeWord = 0;
+    activeSurah = null;
+    delete dom.quranVersesContainer.dataset.qcfPages;
+    dom.quranVersesContainer.dataset.refSurah = String(surahNumber);
+    dom.quranVersesContainer.innerHTML = '';
+    if (dom.tajweedLegend) dom.tajweedLegend.style.display = 'none';
+    dom.lblTextSurahTitle.style.display = 'block';
+    dom.lblBasmala.style.display = (surahNumber === 1 || surahNumber === 9) ? 'none' : 'block';
+    dom.lblTextSurahTitle.textContent = titleText || `سورة ${surahNumber}`;
+    dom.quranVersesContainer.classList.add('continuous-flow');
+    const fontCss = "'Amiri Quran', 'KFGQPC Uthmanic Script HAFS', serif";
+    dom.quranVersesContainer.style.fontFamily = fontCss;
+
+    ayahsList.forEach(v => {
+      const verseSpan = document.createElement('span');
+      verseSpan.className = 'quran-verse-span';
+      verseSpan.setAttribute('data-verse', v.num);
+      (v.words || []).forEach((wText, idx) => {
+        const wPos = idx + 1;
+        const wSpan = document.createElement('span');
+        wSpan.className = 'quran-word';
+        wSpan.setAttribute('data-surah', surahNumber);
+        wSpan.setAttribute('data-verse', v.num);
+        wSpan.setAttribute('data-word', wPos);
+        wSpan.setAttribute('data-ref-word', wPos);
+        wSpan.textContent = wText;
+        wSpan.style.fontFamily = fontCss;
+        verseSpan.appendChild(wSpan);
+      });
+      const sign = document.createElement('span');
+      sign.className = 'verse-sign';
+      sign.setAttribute('data-surah', surahNumber);
+      sign.setAttribute('data-verse', v.num);
+      sign.textContent = ` ﴿${String(v.num).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)])}﴾ `;
+      sign.style.fontFamily = fontCss;
+      verseSpan.appendChild(sign);
+      dom.quranVersesContainer.appendChild(verseSpan);
+    });
+
+    if (dom.selQuickVerse) {
+      dom.selQuickVerse.innerHTML = '';
+      ayahsList.forEach(v => dom.selQuickVerse.appendChild(new Option(String(v.num), v.num)));
+    }
+    syncQuickNavSelection();
+    document.dispatchEvent(new CustomEvent('quran:textrendered', { detail: { surahNumber } }));
+    document.dispatchEvent(new CustomEvent('quran:surahchange', { detail: { surahNumber } }));
+  }
+
+  function formatSurahJuzLabel(surah) {
+    const juzs = getSurahJuzs(surah);
+    if (!juzs || juzs.length === 0) return '';
+    const isSingle = juzs.length === 1;
+    const rangeTxt = isSingle ? String(juzs[0]) : `${juzs[0]} – ${juzs[juzs.length - 1]}`;
+    if (state.lang === 'en') return isSingle ? `Juz ${rangeTxt}` : `Juz ${rangeTxt}`;
+    if (state.lang === 'fr') return isSingle ? `Juz ${rangeTxt}` : `Juz ${rangeTxt}`;
+    return isSingle ? `الجزء: ${rangeTxt}` : `الأجزاء: ${rangeTxt}`;
   }
 
   function renderSurahInfo(surah) {
@@ -1775,8 +2546,103 @@ function applyLanguage(lang) {
     dom.pillOrder.textContent = `ترتيب النزول: ${surah.revelationOrder}`;
     dom.pillAyahs.textContent = `عدد الآيات: ${surah.ayahs}`;
     dom.pillPage.textContent = `الصفحة: ${surah.startPage}`;
+    if (dom.pillJuzs) dom.pillJuzs.textContent = formatSurahJuzLabel(surah);
     dom.lblSurahOverview.textContent = surah.overview || '';
     dom.lblSurahTopics.textContent = surah.topics || '';
+
+    const cacheKey = `${surah.number}_${state.lang}`;
+    const enriched = surahApiEnrichCache.get(cacheKey);
+    renderSurahApiEnrichmentBox(enriched);
+  }
+
+  function renderSurahApiEnrichmentBox(enriched) {
+    if (!dom.boxSurahApiInfo || !dom.lblSurahApiDetails) return;
+    if (!enriched) {
+      dom.boxSurahApiInfo.style.display = 'none';
+      dom.lblSurahApiDetails.innerHTML = '';
+      if (dom.lblInfoApiStatus) {
+        dom.lblInfoApiStatus.textContent = 'مكتملة محلياً';
+        dom.lblInfoApiStatus.classList.remove('api-live');
+      }
+      return;
+    }
+
+    const parts = [];
+    const card = enriched.albitaqat || {};
+    const qInfo = enriched.chapterInfo || {};
+    const qp = enriched.quranpedia || {};
+
+    const addPart = (label, val) => {
+      if (!val || String(val).trim().length < 2) return;
+      const div = document.createElement('div');
+      div.style.marginBottom = '8px';
+      const strong = document.createElement('strong');
+      strong.style.color = 'var(--accent-gold)';
+      strong.textContent = label + ' ';
+      const span = document.createElement('span');
+      span.textContent = String(val).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      div.appendChild(strong);
+      div.appendChild(span);
+      parts.push(div);
+    };
+
+    addPart('📖 المقصد العام (البطاقات):', card.general_purpose);
+    addPart('🏷️ معنى الاسم وسبب التسمية:', [card.name_meaning, card.name_reason].filter(Boolean).join(' — '));
+    addPart('🕰️ سبب النزول ومناسباتها:', [card.revelation_reason, card.occasions].filter(Boolean).join(' — '));
+    addPart('🌟 فضائل السورة وأسماؤها:', [card.virtue, card.other_names].filter(Boolean).join(' — '));
+    addPart('🌐 خلاصة الموسوعة (Quran.com API):', qInfo.short_text || qInfo.text);
+    if (qp && qp.description && !qInfo.short_text) {
+      addPart('📚 نبذة إضافية (Quranpedia API):', qp.description);
+    }
+
+    dom.lblSurahApiDetails.innerHTML = '';
+    if (parts.length > 0) {
+      parts.forEach(p => dom.lblSurahApiDetails.appendChild(p));
+      dom.boxSurahApiInfo.style.display = 'block';
+      if (dom.lblInfoApiStatus) {
+        dom.lblInfoApiStatus.textContent = '🌐 مثراة عبر API';
+        dom.lblInfoApiStatus.classList.add('api-live');
+      }
+    } else {
+      dom.boxSurahApiInfo.style.display = 'none';
+      if (dom.lblInfoApiStatus) {
+        dom.lblInfoApiStatus.textContent = 'مكتملة محلياً';
+        dom.lblInfoApiStatus.classList.remove('api-live');
+      }
+    }
+  }
+
+  async function enrichSurahFromApi(surahNumber, forceApi = false) {
+    if (!window.QuranSyncApi || (!forceApi && !state.autoFetchMetadataApi)) return null;
+    const surah = SURAHS.find(s => s.number === surahNumber);
+    if (!surah) return null;
+
+    const token = ++infoEnrichToken;
+    const cacheKey = `${surahNumber}_${state.lang}`;
+    if (!forceApi && surahApiEnrichCache.has(cacheKey)) {
+      if (state.viewSurahNumber === surahNumber) {
+        renderSurahApiEnrichmentBox(surahApiEnrichCache.get(cacheKey));
+      }
+      return surahApiEnrichCache.get(cacheKey);
+    }
+
+    if (state.viewSurahNumber === surahNumber && dom.lblInfoApiStatus && forceApi) {
+      dom.lblInfoApiStatus.textContent = '⏳ جاري الإثراء...';
+    }
+
+    try {
+      const enriched = await window.QuranSyncApi.fetchSurahEnrichment(surahNumber, state.lang, { forceApi });
+      if (enriched) surahApiEnrichCache.set(cacheKey, enriched);
+      if (token === infoEnrichToken && state.viewSurahNumber === surahNumber) {
+        renderSurahApiEnrichmentBox(enriched);
+      }
+      return enriched;
+    } catch (e) {
+      if (token === infoEnrichToken && state.viewSurahNumber === surahNumber && dom.lblInfoApiStatus) {
+        dom.lblInfoApiStatus.textContent = 'مكتملة محلياً';
+      }
+      return null;
+    }
   }
 
   // ==========================================
@@ -2025,9 +2891,14 @@ function applyLanguage(lang) {
   let tafsirRenderToken = 0;
   const tafsirScripts = new Map();
 
-  // كل كتاب تفسير في ملف مستقل (tafsir/<name>.js) يُحمَّل عند أول استخدام
+  // كل كتاب تفسير في ملف مستقل (tafsir/<name>.js) مع استكمال تلقائي لبقية السور (2..77) وكتب API عبر QuranSyncApi
   function loadTafsirEdition(edition) {
     if (window.QURAN_TAFSIRS && window.QURAN_TAFSIRS[edition]) {
+      return Promise.resolve(window.QURAN_TAFSIRS[edition]);
+    }
+    if (window.QuranSyncApi && window.QuranSyncApi.TAFSIR_API_MAP[edition] && window.QuranSyncApi.TAFSIR_API_MAP[edition].apiOnly) {
+      window.QURAN_TAFSIRS = window.QURAN_TAFSIRS || {};
+      window.QURAN_TAFSIRS[edition] = window.QURAN_TAFSIRS[edition] || {};
       return Promise.resolve(window.QURAN_TAFSIRS[edition]);
     }
     if (!tafsirScripts.has(edition)) {
@@ -2057,7 +2928,18 @@ function applyLanguage(lang) {
     dom.tafsirVersesList.appendChild(msg);
   }
 
-  async function loadTafsirForSurah(surahNumber) {
+  function updateTafsirSourceBadge(source) {
+    if (!dom.lblTafsirSourceBadge) return;
+    const isApi = Boolean(source && (source === 'api' || source.indexOf('api-') === 0));
+    const isCached = (source === 'cache' || source === 'api-cached');
+    dom.lblTafsirSourceBadge.classList.toggle('api-live', isApi || isCached);
+    if (isApi) dom.lblTafsirSourceBadge.textContent = '🌐 عبر API';
+    else if (isCached) dom.lblTafsirSourceBadge.textContent = '💾 محفوظ من API';
+    else if (source === 'local') dom.lblTafsirSourceBadge.textContent = '✅ أوفلاين';
+    else dom.lblTafsirSourceBadge.textContent = '';
+  }
+
+  async function loadTafsirForSurah(surahNumber, forceApi = false) {
     const surah = SURAHS.find(s => s.number === surahNumber);
     if (!surah) return;
 
@@ -2065,20 +2947,46 @@ function applyLanguage(lang) {
     const token = ++tafsirRenderToken;
     dom.lblTafsirSurahTitle.textContent = `تفسير سورة ${surah.nameAr}`;
 
-    const alreadyLoaded = !!(window.QURAN_TAFSIRS && window.QURAN_TAFSIRS[edition]);
-    if (!alreadyLoaded) showTafsirMessage('جاري تحميل التفسير...');
+    if (forceApi) {
+      updateTafsirSourceBadge('');
+      showTafsirMessage('جاري جلب التفسير وتحديثه عبر API...');
+    } else {
+      const hasLocalSurah = !!(window.QURAN_TAFSIRS && window.QURAN_TAFSIRS[edition] && window.QURAN_TAFSIRS[edition][surahNumber]);
+      if (!hasLocalSurah) showTafsirMessage('جاري تحميل التفسير...');
+    }
 
-    let data;
     try {
-      data = await loadTafsirEdition(edition);
+      await loadTafsirEdition(edition).catch(() => null);
+      if (token !== tafsirRenderToken) return;
+
+      if (window.QuranSyncApi) {
+        const res = await window.QuranSyncApi.resolveTafsirSurah(edition, surahNumber, {
+          forceApi,
+          allowApi: state.autoFetchMetadataApi || forceApi
+        });
+        if (token !== tafsirRenderToken) return;
+        if (res && res.map && Object.keys(res.map).length > 0) {
+          updateTafsirSourceBadge(res.source);
+          renderTafsirItems(surah, res.map);
+          return;
+        }
+      }
+
+      const localData = (window.QURAN_TAFSIRS && window.QURAN_TAFSIRS[edition]) || {};
+      if (localData[surahNumber] && Object.keys(localData[surahNumber]).length > 0) {
+        updateTafsirSourceBadge('local');
+        renderTafsirItems(surah, localData[surahNumber]);
+      } else {
+        updateTafsirSourceBadge('');
+        showTafsirMessage('لا يتوفر هذا التفسير لهذه السورة حالياً. يمكنك تفعيل الجلب عبر API أو اختيار التفسير الميسر / السعدي / الجلالين / المختصر.');
+      }
     } catch (err) {
       console.warn(err);
-      if (token === tafsirRenderToken) showTafsirMessage('تعذر تحميل ملف هذا التفسير. تأكد من وجود مجلد tafsir بجانب الصفحة.');
-      return;
+      if (token === tafsirRenderToken) {
+        updateTafsirSourceBadge('');
+        showTafsirMessage('تعذر تحميل التفسير من الملف المحلي أو عبر API.');
+      }
     }
-    if (token !== tafsirRenderToken) return;
-
-    renderTafsirItems(surah, data[surahNumber] || {});
   }
 
   // الآيات التي يشرحها الكتاب معاً (قيمتها رقم الآية الأولى في المجموعة) تُعرض في بطاقة واحدة
@@ -2241,6 +3149,9 @@ function applyLanguage(lang) {
     dom.lblFontSizePercent.textContent = `${state.quranFontScale}%`;
     dom.btnFontMinus.disabled = (state.quranFontScale <= FONT_SCALE.min);
     dom.btnFontPlus.disabled = (state.quranFontScale >= FONT_SCALE.max);
+    if (dom.selSettingQuranFontScale) {
+      dom.selSettingQuranFontScale.value = String(state.quranFontScale);
+    }
   }
 
   // إعادة رسم نص المصحف مع الحفاظ على الآية والكلمة المظللتين
@@ -2267,6 +3178,9 @@ function applyLanguage(lang) {
     dom.quranVersesContainer.style.fontFamily = selectedFont;
     document.documentElement.style.setProperty('--font-quran', selectedFont);
     dom.selQuranFontFamily.value = state.quranFont;
+    if (dom.selSettingQuranFont) {
+      dom.selSettingQuranFont.value = state.quranFont;
+    }
 
     rerenderQuranText();
   }
@@ -2485,15 +3399,93 @@ function applyLanguage(lang) {
   }
 
   // ==========================================
-  // WORD-BY-WORD TIMING & SYNCHRONIZATION
+  // WORD-BY-WORD & AYAH AUTOMATIC TIMING & SYNCHRONIZATION
   // ==========================================
+  const resolvedTimings = new Map();
+  let syncResolveToken = 0;
+
+  function setResolvedTiming(surahNumber, reciterFolder, timing) {
+    if (!timing) return;
+    const padded = String(surahNumber).padStart(3, '0');
+    resolvedTimings.set(`${reciterFolder}_${padded}`, timing);
+  }
+
   function getTimingForSurah(surahNumber, reciterFolder) {
     const padded = String(surahNumber).padStart(3, '0');
     const key = `${reciterFolder}_${padded}`;
     if (window.QURAN_TIMINGS && window.QURAN_TIMINGS[key]) {
       return window.QURAN_TIMINGS[key];
     }
+    if (resolvedTimings.has(key)) {
+      return resolvedTimings.get(key);
+    }
     return null;
+  }
+
+  function updateSyncStatusUI(customTiming = null) {
+    const surahNum = state.currentSurahNumber || state.viewSurahNumber || 1;
+    const reciter = getCurrentReciter();
+    const tData = customTiming || getTimingForSurah(surahNum, reciter.folder);
+    const isAr = (state.lang === 'ar');
+
+    if (dom.lblSyncSourceStatus) {
+      let label = isAr ? 'مصدر المزامنة: تلقائي ذكي' : 'Sync source: Smart Auto';
+      let isLive = false;
+      if (tData && tData.sourceLabel) {
+        label = `${isAr ? 'المصدر النشط:' : 'Active:'} ${tData.sourceLabel}`;
+        isLive = tData.source && tData.source !== 'phonetic-auto';
+      } else if (window.QURAN_TIMINGS && window.QURAN_TIMINGS[`${reciter.folder}_${String(surahNum).padStart(3, '0')}`]) {
+        label = isAr ? 'المصدر النشط: توقيت المعلم المحلي الدقيق' : 'Active: Local Exact Word Timing';
+        isLive = true;
+      }
+      dom.lblSyncSourceStatus.textContent = label;
+      dom.lblSyncSourceStatus.classList.toggle('api-live', Boolean(isLive));
+    }
+    updateQuickSyncButtonLabel();
+  }
+
+  function updateQuickSyncButtonLabel() {
+    if (!dom.btnQuickSyncMode) return;
+    const isAyah = (state.syncGranularity === 'ayah');
+    dom.btnQuickSyncMode.classList.toggle('ayah-mode', isAyah);
+    if (state.lang === 'en') {
+      dom.btnQuickSyncMode.textContent = isAyah ? '📖 By Ayah' : '🔤 By Word';
+    } else if (state.lang === 'fr') {
+      dom.btnQuickSyncMode.textContent = isAyah ? '📖 Par verset' : '🔤 Par mot';
+    } else {
+      dom.btnQuickSyncMode.textContent = isAyah ? '📖 بالآية' : '🔤 بالكلمة';
+    }
+  }
+
+  async function resolveTimingForCurrentPlayback(surahNumber, reciter, durationSec, audioUrl, forceRebuild = false) {
+    if (!window.QuranSyncApi) return null;
+    const key = `${reciter.folder}_${String(surahNumber).padStart(3, '0')}`;
+    if (window.QURAN_TIMINGS && window.QURAN_TIMINGS[key]) {
+      const localTiming = window.QURAN_TIMINGS[key];
+      updateSyncStatusUI(localTiming);
+      return localTiming;
+    }
+
+    const token = ++syncResolveToken;
+    try {
+      const timing = await window.QuranSyncApi.resolveTimingForSurah(surahNumber, reciter.folder, {
+        sourceMode: state.syncSourceMode,
+        preferQdcReciter: state.preferQdcAudio,
+        audioDurationMs: durationSec > 1 ? Math.round(durationSec * 1000) : 0,
+        audioUrl: audioUrl || '',
+        detectOnset: state.autoDetectSpeechOnset,
+        forceRebuild
+      });
+      if (timing) {
+        setResolvedTiming(surahNumber, reciter.folder, timing);
+        if (token === syncResolveToken || state.currentSurahNumber === surahNumber) {
+          updateSyncStatusUI(timing);
+        }
+      }
+      return timing;
+    } catch (e) {
+      return null;
+    }
   }
 
   // نسبة تصحيح التوقيت إذا اختلف طول ملف الصوت الفعلي عن طول ملف التوقيت
@@ -2538,10 +3530,37 @@ function applyLanguage(lang) {
     return (startMs / 1000) * getTimingRatio(timing, audioDurationSec);
   }
 
+  // التعامل الموحد مع النقر على الكلمة حسب اختيار المستخدم في الإعدادات
+  function handleWordClick(surahNum, verseNum, wordPos) {
+    const action = state.wordClickAction || 'seek';
+    if (action === 'copy') {
+      const sObj = SURAHS.find(x => x.number === surahNum);
+      const vObj = sObj && sObj.verses && sObj.verses.find(v => v.num === verseNum);
+      const txt = vObj ? vObj.text : '';
+      highlightActiveVerseAndWord(verseNum, wordPos, 'nearest', surahNum);
+      if (txt && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(`${txt} ﴿${verseNum}﴾ [${sObj.nameAr}]`).catch(() => {});
+      }
+      updateStatus(state.lang === 'ar' ? `📋 تم نسخ الآية ${verseNum} من سورة ${sObj ? sObj.nameAr : surahNum}` : `📋 Copied Ayah ${surahNum}:${verseNum}`);
+      return;
+    }
+    if (action === 'tafsir') {
+      if (state.viewSurahNumber !== surahNum) loadSurahInMushaf(surahNum);
+      highlightActiveVerseAndWord(verseNum, 0, 'center', surahNum);
+      openVerseInTab('tafsir', verseNum);
+      return;
+    }
+    seekToWord(verseNum, wordPos, surahNum);
+  }
+
   // الانتقال الصوتي إلى كلمة (يدعم كلمات السور المجاورة المعروضة في الصفحة نفسها)
   function seekToWord(verseNum, wordPos, surahNumOverride) {
     const surahNum = surahNumOverride || state.viewSurahNumber;
     if (!surahNum) return;
+    if (!SURAHS.some(s => s.number === surahNum)) {
+      highlightActiveVerseAndWord(verseNum, wordPos, 'nearest', surahNum, true);
+      return;
+    }
 
     setFollowPlayback(true);
 
@@ -2579,16 +3598,19 @@ function applyLanguage(lang) {
     if (!matchedItem) return;
 
     const verseNum = parseInt(matchedItem.vk.split(':')[1], 10);
-    let wordPos = 1;
-    for (const seg of (matchedItem.s || [])) {
-      if (seg[1] > currentMs) break;
-      wordPos = seg[0];
+    let wordPos = 0;
+    if (state.syncGranularity !== 'ayah') {
+      wordPos = 1;
+      for (const seg of (matchedItem.s || [])) {
+        if (seg[1] > currentMs) break;
+        wordPos = seg[0];
+      }
     }
 
     highlightActiveVerseAndWord(verseNum, wordPos, 'nearest', state.currentSurahNumber);
   }
 
-  function highlightActiveVerseAndWord(verseNum, wordPos, scrollBlock = 'nearest', surahNum = state.viewSurahNumber) {
+  function highlightActiveVerseAndWord(verseNum, wordPos, scrollBlock = 'nearest', surahNum = state.viewSurahNumber, byRefWord = false) {
     const surahChanged = (activeSurah !== surahNum);
     if (!surahChanged && activeVerse === verseNum && activeWord === wordPos) return;
     const verseChanged = (activeVerse !== verseNum) || surahChanged;
@@ -2606,17 +3628,29 @@ function applyLanguage(lang) {
 
     const prevWord = container.querySelector('.quran-word.word-active');
     if (prevWord) prevWord.classList.remove('word-active');
-    const wordEl = container.querySelector(`.quran-word[data-surah="${surahNum}"][data-verse="${verseNum}"][data-word="${wordPos}"]`);
+    const shouldScroll = state.autoScrollMushaf || (scrollBlock === 'center');
+    const wordEl = (wordPos > 0)
+      ? ((byRefWord
+        ? container.querySelector(`.quran-word[data-surah="${surahNum}"][data-verse="${verseNum}"][data-ref-word="${wordPos}"]`)
+        : null)
+        || container.querySelector(`.quran-word[data-surah="${surahNum}"][data-verse="${verseNum}"][data-word="${wordPos}"]`))
+      : null;
+
     if (wordEl) {
       wordEl.classList.add('word-active');
-      if (state.currentMushafTab === 'text') {
+      if (state.currentMushafTab === 'text' && shouldScroll) {
         scrollIntoPanel(wordEl, scrollBlock);
+      }
+    } else if (wordPos === 0 && state.currentMushafTab === 'text' && shouldScroll) {
+      const verseWordEl = container.querySelector(`.quran-word[data-surah="${surahNum}"][data-verse="${verseNum}"]`);
+      if (verseWordEl) {
+        scrollIntoPanel(verseWordEl, scrollBlock);
       }
     }
 
     if (!verseChanged) return;
 
-    syncTafsirHighlight(verseNum, scrollBlock);
+    syncTafsirHighlight(verseNum, shouldScroll ? scrollBlock : false);
     syncMushafPageToVerse(surahNum, verseNum);
     syncQuickNavSelection();
 
@@ -2633,7 +3667,14 @@ function applyLanguage(lang) {
   // ==========================================
   function populateQuickNavSurahs() {
     dom.selQuickSurah.innerHTML = '';
-    SURAHS.forEach(s => dom.selQuickSurah.appendChild(new Option(`${s.number} - ${s.nameAr}`, s.number)));
+    const list = state.scopeSyncQuickNav ? getScopedSurahsList() : SURAHS;
+    const pool = list.length > 0 ? [...list] : [...SURAHS];
+    if (state.viewSurahNumber && !pool.some(s => s.number === state.viewSurahNumber)) {
+      const cur = SURAHS.find(s => s.number === state.viewSurahNumber);
+      if (cur) pool.unshift(cur);
+    }
+    pool.forEach(s => dom.selQuickSurah.appendChild(new Option(`${s.number} - ${s.nameAr}`, s.number)));
+    syncQuickNavSelection();
   }
 
   function populateQuickNavVerses(surah) {
@@ -2644,13 +3685,19 @@ function applyLanguage(lang) {
   }
 
   function syncQuickNavSelection() {
-    dom.selQuickSurah.value = String(state.viewSurahNumber);
-    dom.selQuickVerse.value = String(activeVerse > 0 ? activeVerse : 1);
+    if (!dom.selQuickSurah) return;
+    const sStr = String(state.viewSurahNumber || 1);
+    if (!Array.from(dom.selQuickSurah.options).some(o => o.value === sStr)) {
+      const sObj = SURAHS.find(x => x.number === state.viewSurahNumber);
+      if (sObj) dom.selQuickSurah.add(new Option(`${sObj.number} - ${sObj.nameAr}`, sStr), 0);
+    }
+    dom.selQuickSurah.value = sStr;
+    if (dom.selQuickVerse) dom.selQuickVerse.value = String(activeVerse > 0 ? activeVerse : 1);
   }
 
   function updateQuickNav() {
     const tab = state.currentMushafTab;
-    const visible = (tab === 'text' || tab === 'tafsir');
+    const visible = state.showQuickNavBar && (tab === 'text' || tab === 'tafsir');
     dom.mushafQuickNav.style.display = visible ? 'flex' : 'none';
     if (!visible) return;
 
@@ -2658,6 +3705,7 @@ function applyLanguage(lang) {
     dom.btnQuickSwitch.textContent = toTafsir ? '📚 تفسير الآية' : '📜 نص الآية';
     dom.btnQuickSwitch.title = toTafsir ? 'الانتقال إلى تفسير هذه الآية' : 'الانتقال إلى نص هذه الآية';
     dom.btnQuickFollow.style.display = (!followPlayback && state.currentSurahNumber !== null) ? '' : 'none';
+    updateQuickSyncButtonLabel();
   }
 
   function setFollowPlayback(value) {
@@ -2745,18 +3793,20 @@ function applyLanguage(lang) {
     const reciter = RECITERS.find(r => r.id === (reciterId || state.reciterId)) || RECITERS[0];
     const padded = String(surahNumber).padStart(3, '0');
     const local = `sound/${reciter.folder}/${padded}.mp3`;
+    const available = isReciterSurahAvailable(reciter, surahNumber);
 
     // القراء ذوو المصدر من مداد — بلا mp3quran
     if (MIDAD_COLLECTIONS[reciter.folder]) {
       const map = window.MIDAD_AUDIO && window.MIDAD_AUDIO[reciter.folder];
-      const url = (map && map[surahNumber]) || '';
-      return { local, remote: url, alt: null };
+      const url = available ? ((map && map[surahNumber]) || '') : '';
+      return { local, remote: url, alt: null, available };
     }
 
     return {
       local,
-      remote: `${reciter.baseUrl.replace(/\/+$/, '')}/${padded}.mp3`,
-      alt: null
+      remote: available ? `${reciter.baseUrl.replace(/\/+$/, '')}/${padded}.mp3` : '',
+      alt: null,
+      available
     };
   }
 
@@ -2781,12 +3831,12 @@ function applyLanguage(lang) {
       arr.forEach(entry => {
         const p = (entry && (entry.path || entry.url || entry.download_url)) || '';
         if (p.indexOf('.mp3') < 0) return;
-        const m = p.match(/\/(\d{3})\.mp3/);
+        const m = p.match(/\/(\d{3})(?:[-_][^/.?]*)?\.mp3/);
         if (m) map[parseInt(m[1], 10)] = p.replace(/&amp;/g, '&');
       });
       if (Object.keys(map).length > 0) return map;
     }
-    const regex = /https:\/\/[^"'\s<>]+?\/(\d{3})\.mp3\?[^"\'\s<>]+/g;
+    const regex = /https:\/\/[^"'\s<>]+?\/(\d{3})(?:[-_][^/.?]*)?\.mp3\?[^"\'\s<>]+/g;
     let m;
     while ((m = regex.exec(text || '')) !== null) {
       const num = parseInt(m[1], 10);
@@ -2913,17 +3963,104 @@ function applyLanguage(lang) {
     return loadAudio(surahNumber, startPos, true, scaleByTiming);
   }
 
-  // تحميل تلاوة السورة: النسخة المحفوظة أولاً، ثم الملف المحلي، ثم الرابط السحابي
-  // scaleByTiming: موضع البداية محسوب بزمن ملف التوقيت فيُصحَّح بطول الملف الفعلي عند تحميله
+  let sleepTimerIntervalId = null;
+
+  function updateSleepTimerStatusUI() {
+    if (!dom.lblSleepTimerStatus) return;
+    const isAr = (state.lang === 'ar');
+    if (dom.selSleepTimer && dom.selSleepTimer.value !== state.sleepTimerMode) {
+      dom.selSleepTimer.value = state.sleepTimerMode;
+    }
+    if (state.sleepTimerMode === '0') {
+      dom.lblSleepTimerStatus.textContent = isAr ? 'مؤقت النوم: متوقف' : 'Sleep timer: Off';
+      dom.lblSleepTimerStatus.classList.remove('active');
+    } else if (state.sleepTimerMode === 'surah_end') {
+      dom.lblSleepTimerStatus.textContent = isAr ? '⏰ سيتوقف الصوت بنهاية السورة الحالية' : '⏰ Will stop after current Surah';
+      dom.lblSleepTimerStatus.classList.add('active');
+    } else {
+      const remMs = Math.max(0, state.sleepTimerEndsAt - Date.now());
+      const remSec = Math.ceil(remMs / 1000);
+      const mins = Math.floor(remSec / 60);
+      const secs = remSec % 60;
+      const clock = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      dom.lblSleepTimerStatus.textContent = isAr ? `⏰ مؤقت النوم نشط: متبقٍ ${clock}` : `⏰ Sleep timer: ${clock} left`;
+      dom.lblSleepTimerStatus.classList.add('active');
+    }
+  }
+
+  function setSleepTimer(mode) {
+    if (sleepTimerIntervalId) {
+      clearInterval(sleepTimerIntervalId);
+      sleepTimerIntervalId = null;
+    }
+    state.sleepTimerMode = String(mode || '0');
+    if (state.sleepTimerMode === '0' || state.sleepTimerMode === 'surah_end') {
+      state.sleepTimerEndsAt = 0;
+      updateSleepTimerStatusUI();
+      return;
+    }
+    const mins = parseInt(state.sleepTimerMode, 10) || 0;
+    if (mins <= 0) {
+      state.sleepTimerMode = '0';
+      state.sleepTimerEndsAt = 0;
+      updateSleepTimerStatusUI();
+      return;
+    }
+    state.sleepTimerEndsAt = Date.now() + mins * 60000;
+    updateSleepTimerStatusUI();
+    sleepTimerIntervalId = setInterval(() => {
+      if (state.sleepTimerMode === '0' || state.sleepTimerMode === 'surah_end') {
+        clearInterval(sleepTimerIntervalId);
+        sleepTimerIntervalId = null;
+        return;
+      }
+      if (Date.now() >= state.sleepTimerEndsAt) {
+        setSleepTimer('0');
+        if (dom.audio && !dom.audio.paused) dom.audio.pause();
+        updateStatus(state.lang === 'ar' ? '⏰ انتهى مؤقت النوم — تم إيقاف التلاوة تلقائياً.' : '⏰ Sleep timer finished — playback paused.');
+      } else {
+        updateSleepTimerStatusUI();
+      }
+    }, 1000);
+  }
+
+  // تحميل تلاوة السورة: النسخة المحفوظة أولاً، ثم QDC المتزامن (إن وجد)، ثم السحابي
   async function loadAudio(surahNumber, startPos = 0, autoplay = true, scaleByTiming = false) {
     const surah = SURAHS.find(s => s.number === surahNumber);
     if (!surah) return;
 
     const token = ++audioLoadToken;
-    const reciter = getCurrentReciter();
-    const urls = getAudioUrls(surahNumber, reciter.id);
+    let reciter = getCurrentReciter();
+    let urls = getAudioUrls(surahNumber, reciter.id);
 
-    const cachedUrl = await getCachedObjectUrl([urls.local, urls.remote, urls.alt].filter(Boolean));
+    // إذا لم تتوفر السورة للقارئ المختار وتم تفعيل التبديل التلقائي
+    if (!urls.available && state.unavailableSurahBehavior === 'auto_switch') {
+      const altReciter = getAvailableRecitersForSurah(surahNumber)[0];
+      if (altReciter) {
+        reciter = altReciter;
+        state.reciterId = altReciter.id;
+        localStorage.setItem('quran_reciter_id', altReciter.id);
+        urls = getAudioUrls(surahNumber, reciter.id);
+        syncRecitersAvailabilityBadges();
+        updateDownloadButtonsLabels();
+        updateNowPlayingInfo();
+      }
+    }
+
+    // للسور (2..77) لدى المنشاوي والحصري: نجلب توقيت QDC ورابطه المتزامن بالكلمة إن لم يوجد توقيت محلي جاهز
+    let qdcAlignedUrl = '';
+    const hasLocalTiming = Boolean(window.QURAN_TIMINGS && window.QURAN_TIMINGS[`${reciter.folder}_${String(surahNumber).padStart(3, '0')}`]);
+    if (!hasLocalTiming && window.QuranSyncApi && state.preferQdcAudio && (state.syncSourceMode === 'auto' || state.syncSourceMode === 'qdc')
+        && window.QuranSyncApi.QDC_RECITERS[reciter.folder]) {
+      try {
+        const qdcT = await resolveTimingForCurrentPlayback(surahNumber, reciter, 0, '');
+        if (token !== audioLoadToken) return;
+        if (qdcT && qdcT.alignedAudioUrl) qdcAlignedUrl = qdcT.alignedAudioUrl;
+      } catch (e) {}
+    }
+
+    const searchUrls = [urls.local, qdcAlignedUrl, urls.remote, urls.alt].filter(Boolean);
+    const cachedUrl = await getCachedObjectUrl(searchUrls);
     if (token !== audioLoadToken) {
       if (cachedUrl) URL.revokeObjectURL(cachedUrl);
       return;
@@ -2931,18 +4068,46 @@ function applyLanguage(lang) {
     if (audioBlobUrl) URL.revokeObjectURL(audioBlobUrl);
     audioBlobUrl = cachedUrl;
 
+    // منع التشغيل الصامت لتلاوات منقولة بالخطأ عند عدم توفر السورة للقارئ المختار
+    if (!cachedUrl && !urls.available && !qdcAlignedUrl) {
+      audioSession = null;
+      state.currentSurahNumber = null;
+      dom.audio.pause();
+      dom.audio.removeAttribute('src');
+      dom.audio.load();
+      setPlaybackState(false);
+      updateNowPlayingInfo();
+      renderSurahCards();
+      loadSurahInMushaf(surahNumber);
+      const availNames = getAvailableRecitersForSurah(surahNumber).map(getReciterDisplayName).join('، ');
+      const surahLabel = getSurahName(surah);
+      const reciterLabel = getReciterDisplayName(reciter);
+      updateStatus(
+        state.lang === 'ar'
+          ? `لا تتوفر تلاوة صوتية لـ ${surahLabel} بصوت ${reciterLabel} — القراء المتوفرون: ${availNames}`
+          : (state.lang === 'fr'
+            ? `${surahLabel} non disponible pour ${reciterLabel} — Récitateurs disponibles : ${availNames}`
+            : `${surahLabel} audio unavailable for ${reciterLabel} — Available reciters: ${availNames}`)
+      );
+      return;
+    }
+
+    const remoteChain = [qdcAlignedUrl, urls.remote, urls.alt].filter(Boolean);
+    const primarySrc = cachedUrl || (remoteChain.length > 0 ? remoteChain.shift() : urls.local);
+    const fallbackChain = cachedUrl ? null : remoteChain;
+
     state.currentSurahNumber = surahNumber;
     setFollowPlayback(true);
-    audioSession = { fallback: cachedUrl ? null : [urls.remote, urls.alt].filter(Boolean), startPos, scaleByTiming, autoplay };
+    audioSession = { fallback: fallbackChain, startPos, scaleByTiming, autoplay, primaryRemote: qdcAlignedUrl || urls.remote };
     lastListenTick = null;
 
-    dom.audio.src = cachedUrl || urls.local;
+    dom.audio.src = primarySrc;
     dom.audio.playbackRate = state.playbackSpeed;
 
     if (autoplay) {
       playAudio();
       recordSurahPlayStats(surahNumber, reciter.id);
-      updateStatus(`${state.lang === 'ar' ? 'جاري الاستماع إلى:' : 'Now Playing:'} ${getSurahName(surah)}`);
+      updateStatus(`${state.lang === 'ar' ? 'جاري الاستماع إلى:' : 'Now Playing:'} ${getSurahName(surah)} — ${getReciterDisplayName(reciter)}`);
     } else {
       setPlaybackState(false);
     }
@@ -2952,10 +4117,23 @@ function applyLanguage(lang) {
     updateMediaSession();
     loadSurahInMushaf(surahNumber);
     if (autoplay) {
-      switchMushafTab('text');
+      if (state.autoOpenTextOnPlay) switchMushafTab('text');
       if (isMobileView()) switchMobileView('mushaf');
     }
+    resolveTimingForCurrentPlayback(surahNumber, reciter, dom.audio.duration || 0, primaryRemoteUrlForTiming(qdcAlignedUrl, urls), false);
     autoCacheSurahAudio(surahNumber, reciter.id);
+  }
+
+  function primaryRemoteUrlForTiming(qdcAlignedUrl, urls) {
+    return qdcAlignedUrl || (urls && (urls.remote || urls.alt)) || '';
+  }
+
+  function getScopedAvailableSurahsForReciter(reciter) {
+    const avail = getAvailableSurahNumbers(reciter);
+    if (!state.scopeSyncQuickNav || state.viewScopeMode === 'all') return avail;
+    const scopeSet = getScopeSurahsSet();
+    const scoped = avail.filter(n => scopeSet.has(n));
+    return scoped.length > 0 ? scoped : avail;
   }
 
   function playPlaylist(surahNumbers, startIndex = 0) {
@@ -2966,11 +4144,13 @@ function applyLanguage(lang) {
   }
 
   function playAll() {
+    const reciter = getCurrentReciter();
     if (state.selectedSurahNumbers.size > 0) {
       const sorted = Array.from(state.selectedSurahNumbers).sort((a, b) => a - b);
-      playPlaylist(sorted, 0);
+      const avail = sorted.filter(n => isReciterSurahAvailable(reciter, n));
+      playPlaylist(avail.length > 0 ? avail : sorted, 0);
     } else {
-      const allNumbers = SURAHS.map(s => s.number);
+      const allNumbers = getScopedAvailableSurahsForReciter(reciter);
       playPlaylist(allNumbers, 0);
     }
   }
@@ -2979,14 +4159,14 @@ function applyLanguage(lang) {
     if (state.currentSurahNumber === null) {
       const first = (state.selectedSurahNumbers.size > 0)
         ? Array.from(state.selectedSurahNumbers)[0]
-        : (state.viewSurahNumber || SURAHS[0].number);
+        : (state.viewSurahNumber || getScopedSurahsList()[0]?.number || SURAHS[0].number);
       playSurah(first);
       return;
     }
 
     if (dom.audio.paused) {
       playAudio();
-      switchMushafTab('text');
+      if (state.autoOpenTextOnPlay) switchMushafTab('text');
       if (isMobileView()) switchMobileView('mushaf');
     } else {
       dom.audio.pause();
@@ -3017,14 +4197,16 @@ function applyLanguage(lang) {
       state.playlistIndex = nextIndex;
       playSurah(state.playlist[nextIndex]);
     } else {
-      const current = state.currentSurahNumber || 77;
-      let nextSurah = current + 1;
-      if (current === 1) nextSurah = 78;
-      else if (nextSurah > 114) {
-        if (state.repeatMode === 2) nextSurah = 78;
+      const avail = getScopedAvailableSurahsForReciter(getCurrentReciter());
+      if (avail.length === 0) { stopAudio(); return; }
+      const current = state.currentSurahNumber || state.viewSurahNumber || 0;
+      const idx = avail.indexOf(current);
+      let nextIdx = (idx >= 0) ? idx + 1 : avail.findIndex(n => n > current);
+      if (nextIdx < 0 || nextIdx >= avail.length) {
+        if (state.repeatMode === 2) nextIdx = 0;
         else { stopAudio(); return; }
       }
-      playSurah(nextSurah);
+      playSurah(avail[nextIdx]);
     }
   }
 
@@ -3037,17 +4219,31 @@ function applyLanguage(lang) {
       state.playlistIndex = prevIndex;
       playSurah(state.playlist[prevIndex]);
     } else {
-      const current = state.currentSurahNumber || 79;
-      let prevSurah = current - 1;
-      if (current === 78) prevSurah = 1;
-      else if (prevSurah < 1) prevSurah = 114;
-      playSurah(prevSurah);
+      const avail = getScopedAvailableSurahsForReciter(getCurrentReciter());
+      if (avail.length === 0) { stopAudio(); return; }
+      const current = state.currentSurahNumber || state.viewSurahNumber || 115;
+      const idx = avail.indexOf(current);
+      let prevIdx = idx - 1;
+      if (idx < 0) {
+        for (let i = avail.length - 1; i >= 0; i--) {
+          if (avail[i] < current) { prevIdx = i; break; }
+        }
+      }
+      if (prevIdx < 0) prevIdx = avail.length - 1;
+      playSurah(avail[prevIdx]);
     }
   }
 
   function onAudioEnded() {
     recordCompletionStats();
-    localStorage.removeItem('quran_last_session'); // لا معنى لمتابعة سورة انتهت
+    localStorage.removeItem('quran_last_session');
+
+    if (state.sleepTimerMode === 'surah_end') {
+      setSleepTimer('0');
+      stopAudio();
+      updateStatus(state.lang === 'ar' ? '⏰ انتهى مؤقت النوم عند نهاية السورة.' : '⏰ Sleep timer stopped after Surah.');
+      return;
+    }
 
     if (state.repeatMode === 1) {
       dom.audio.currentTime = 0;
@@ -3133,6 +4329,15 @@ function applyLanguage(lang) {
   function onAudioLoadedMetadata() {
     const duration = dom.audio.duration || 0;
     dom.lblTotalTime.textContent = formatTime(duration);
+
+    if (state.currentSurahNumber !== null) {
+      const reciter = getCurrentReciter();
+      const existing = getTimingForSurah(state.currentSurahNumber, reciter.folder);
+      if (!existing || existing.source === 'phonetic-auto' || existing.source === 'mp3quran+phonetic') {
+        const audioUrl = (audioSession && audioSession.primaryRemote) || dom.audio.currentSrc || dom.audio.src || '';
+        resolveTimingForCurrentPlayback(state.currentSurahNumber, reciter, duration, audioUrl, false);
+      }
+    }
 
     if (audioSession && audioSession.startPos > 0) {
       let position = audioSession.startPos;
@@ -3337,6 +4542,7 @@ function applyLanguage(lang) {
 
         state.mediaRecorder.onstop = () => {
           const blob = new Blob(state.audioChunks, { type: 'audio/webm' });
+          state.recordedBlob = blob;
           if (state.recordedBlobUrl) URL.revokeObjectURL(state.recordedBlobUrl);
           state.recordedBlobUrl = URL.createObjectURL(blob);
 
@@ -3347,6 +4553,7 @@ function applyLanguage(lang) {
           }
           dom.btnPlayRecording.style.display = 'inline-flex';
           if (dom.lblPlayRecording) dom.lblPlayRecording.textContent = t('playRecord');
+          document.dispatchEvent(new CustomEvent('quran:recordingready', { detail: { blob, url: state.recordedBlobUrl } }));
         };
 
         state.mediaRecorder.start();
@@ -3523,27 +4730,29 @@ function applyLanguage(lang) {
       const cache = await caches.open(CACHE_NAME);
       const keys = await cache.keys();
       state.cachedUrls = new Set(keys.map(k => k.url));
-      dom.lblStorageStatus.textContent = t('storageStatus', countCachedAudio(), SURAHS.length * RECITERS.length);
+      const totalAvailable = RECITERS.reduce((sum, r) => sum + getAvailableSurahNumbers(r).length, 0);
+      dom.lblStorageStatus.textContent = t('storageStatus', countCachedAudio(), totalAvailable);
     } catch (err) {
       console.warn('Cache error:', err);
     }
   }
 
   function absoluteUrl(url) {
+    if (!url) return '';
     return new URL(url, window.location.href).href;
   }
 
   function isAudioCached(surahNumber, reciterId) {
     const urls = getAudioUrls(surahNumber, reciterId);
     return state.cachedUrls.has(absoluteUrl(urls.local))
-      || state.cachedUrls.has(absoluteUrl(urls.remote))
+      || (urls.remote ? state.cachedUrls.has(absoluteUrl(urls.remote)) : false)
       || (urls.alt ? state.cachedUrls.has(absoluteUrl(urls.alt)) : false);
   }
 
   function countCachedAudio() {
     let count = 0;
-    RECITERS.forEach(r => SURAHS.forEach(s => {
-      if (isAudioCached(s.number, r.id)) count++;
+    RECITERS.forEach(r => getAvailableSurahNumbers(r).forEach(num => {
+      if (isAudioCached(num, r.id)) count++;
     }));
     return count;
   }
@@ -3606,14 +4815,222 @@ function applyLanguage(lang) {
     }
   }
 
-  // حفظ صورة صفحة مصحف تم عرضها (يتجاهل بصمت المواقع التي لا تسمح بالتنزيل المباشر)
+  // حفظ صورة صفحة مصحف تم عرضها (يتجاهل بصمت المواقع التي لا تدعم CORS مثل islamicbook)
   function cacheRemoteFile(url) {
+    if (!url || /islamicbook\.ws/i.test(url)) return;
     if (!isAutoCacheEnabled() || state.cachedUrls.has(absoluteUrl(url))) return;
     cacheFile(url).catch(() => {});
   }
 
   function isSurahCached(surahNumber) {
     return isAudioCached(surahNumber, state.reciterId);
+  }
+
+  function getDlTargetSurahNumbers() {
+    const scope = state.dlScope || 'current_view';
+    if (scope === 'all_quran') return SURAHS.map(s => s.number);
+    if (scope === 'single_juz') return Array.from(getScopeSurahsSet('single_juz', state.dlSingleJuz)).sort((a, b) => a - b);
+    if (scope === 'multi_juz') return Array.from(getScopeSurahsSet('multi_juz', null, state.dlMultiJuzs)).sort((a, b) => a - b);
+    if (scope === 'selected_cards') {
+      const sel = Array.from(state.selectedSurahNumbers).sort((a, b) => a - b);
+      return sel.length > 0 ? sel : getScopedSurahsList().map(s => s.number);
+    }
+    return getScopedSurahsList().map(s => s.number);
+  }
+
+  function getDlTargetReciters() {
+    if (state.dlRecitersMode === 'all') return RECITERS;
+    if (state.dlRecitersMode === 'custom') {
+      const picked = RECITERS.filter(r => state.dlRecitersCustom.has(r.id));
+      return picked.length > 0 ? picked : [getCurrentReciter()];
+    }
+    return [getCurrentReciter()];
+  }
+
+  function getDlTafsirEditionsList() {
+    if (state.dlTafsirScope === 'none') return [];
+    if (state.dlTafsirScope === 'core4') return ['muyassar', 'mokhtasar', 'jalalayn', 'saadi'];
+    if (state.dlTafsirScope === 'all9') return ['muyassar', 'saadi', 'ibnkathir', 'baghawi', 'qurtubi', 'tabari', 'jalalayn', 'mokhtasar', 'waseet'];
+    return [state.tafsirEdition || 'muyassar'];
+  }
+
+  async function updateDownloadEstimateUI() {
+    if (dom.dlSingleJuzWrap) dom.dlSingleJuzWrap.style.display = (state.dlScope === 'single_juz') ? 'block' : 'none';
+    if (dom.dlMultiJuzWrap) dom.dlMultiJuzWrap.style.display = (state.dlScope === 'multi_juz') ? 'block' : 'none';
+    if (dom.dlRecitersWrap) dom.dlRecitersWrap.style.display = (state.dlRecitersMode === 'custom') ? 'block' : 'none';
+
+    const surahs = getDlTargetSurahNumbers();
+    const reciters = getDlTargetReciters();
+    let audioCount = 0;
+    let alreadyCached = 0;
+    if (state.dlAudio) {
+      reciters.forEach(r => {
+        surahs.forEach(n => {
+          if (isReciterSurahAvailable(r, n)) {
+            audioCount++;
+            if (isAudioCached(n, r.id)) alreadyCached++;
+          }
+        });
+      });
+    }
+    const timingsCount = state.dlTimings ? (surahs.length * reciters.length) : 0;
+    const tafsirsCount = surahs.length * getDlTafsirEditionsList().length;
+    const infoCount = state.dlInfoApi ? surahs.length : 0;
+
+    if (dom.lblDownloadEstimate) {
+      const isAr = (state.lang === 'ar');
+      if (isAr) {
+        dom.lblDownloadEstimate.textContent =
+          `النطاق: ${surahs.length} سورة • ${reciters.length} قارئ | صوت: ${audioCount} (محفوظ: ${alreadyCached}) • توقيتات: ${timingsCount} • تفاسير: ${tafsirsCount} • معلومات: ${infoCount}`;
+      } else {
+        dom.lblDownloadEstimate.textContent =
+          `Scope: ${surahs.length} surahs × ${reciters.length} reciter(s) | Audio: ${audioCount} (${alreadyCached} cached) • Timings: ${timingsCount} • Tafsirs: ${tafsirsCount} • Info: ${infoCount}`;
+      }
+    }
+
+    if (dom.lblBrowserQuota && navigator.storage && navigator.storage.estimate) {
+      try {
+        const est = await navigator.storage.estimate();
+        const usedMb = ((est.usage || 0) / (1024 * 1024)).toFixed(1);
+        const quotaMb = est.quota ? ((est.quota / (1024 * 1024)).toFixed(0)) : '?';
+        dom.lblBrowserQuota.textContent = (state.lang === 'ar')
+          ? `المساحة المستخدمة حالياً في المتصفح: ${usedMb} MB من أصل ~${quotaMb} MB متاحة`
+          : `Browser storage used: ${usedMb} MB of ~${quotaMb} MB`;
+      } catch (e) {}
+    }
+  }
+
+  function setDownloadBusyUI(isBusy) {
+    state.isDownloading = isBusy;
+    if (dom.btnCancelDownload) dom.btnCancelDownload.style.display = isBusy ? 'inline-block' : 'none';
+    if (dom.btnDownloadCurrentReciter) dom.btnDownloadCurrentReciter.disabled = isBusy;
+    if (dom.btnDownloadAllReciters) dom.btnDownloadAllReciters.disabled = isBusy;
+    if (dom.btnStartCustomDownload) dom.btnStartCustomDownload.disabled = isBusy;
+  }
+
+  async function runDownloadQueue(tasks, concurrency, signal) {
+    let completed = 0;
+    let failed = 0;
+    let nextIdx = 0;
+    const total = tasks.length;
+
+    const worker = async () => {
+      while (!signal.aborted) {
+        const idx = nextIdx++;
+        if (idx >= total) break;
+        const task = tasks[idx];
+        dom.downloadCurrentFile.textContent = t('downloading', task.label);
+        try {
+          await task.run(signal);
+        } catch (err) {
+          if (err && err.name === 'AbortError') break;
+          failed++;
+          console.warn('Download task failed:', task.label, err);
+        }
+        completed++;
+        const pct = Math.round((completed / total) * 100);
+        dom.downloadProgressBar.style.width = `${pct}%`;
+        dom.downloadPercent.textContent = `${pct}%`;
+      }
+    };
+
+    const workersCount = Math.min(Math.max(1, concurrency || 2), total);
+    await Promise.all(Array.from({ length: workersCount }, () => worker()));
+    return { completed, failed };
+  }
+
+  async function startCustomDownload() {
+    if (!('caches' in window)) {
+      alert('الذاكرة غير مدعومة في هذا المتصفح');
+      return;
+    }
+    if (state.isDownloading) return;
+
+    state.downloadAbortController = new AbortController();
+    setDownloadBusyUI(true);
+    await refreshMidadLinks(false);
+    const signal = state.downloadAbortController.signal;
+
+    const surahs = getDlTargetSurahNumbers();
+    const reciters = getDlTargetReciters();
+    const tafsirEditions = getDlTafsirEditionsList();
+    const tasks = [];
+
+    if (state.dlAudio) {
+      reciters.forEach(reciter => {
+        surahs.forEach(num => {
+          if (!isReciterSurahAvailable(reciter, num)) return;
+          if (state.dlSkipExisting && isAudioCached(num, reciter.id)) return;
+          const sObj = SURAHS.find(x => x.number === num);
+          tasks.push({
+            label: `🎵 ${getSurahName(sObj)} (${getReciterDisplayName(reciter)})`,
+            run: (sig) => cacheAudioFile(num, reciter.id, sig)
+          });
+        });
+      });
+    }
+
+    if (state.dlTimings && window.QuranSyncApi) {
+      reciters.forEach(reciter => {
+        surahs.forEach(num => {
+          const key = `${reciter.folder}_${String(num).padStart(3, '0')}`;
+          if (window.QURAN_TIMINGS && window.QURAN_TIMINGS[key]) return;
+          const sObj = SURAHS.find(x => x.number === num);
+          tasks.push({
+            label: `⏱ ${getSurahName(sObj)} (${getReciterDisplayName(reciter)})`,
+            run: () => window.QuranSyncApi.resolveTimingForSurah(num, reciter.folder, {
+              sourceMode: state.syncSourceMode,
+              preferQdcReciter: state.preferQdcAudio,
+              detectOnset: false
+            })
+          });
+        });
+      });
+    }
+
+    if (state.dlInfoApi && window.QuranSyncApi) {
+      surahs.forEach(num => {
+        const sObj = SURAHS.find(x => x.number === num);
+        tasks.push({
+          label: `ℹ️ ${getSurahName(sObj)}`,
+          run: () => window.QuranSyncApi.fetchSurahEnrichment(num, state.lang, { forceApi: false })
+        });
+      });
+    }
+
+    if (tafsirEditions.length > 0 && window.QuranSyncApi) {
+      tafsirEditions.forEach(edition => {
+        surahs.forEach(num => {
+          const sObj = SURAHS.find(x => x.number === num);
+          tasks.push({
+            label: `📚 ${edition} - ${getSurahName(sObj)}`,
+            run: async () => {
+              await loadTafsirEdition(edition).catch(() => null);
+              return window.QuranSyncApi.resolveTafsirSurah(edition, num, { allowApi: true });
+            }
+          });
+        });
+      });
+    }
+
+    if (tasks.length === 0) {
+      setDownloadBusyUI(false);
+      dom.downloadCurrentFile.textContent = state.lang === 'ar' ? 'جميع عناصر النطاق المختار محفوظة مسبقاً ✓' : 'All selected items are already cached ✓';
+      dom.downloadProgressBar.style.width = '100%';
+      dom.downloadPercent.textContent = '100%';
+      return;
+    }
+
+    const { failed } = await runDownloadQueue(tasks, state.dlConcurrency, signal);
+    setDownloadBusyUI(false);
+
+    if (signal.aborted) dom.downloadCurrentFile.textContent = t('downloadCancelled');
+    else if (failed > 0) dom.downloadCurrentFile.textContent = t('downloadFinishedWithErrors', failed);
+    else dom.downloadCurrentFile.textContent = t('downloadFinished');
+
+    await checkOfflineCacheStatus();
+    await updateDownloadEstimateUI();
+    renderSurahCards();
   }
 
   async function downloadJuzAmma(allReciters = false) {
@@ -3623,57 +5040,39 @@ function applyLanguage(lang) {
     }
     if (state.isDownloading) return;
 
-    state.isDownloading = true;
     state.downloadAbortController = new AbortController();
+    setDownloadBusyUI(true);
     await refreshMidadLinks(false);
     const signal = state.downloadAbortController.signal;
 
-    dom.btnCancelDownload.style.display = 'inline-block';
-    dom.btnDownloadCurrentReciter.disabled = true;
-    dom.btnDownloadAllReciters.disabled = true;
-
-    const queue = [];
+    const tasks = [];
     (allReciters ? RECITERS : [getCurrentReciter()]).forEach(reciter => {
-      SURAHS.forEach(surah => queue.push({ surah, reciter }));
+      getAvailableSurahNumbers(reciter).forEach(num => {
+        const surah = SURAHS.find(s => s.number === num);
+        if (!surah) return;
+        if (state.dlSkipExisting && isAudioCached(num, reciter.id)) return;
+        tasks.push({
+          label: `${getSurahName(surah)} (${getReciterDisplayName(reciter)})`,
+          run: (sig) => cacheAudioFile(num, reciter.id, sig)
+        });
+      });
     });
 
-    let completed = 0;
-    let failed = 0;
-
-    for (const item of queue) {
-      if (signal.aborted) break;
-
-      const surahName = (state.lang === 'ar') ? item.surah.nameAr : item.surah.nameEn;
-      dom.downloadCurrentFile.textContent = t('downloading', `${surahName} (${getReciterDisplayName(item.reciter)})`);
-
-      try {
-        await cacheAudioFile(item.surah.number, item.reciter.id, signal);
-      } catch (err) {
-        if (err.name === 'AbortError') break;
-        failed++;
-        console.warn(`Failed to download Surah ${item.surah.number} (${item.reciter.folder}):`, err);
-      }
-
-      completed++;
-      const pct = Math.round((completed / queue.length) * 100);
-      dom.downloadProgressBar.style.width = `${pct}%`;
-      dom.downloadPercent.textContent = `${pct}%`;
+    if (tasks.length === 0) {
+      setDownloadBusyUI(false);
+      dom.downloadCurrentFile.textContent = state.lang === 'ar' ? 'كل التلاوات المتوفرة محفوظة مسبقاً ✓' : 'Already cached ✓';
+      return;
     }
 
-    state.isDownloading = false;
-    dom.btnCancelDownload.style.display = 'none';
-    dom.btnDownloadCurrentReciter.disabled = false;
-    dom.btnDownloadAllReciters.disabled = false;
+    const { failed } = await runDownloadQueue(tasks, state.dlConcurrency || 2, signal);
+    setDownloadBusyUI(false);
 
-    if (signal.aborted) {
-      dom.downloadCurrentFile.textContent = t('downloadCancelled');
-    } else if (failed > 0) {
-      dom.downloadCurrentFile.textContent = t('downloadFinishedWithErrors', failed);
-    } else {
-      dom.downloadCurrentFile.textContent = t('downloadFinished');
-    }
+    if (signal.aborted) dom.downloadCurrentFile.textContent = t('downloadCancelled');
+    else if (failed > 0) dom.downloadCurrentFile.textContent = t('downloadFinishedWithErrors', failed);
+    else dom.downloadCurrentFile.textContent = t('downloadFinished');
 
     await checkOfflineCacheStatus();
+    await updateDownloadEstimateUI();
     renderSurahCards();
   }
 
@@ -3681,6 +5080,88 @@ function applyLanguage(lang) {
     if (state.downloadAbortController) {
       state.downloadAbortController.abort();
     }
+  }
+
+  async function clearApiCaches() {
+    if (!confirm('هل تريد مسح كاش التفاسير ومقاصد السور والتوقيتات المحملة عبر API؟ (لن تُحذف ملفات MP3 المحفوظة)')) return;
+    resolvedTimings.clear();
+    surahApiEnrichCache.clear();
+    if (window.QuranSyncApi && window.QuranSyncApi.idbClearStores) {
+      await window.QuranSyncApi.idbClearStores();
+    }
+    updateSyncStatusUI();
+    updateTafsirSourceBadge('');
+    if (state.viewSurahNumber) renderSurahInfo(SURAHS.find(s => s.number === state.viewSurahNumber) || SURAHS[0]);
+    updateDownloadEstimateUI();
+    updateStatus(state.lang === 'ar' ? '🧹 تم مسح كاش واجهات API بنجاح.' : '🧹 API caches cleared.');
+  }
+
+  async function runQudAlignmentForCurrentSurah() {
+    if (!window.QuranSyncApi) return;
+    const surahNum = state.currentSurahNumber || state.viewSurahNumber || 1;
+    const reciter = getCurrentReciter();
+    const urls = getAudioUrls(surahNum, reciter.id);
+    const audioUrl = (audioSession && audioSession.primaryRemote) || urls.remote || urls.alt;
+    if (!audioUrl) {
+      updateStatus('لا يوجد رابط صوتي مباشر لهذه السورة لتشغيل محاذاة QUD AI.');
+      return;
+    }
+
+    if (dom.btnRunQudAlign) dom.btnRunQudAlign.disabled = true;
+    if (dom.lblSyncSourceStatus) dom.lblSyncSourceStatus.textContent = '⏳ جاري المحاذاة عبر QUD Universal Aligner AI...';
+    try {
+      const durationMs = dom.audio && dom.audio.duration > 1 ? Math.round(dom.audio.duration * 1000) : 0;
+      const timing = await window.QuranSyncApi.runQudAiAlignment(surahNum, reciter.folder, audioUrl, durationMs);
+      if (timing) {
+        setResolvedTiming(surahNum, reciter.folder, timing);
+        updateSyncStatusUI(timing);
+        updateStatus(`🤖 تمت محاذاة سورة ${SURAHS.find(s => s.number === surahNum)?.nameAr || surahNum} بنجاح عبر QUD AI (${timing.ts.length} مقطع)`);
+      }
+    } catch (err) {
+      console.warn('QUD AI Alignment error:', err);
+      updateSyncStatusUI();
+      updateStatus(`تعذرت المحاذاة السحابية عبر QUD AI حالياً (${err.message}). تبقى المزامنة التلقائية نشطة.`);
+    } finally {
+      if (dom.btnRunQudAlign) dom.btnRunQudAlign.disabled = false;
+    }
+  }
+
+  function exportSettingsBackup() {
+    const payload = { version: '3.0.0', exportedAt: new Date().toISOString(), data: {} };
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('quran_')) payload.data[k] = localStorage.getItem(k);
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `teacher-quran-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (dom.lblBackupStatus) dom.lblBackupStatus.textContent = '✅ تم تصدير النسخة الاحتياطية بنجاح.';
+  }
+
+  function importSettingsBackup(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(reader.result);
+        const data = parsed && parsed.data;
+        if (!data || typeof data !== 'object') throw new Error('Invalid format');
+        Object.entries(data).forEach(([k, v]) => {
+          if (k.startsWith('quran_') && typeof v === 'string') localStorage.setItem(k, v);
+        });
+        if (dom.lblBackupStatus) dom.lblBackupStatus.textContent = '✅ تم استيراد النسخة بنجاح — جاري تحديث الواجهة...';
+        setTimeout(() => window.location.reload(), 600);
+      } catch (e) {
+        if (dom.lblBackupStatus) dom.lblBackupStatus.textContent = '❌ ملف النسخة الاحتياطية غير صالح.';
+      }
+    };
+    reader.readAsText(file);
   }
 
   async function clearOfflineCache() {
@@ -3692,6 +5173,7 @@ function applyLanguage(lang) {
       dom.downloadPercent.textContent = '0%';
       dom.downloadCurrentFile.textContent = t('downloadReady');
       await checkOfflineCacheStatus();
+      await updateDownloadEstimateUI();
       renderSurahCards();
     }
   }
@@ -3777,6 +5259,7 @@ function applyLanguage(lang) {
     // Mushaf Tabs
     dom.tabMushafImage.addEventListener('click', () => switchMushafTab('image'));
     dom.tabMushafText.addEventListener('click', () => switchMushafTab('text'));
+    if (dom.tabMushafTasmi) dom.tabMushafTasmi.addEventListener('click', () => switchMushafTab('tasmi'));
     dom.tabMushafInfo.addEventListener('click', () => switchMushafTab('info'));
     dom.tabMushafTafsir.addEventListener('click', () => switchMushafTab('tafsir'));
     dom.tabMushafMindmap.addEventListener('click', () => switchMushafTab('mindmap'));
@@ -3828,10 +5311,10 @@ function applyLanguage(lang) {
     });
     dom.btnQuickFollow.addEventListener('click', resumeFollowPlayback);
 
-    // Mouse wheel page navigation on Mushaf Image (if not zooming or zoomed-in)
+    // Mouse wheel page navigation on Mushaf Image (if enabled & not zoomed-in)
     let isWheelThrottled = false;
     dom.contentMushafImage.addEventListener('wheel', (e) => {
-      if (e.ctrlKey || e.metaKey || state.mushafZoom > 100) return;
+      if (!state.wheelPageFlip || e.ctrlKey || e.metaKey || state.mushafZoom > 100) return;
       e.preventDefault();
       if (isWheelThrottled) return;
       isWheelThrottled = true;
@@ -3843,6 +5326,61 @@ function applyLanguage(lang) {
         changeMushafPage(-1);
       }
     }, { passive: false });
+
+    // شريط اختيار نطاق العرض السريع أعلى قائمة السور
+    if (dom.viewScopeBar) {
+      dom.viewScopeBar.addEventListener('click', (e) => {
+        const pill = e.target.closest('.scope-pill[data-scope]');
+        if (pill) setViewScopeMode(pill.getAttribute('data-scope'));
+      });
+    }
+    if (dom.selQuickJuz) {
+      dom.selQuickJuz.addEventListener('change', (e) => {
+        state.singleJuz = clampJuzNum(e.target.value, 30);
+        localStorage.setItem('quran_single_juz', String(state.singleJuz));
+        setViewScopeMode('single_juz');
+      });
+    }
+    if (dom.btnOpenScopeSettings) {
+      dom.btnOpenScopeSettings.addEventListener('click', () => {
+        openModal('settingsModal');
+        const btnCustom = document.getElementById('tabSetCustom');
+        if (btnCustom) btnCustom.click();
+      });
+    }
+    if (dom.btnQuickSyncMode) {
+      dom.btnQuickSyncMode.addEventListener('click', () => {
+        state.syncGranularity = (state.syncGranularity === 'word') ? 'ayah' : 'word';
+        localStorage.setItem('quran_sync_granularity', state.syncGranularity);
+        if (dom.selSyncGranularity) dom.selSyncGranularity.value = state.syncGranularity;
+        updateQuickSyncButtonLabel();
+        if (state.syncGranularity === 'ayah') {
+          dom.quranVersesContainer.querySelectorAll('.quran-word.word-active').forEach(el => el.classList.remove('word-active'));
+          activeWord = 0;
+        }
+        updateStatus(state.syncGranularity === 'ayah' ? '📖 وضع المزامنة: بالآية كاملة' : '🔤 وضع المزامنة: بالكلمة والآية');
+      });
+    }
+    if (dom.btnRefreshInfoApi) {
+      dom.btnRefreshInfoApi.addEventListener('click', () => {
+        if (state.viewSurahNumber) enrichSurahFromApi(state.viewSurahNumber, true);
+      });
+    }
+    if (dom.btnRefreshTafsirApi) {
+      dom.btnRefreshTafsirApi.addEventListener('click', () => {
+        if (state.viewSurahNumber) loadTafsirForSurah(state.viewSurahNumber, true);
+      });
+    }
+    if (dom.btnRefreshEncyclopediaApi) {
+      dom.btnRefreshEncyclopediaApi.addEventListener('click', async () => {
+        if (!state.viewSurahNumber) return;
+        const enriched = await enrichSurahFromApi(state.viewSurahNumber, true);
+        loadEncyclopediaForCurrentSurah(true);
+        if (enriched && enriched.albitaqat && dom.mindmapTopicsFlow) {
+          updateStatus('🌐 تم تحديث بيانات ومقاصد السورة عبر API.');
+        }
+      });
+    }
 
     // Toggle Real Mushaf Lines Mode
     if (dom.btnToggleMushafLines) {
@@ -3973,6 +5511,11 @@ function applyLanguage(lang) {
         const targetId = `paneSet${tab.charAt(0).toUpperCase() + tab.slice(1)}`;
         const targetPane = document.getElementById(targetId);
         if (targetPane) targetPane.style.display = 'flex';
+        if (tab === 'downloads') updateDownloadEstimateUI();
+        if (tab === 'audio') {
+          updateSyncStatusUI();
+          updateSleepTimerStatusUI();
+        }
       });
     });
 
@@ -4004,8 +5547,210 @@ function applyLanguage(lang) {
       dom.chkDarkImages.addEventListener('change', (e) => applyDarkImages(e.target.checked));
     }
 
+    // إعدادات Tab 1 الإضافية: بدء التشغيل والتظليل والاختصارات
+    if (dom.selStartupSurahMode) {
+      dom.selStartupSurahMode.value = state.startupSurahMode;
+      dom.selStartupSurahMode.addEventListener('change', (e) => {
+        state.startupSurahMode = pickAllowed(e.target.value, ['last_session', 'scope_first', 'surah_1'], 'last_session');
+        localStorage.setItem('quran_startup_surah_mode', state.startupSurahMode);
+      });
+    }
+    if (dom.selDefaultMushafTab) {
+      dom.selDefaultMushafTab.value = state.defaultMushafTab;
+      dom.selDefaultMushafTab.addEventListener('change', (e) => {
+        state.defaultMushafTab = pickAllowed(e.target.value, ['remember', 'text', 'image', 'tasmi', 'info', 'tafsir', 'mindmap'], 'remember');
+        localStorage.setItem('quran_default_mushaf_tab', state.defaultMushafTab);
+      });
+    }
+    if (dom.selHighlightStyle) {
+      dom.selHighlightStyle.value = state.highlightStyle;
+      dom.selHighlightStyle.addEventListener('change', (e) => {
+        state.highlightStyle = pickAllowed(e.target.value, ['gold', 'emerald', 'blue', 'underline'], 'gold');
+        localStorage.setItem('quran_highlight_style', state.highlightStyle);
+        applyReadingAppearancePrefs();
+      });
+    }
+    if (dom.chkKeyboardShortcuts) {
+      dom.chkKeyboardShortcuts.checked = state.keyboardShortcutsEnabled;
+      dom.chkKeyboardShortcuts.addEventListener('change', (e) => {
+        state.keyboardShortcutsEnabled = e.target.checked;
+        localStorage.setItem('quran_keyboard_shortcuts', String(state.keyboardShortcutsEnabled));
+      });
+    }
+
+    // إعدادات Tab 2: نطاق العرض وتخصيص المصحف والبطاقات
+    [
+      [dom.rbScopeAll, 'all'],
+      [dom.rbScopeSingleJuz, 'single_juz'],
+      [dom.rbScopeMultiJuz, 'multi_juz'],
+      [dom.rbScopeRange, 'surah_range']
+    ].forEach(([el, mode]) => {
+      if (!el) return;
+      el.addEventListener('change', () => { if (el.checked) setViewScopeMode(mode); });
+    });
+
+    if (dom.selSingleJuz) {
+      dom.selSingleJuz.addEventListener('change', (e) => {
+        state.singleJuz = clampJuzNum(e.target.value, 30);
+        localStorage.setItem('quran_single_juz', String(state.singleJuz));
+        setViewScopeMode('single_juz');
+      });
+    }
+
+    const bindJuzPreset = (id, rangeFrom, rangeTo) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        state.multiJuzs = new Set();
+        for (let j = rangeFrom; j <= rangeTo; j++) state.multiJuzs.add(j);
+        localStorage.setItem('quran_multi_juzs', JSON.stringify(Array.from(state.multiJuzs)));
+        setViewScopeMode('multi_juz');
+      });
+    };
+    bindJuzPreset('btnPresetJuz30', 30, 30);
+    bindJuzPreset('btnPresetJuz29_30', 29, 30);
+    bindJuzPreset('btnPresetJuz28_30', 28, 30);
+    bindJuzPreset('btnPresetJuz21_30', 21, 30);
+    bindJuzPreset('btnPresetJuz1_15', 1, 15);
+    bindJuzPreset('btnPresetJuz16_30', 16, 30);
+    const btnMultiJuzClear = document.getElementById('btnMultiJuzClear');
+    if (btnMultiJuzClear) {
+      btnMultiJuzClear.addEventListener('click', () => {
+        state.multiJuzs.clear();
+        localStorage.setItem('quran_multi_juzs', '[]');
+        setViewScopeMode('multi_juz', { skipAutoOpen: true });
+      });
+    }
+
+    const onRangeInput = () => {
+      if (dom.inpScopeFromSurah) state.rangeFromSurah = clampSurahNum(dom.inpScopeFromSurah.value, 1);
+      if (dom.inpScopeToSurah) state.rangeToSurah = clampSurahNum(dom.inpScopeToSurah.value, 114);
+      localStorage.setItem('quran_range_from_surah', String(state.rangeFromSurah));
+      localStorage.setItem('quran_range_to_surah', String(state.rangeToSurah));
+      setViewScopeMode('surah_range');
+    };
+    if (dom.inpScopeFromSurah) dom.inpScopeFromSurah.addEventListener('change', onRangeInput);
+    if (dom.inpScopeToSurah) dom.inpScopeToSurah.addEventListener('change', onRangeInput);
+
+    if (dom.chkScopeSyncQuickNav) {
+      dom.chkScopeSyncQuickNav.checked = state.scopeSyncQuickNav;
+      dom.chkScopeSyncQuickNav.addEventListener('change', (e) => {
+        state.scopeSyncQuickNav = e.target.checked;
+        localStorage.setItem('quran_scope_sync_quicknav', String(state.scopeSyncQuickNav));
+        populateQuickNavSurahs();
+      });
+    }
+    if (dom.chkScopeAutoOpenFirst) {
+      dom.chkScopeAutoOpenFirst.checked = state.scopeAutoOpenFirst;
+      dom.chkScopeAutoOpenFirst.addEventListener('change', (e) => {
+        state.scopeAutoOpenFirst = e.target.checked;
+        localStorage.setItem('quran_scope_auto_open_first', String(state.scopeAutoOpenFirst));
+      });
+    }
+    if (dom.chkShowJuzBadgesOnCards) {
+      dom.chkShowJuzBadgesOnCards.checked = state.showJuzBadgesOnCards;
+      dom.chkShowJuzBadgesOnCards.addEventListener('change', (e) => {
+        state.showJuzBadgesOnCards = e.target.checked;
+        localStorage.setItem('quran_show_juz_badges', String(state.showJuzBadgesOnCards));
+        renderSurahCards();
+      });
+    }
+
+    if (dom.selSettingQuranFont) {
+      dom.selSettingQuranFont.value = state.quranFont;
+      dom.selSettingQuranFont.addEventListener('change', (e) => applyQuranFontFamily(e.target.value));
+    }
+    if (dom.selSettingQuranFontScale) {
+      dom.selSettingQuranFontScale.value = String(state.quranFontScale);
+      dom.selSettingQuranFontScale.addEventListener('change', (e) => {
+        const target = clampFontScale(e.target.value);
+        adjustQuranFontScale(target - state.quranFontScale);
+      });
+    }
+    if (dom.selSettingMushafEdition) {
+      dom.selSettingMushafEdition.innerHTML = '';
+      MUSHAF_SOURCES.forEach(s => dom.selSettingMushafEdition.appendChild(new Option(s.label, s.id)));
+      dom.selSettingMushafEdition.value = state.mushafEdition;
+      dom.selSettingMushafEdition.addEventListener('change', (e) => {
+        state.mushafEdition = pickAllowed(e.target.value, MUSHAF_EDITIONS, MUSHAF_EDITIONS[0]);
+        localStorage.setItem('quran_mushaf_edition', state.mushafEdition);
+        if (dom.selMushafEdition) dom.selMushafEdition.value = state.mushafEdition;
+        if (state.currentMushafTab === 'image') loadMushafPageImage(state.currentMushafPage);
+      });
+    }
+    if (dom.selWordClickAction) {
+      dom.selWordClickAction.value = state.wordClickAction;
+      dom.selWordClickAction.addEventListener('change', (e) => {
+        state.wordClickAction = pickAllowed(e.target.value, ['seek', 'copy', 'tafsir'], 'seek');
+        localStorage.setItem('quran_word_click_action', state.wordClickAction);
+      });
+    }
+    if (dom.selMushafPaperBg) {
+      dom.selMushafPaperBg.value = state.mushafPaperBg;
+      dom.selMushafPaperBg.addEventListener('change', (e) => {
+        state.mushafPaperBg = pickAllowed(e.target.value, ['theme', 'parchment', 'cream', 'pure', 'oled'], 'theme');
+        localStorage.setItem('quran_mushaf_paper', state.mushafPaperBg);
+        applyReadingAppearancePrefs();
+      });
+    }
+    if (dom.selMushafLineHeight) {
+      dom.selMushafLineHeight.value = state.mushafLineHeight;
+      dom.selMushafLineHeight.addEventListener('change', (e) => {
+        state.mushafLineHeight = pickAllowed(e.target.value, ['1.7', '2.05', '2.4'], '2.05');
+        localStorage.setItem('quran_mushaf_line_height', state.mushafLineHeight);
+        applyReadingAppearancePrefs();
+      });
+    }
+    if (dom.chkAutoScrollMushaf) {
+      dom.chkAutoScrollMushaf.checked = state.autoScrollMushaf;
+      dom.chkAutoScrollMushaf.addEventListener('change', (e) => {
+        state.autoScrollMushaf = e.target.checked;
+        localStorage.setItem('quran_auto_scroll_mushaf', String(state.autoScrollMushaf));
+      });
+    }
+    if (dom.chkShowQuickNavBar) {
+      dom.chkShowQuickNavBar.checked = state.showQuickNavBar;
+      dom.chkShowQuickNavBar.addEventListener('change', (e) => {
+        state.showQuickNavBar = e.target.checked;
+        localStorage.setItem('quran_show_quick_nav_bar', String(state.showQuickNavBar));
+        updateQuickNav();
+      });
+    }
+    if (dom.chkWheelPageFlip) {
+      dom.chkWheelPageFlip.checked = state.wheelPageFlip;
+      dom.chkWheelPageFlip.addEventListener('change', (e) => {
+        state.wheelPageFlip = e.target.checked;
+        localStorage.setItem('quran_wheel_page_flip', String(state.wheelPageFlip));
+      });
+    }
+    [
+      [dom.chkHideUnavailableSurahs, 'hideUnavailableSurahs', 'quran_hide_unavailable'],
+      [dom.chkShowCardNumbers, 'showCardNumbers', 'quran_show_card_numbers'],
+      [dom.chkShowCardAyahs, 'showCardAyahs', 'quran_show_card_ayahs'],
+      [dom.chkShowCardRevelation, 'showCardRevelation', 'quran_show_card_rev'],
+      [dom.chkShowCardPages, 'showCardPages', 'quran_show_card_pages']
+    ].forEach(([chk, key, storageKey]) => {
+      if (!chk) return;
+      chk.checked = Boolean(state[key]);
+      chk.addEventListener('change', (e) => {
+        state[key] = e.target.checked;
+        localStorage.setItem(storageKey, String(state[key]));
+        renderSurahCards();
+      });
+    });
+
     // Toolbar button toggles
-    function bindToolbarToggle(chkId, btnId) {
+    function syncVoiceGroupVisibility() {
+      const grp = document.getElementById('voicePracticeGroup');
+      if (!grp) return;
+      const recBtn = document.getElementById('btnRecordVoice');
+      const tasmiBtn = document.getElementById('btnSmartTasmi');
+      const showRec = !recBtn || recBtn.style.display !== 'none';
+      const showTasmi = !tasmiBtn || tasmiBtn.style.display !== 'none';
+      grp.style.display = (showRec || showTasmi) ? '' : 'none';
+    }
+
+    function bindToolbarToggle(chkId, btnId, afterChange) {
       const chk = document.getElementById(chkId);
       const btn = document.getElementById(btnId);
       if (!chk || !btn) return;
@@ -4014,9 +5759,11 @@ function applyLanguage(lang) {
         chk.checked = (saved === 'true');
         btn.style.display = chk.checked ? '' : 'none';
       }
+      if (afterChange) afterChange();
       chk.addEventListener('change', () => {
         btn.style.display = chk.checked ? '' : 'none';
         localStorage.setItem(`quran_show_${btnId}`, String(chk.checked));
+        if (afterChange) afterChange();
       });
     }
 
@@ -4026,9 +5773,10 @@ function applyLanguage(lang) {
     bindToolbarToggle('chkShowInstantPlay', 'lblInstantPlayWrap');
     bindToolbarToggle('chkShowReset', 'btnReset');
     bindToolbarToggle('chkShowFavorites', 'btnFilterFavorites');
-    bindToolbarToggle('chkShowVoiceRecord', 'voicePracticeGroup');
+    bindToolbarToggle('chkShowVoiceRecord', 'btnRecordVoice', syncVoiceGroupVisibility);
+    bindToolbarToggle('chkShowSmartTasmi', 'btnSmartTasmi', syncVoiceGroupVisibility);
 
-    // Audio & recitation options
+    // Audio & Auto-Sync options (Tab 3)
     if (dom.chkAutoAdvance) {
       dom.chkAutoAdvance.checked = state.autoAdvance;
       dom.chkAutoAdvance.addEventListener('change', (e) => {
@@ -4059,7 +5807,78 @@ function applyLanguage(lang) {
       });
     }
 
-    // Settings Modal
+    if (dom.chkAutoOpenTextOnPlay) {
+      dom.chkAutoOpenTextOnPlay.checked = state.autoOpenTextOnPlay;
+      dom.chkAutoOpenTextOnPlay.addEventListener('change', (e) => {
+        state.autoOpenTextOnPlay = e.target.checked;
+        localStorage.setItem('quran_auto_open_text_on_play', String(state.autoOpenTextOnPlay));
+      });
+    }
+
+    if (dom.selSyncGranularity) {
+      dom.selSyncGranularity.value = state.syncGranularity;
+      dom.selSyncGranularity.addEventListener('change', (e) => {
+        state.syncGranularity = pickAllowed(e.target.value, ['word', 'ayah'], 'word');
+        localStorage.setItem('quran_sync_granularity', state.syncGranularity);
+        updateQuickSyncButtonLabel();
+      });
+    }
+    if (dom.selSyncSourceMode) {
+      dom.selSyncSourceMode.value = state.syncSourceMode;
+      dom.selSyncSourceMode.addEventListener('change', (e) => {
+        state.syncSourceMode = pickAllowed(e.target.value, ['auto', 'qdc', 'mp3quran', 'phonetic_only'], 'auto');
+        localStorage.setItem('quran_sync_source_mode', state.syncSourceMode);
+        if (state.currentSurahNumber) {
+          resolveTimingForCurrentPlayback(state.currentSurahNumber, getCurrentReciter(), dom.audio.duration || 0, dom.audio.currentSrc || '', true);
+        } else {
+          updateSyncStatusUI();
+        }
+      });
+    }
+    if (dom.chkPreferQdcAudio) {
+      dom.chkPreferQdcAudio.checked = state.preferQdcAudio;
+      dom.chkPreferQdcAudio.addEventListener('change', (e) => {
+        state.preferQdcAudio = e.target.checked;
+        localStorage.setItem('quran_prefer_qdc_audio', String(state.preferQdcAudio));
+      });
+    }
+    if (dom.chkAutoDetectSpeechOnset) {
+      dom.chkAutoDetectSpeechOnset.checked = state.autoDetectSpeechOnset;
+      dom.chkAutoDetectSpeechOnset.addEventListener('change', (e) => {
+        state.autoDetectSpeechOnset = e.target.checked;
+        localStorage.setItem('quran_auto_detect_onset', String(state.autoDetectSpeechOnset));
+      });
+    }
+    if (dom.chkAutoFetchMetadataApi) {
+      dom.chkAutoFetchMetadataApi.checked = state.autoFetchMetadataApi;
+      dom.chkAutoFetchMetadataApi.addEventListener('change', (e) => {
+        state.autoFetchMetadataApi = e.target.checked;
+        localStorage.setItem('quran_auto_fetch_metadata', String(state.autoFetchMetadataApi));
+      });
+    }
+    if (dom.btnRunQudAlign) {
+      dom.btnRunQudAlign.addEventListener('click', runQudAlignmentForCurrentSurah);
+    }
+    if (dom.selUnavailableSurahBehavior) {
+      dom.selUnavailableSurahBehavior.value = state.unavailableSurahBehavior;
+      dom.selUnavailableSurahBehavior.addEventListener('change', (e) => {
+        state.unavailableSurahBehavior = pickAllowed(e.target.value, ['auto_switch', 'warn'], 'auto_switch');
+        localStorage.setItem('quran_unavailable_behavior', state.unavailableSurahBehavior);
+      });
+    }
+    if (dom.selSeekStepSec) {
+      dom.selSeekStepSec.value = String(state.seekStepSec);
+      dom.selSeekStepSec.addEventListener('change', (e) => {
+        state.seekStepSec = parseInt(e.target.value, 10) || 10;
+        localStorage.setItem('quran_seek_step_sec', String(state.seekStepSec));
+      });
+    }
+    if (dom.selSleepTimer) {
+      dom.selSleepTimer.value = state.sleepTimerMode;
+      dom.selSleepTimer.addEventListener('change', (e) => setSleepTimer(e.target.value));
+    }
+
+    // Settings Modal General
     dom.selTheme.value = state.theme;
     dom.selTheme.addEventListener('change', (e) => applyTheme(e.target.value));
 
@@ -4083,10 +5902,92 @@ function applyLanguage(lang) {
       updateNowPlayingInfo();
     });
 
+    // Tab 4: Advanced Download Manager & Backup
+    if (dom.selDownloadScope) {
+      dom.selDownloadScope.value = state.dlScope;
+      dom.selDownloadScope.addEventListener('change', (e) => {
+        state.dlScope = pickAllowed(e.target.value, ['current_view', 'single_juz', 'multi_juz', 'selected_cards', 'all_quran'], 'current_view');
+        localStorage.setItem('quran_dl_scope', state.dlScope);
+        updateDownloadEstimateUI();
+      });
+    }
+    if (dom.selDlSingleJuz) {
+      dom.selDlSingleJuz.value = String(state.dlSingleJuz);
+      dom.selDlSingleJuz.addEventListener('change', (e) => {
+        state.dlSingleJuz = clampJuzNum(e.target.value, 30);
+        localStorage.setItem('quran_dl_single_juz', String(state.dlSingleJuz));
+        updateDownloadEstimateUI();
+      });
+    }
+    if (dom.btnDlCopyViewJuzs) {
+      dom.btnDlCopyViewJuzs.addEventListener('click', () => {
+        state.dlMultiJuzs = new Set(state.multiJuzs);
+        localStorage.setItem('quran_dl_multi_juzs', JSON.stringify(Array.from(state.dlMultiJuzs)));
+        refreshDlMultiJuzGrid();
+        updateDownloadEstimateUI();
+      });
+    }
+    if (dom.btnDlJuzClear) {
+      dom.btnDlJuzClear.addEventListener('click', () => {
+        state.dlMultiJuzs.clear();
+        localStorage.setItem('quran_dl_multi_juzs', '[]');
+        refreshDlMultiJuzGrid();
+        updateDownloadEstimateUI();
+      });
+    }
+    if (dom.selDownloadReciters) {
+      dom.selDownloadReciters.value = state.dlRecitersMode;
+      dom.selDownloadReciters.addEventListener('change', (e) => {
+        state.dlRecitersMode = pickAllowed(e.target.value, ['current', 'custom', 'all'], 'current');
+        localStorage.setItem('quran_dl_reciters_mode', state.dlRecitersMode);
+        updateDownloadEstimateUI();
+      });
+    }
+    if (dom.selDlTafsirScope) {
+      dom.selDlTafsirScope.value = state.dlTafsirScope;
+      dom.selDlTafsirScope.addEventListener('change', (e) => {
+        state.dlTafsirScope = pickAllowed(e.target.value, ['none', 'current', 'core4', 'all9'], 'current');
+        localStorage.setItem('quran_dl_tafsir_scope', state.dlTafsirScope);
+        updateDownloadEstimateUI();
+      });
+    }
+    if (dom.selDlConcurrency) {
+      dom.selDlConcurrency.value = String(state.dlConcurrency);
+      dom.selDlConcurrency.addEventListener('change', (e) => {
+        state.dlConcurrency = Math.max(1, Math.min(4, parseInt(e.target.value, 10) || 2));
+        localStorage.setItem('quran_dl_concurrency', String(state.dlConcurrency));
+      });
+    }
+    [
+      [dom.chkDlAudio, 'dlAudio', 'quran_dl_audio'],
+      [dom.chkDlTimings, 'dlTimings', 'quran_dl_timings'],
+      [dom.chkDlInfoApi, 'dlInfoApi', 'quran_dl_info_api'],
+      [dom.chkDlSkipExisting, 'dlSkipExisting', 'quran_dl_skip_existing']
+    ].forEach(([chk, key, storageKey]) => {
+      if (!chk) return;
+      chk.checked = Boolean(state[key]);
+      chk.addEventListener('change', (e) => {
+        state[key] = e.target.checked;
+        localStorage.setItem(storageKey, String(state[key]));
+        updateDownloadEstimateUI();
+      });
+    });
+
+    if (dom.btnStartCustomDownload) dom.btnStartCustomDownload.addEventListener('click', startCustomDownload);
     dom.btnDownloadCurrentReciter.addEventListener('click', () => downloadJuzAmma(false));
     dom.btnDownloadAllReciters.addEventListener('click', () => downloadJuzAmma(true));
     dom.btnCancelDownload.addEventListener('click', cancelDownload);
+    if (dom.btnClearApiCaches) dom.btnClearApiCaches.addEventListener('click', clearApiCaches);
     dom.btnClearOfflineCache.addEventListener('click', clearOfflineCache);
+
+    if (dom.btnExportSettingsBackup) dom.btnExportSettingsBackup.addEventListener('click', exportSettingsBackup);
+    if (dom.btnImportSettingsBackup && dom.inpImportBackup) {
+      dom.btnImportSettingsBackup.addEventListener('click', () => dom.inpImportBackup.click());
+      dom.inpImportBackup.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files[0]) importSettingsBackup(e.target.files[0]);
+        e.target.value = '';
+      });
+    }
 
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown-wrapper')) {
@@ -4128,8 +6029,6 @@ function applyLanguage(lang) {
       return;
     }
 
-    const isCtrl = (e.ctrlKey || e.metaKey);
-
     if (e.key === 'Escape') {
       closeAllModals();
       closeAllDropdowns();
@@ -4138,6 +6037,10 @@ function applyLanguage(lang) {
       }
       return;
     }
+
+    if (!state.keyboardShortcutsEnabled) return;
+
+    const isCtrl = (e.ctrlKey || e.metaKey);
 
     if (e.key === 'F1') {
       e.preventDefault();
@@ -4214,6 +6117,11 @@ function applyLanguage(lang) {
 
     if (e.key === 'ArrowRight') {
       e.preventDefault();
+      if (e.shiftKey && dom.audio && dom.audio.duration > 0) {
+        const delta = (state.lang === 'ar') ? -state.seekStepSec : state.seekStepSec;
+        dom.audio.currentTime = Math.max(0, Math.min(dom.audio.duration, dom.audio.currentTime + delta));
+        return;
+      }
       if (state.lang === 'ar') prevTrack();
       else nextTrack();
       return;
@@ -4221,6 +6129,11 @@ function applyLanguage(lang) {
 
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
+      if (e.shiftKey && dom.audio && dom.audio.duration > 0) {
+        const delta = (state.lang === 'ar') ? state.seekStepSec : -state.seekStepSec;
+        dom.audio.currentTime = Math.max(0, Math.min(dom.audio.duration, dom.audio.currentTime + delta));
+        return;
+      }
       if (state.lang === 'ar') nextTrack();
       else prevTrack();
       return;

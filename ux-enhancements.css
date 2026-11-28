@@ -145,8 +145,9 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
   .toolbar-content .tool-btn { height: 40px; padding: 0 14px; font-size: 0.84rem; flex: 0 0 auto; border-radius: 20px; white-space: nowrap; }
   .instant-play-label { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; }
   #chkInstantPlay { width: 22px; height: 22px; }
-  /* زر التسجيل يُنقل بالـ JS إلى صف الشرائح؛ هنا يذوب غلافه ليصير شريحة */
+  /* زر التسجيل والتسميع يُنقلان بالـ JS إلى صف الشرائح؛ هنا يذوب غلافهما ليصيرا شريحتين */
   .toolbar-group.voice-practice-group.mx-in-chips { display: contents; }
+  .toolbar-group.voice-practice-group .tool-btn { flex: 0 0 auto; }
 
   /* قائمة الخيارات: داخل الشاشة وبعناصر لمس كبيرة */
   .dropdown-menu { max-width: calc(100vw - 20px); max-height: 60dvh; overflow-y: auto; }

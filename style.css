@@ -41,45 +41,7 @@
   font-display: swap;
 }
 
-@font-face {
-  font-family: 'QCF4_QBSML';
-  src: url('Assets/Fonts/QCF4_QBSML.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'QCF4_Hafs_01';
-  src: url('Assets/Fonts/QCF4_Hafs_01_W.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'QCF4_Hafs_45';
-  src: url('Assets/Fonts/QCF4_Hafs_45_W.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'QCF4_Hafs_46';
-  src: url('Assets/Fonts/QCF4_Hafs_46_W.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'QCF4_Hafs_47';
-  src: url('Assets/Fonts/QCF4_Hafs_47_W.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+/* كافة خطوط QCF4 (01..47 + QCF4_QBSML) معرّفة في qcf4-fonts.css */
 
 :root {
   /* Default: Midnight Slate Theme */
@@ -904,14 +866,16 @@ html, body {
 
 /* Surah Card Control */
 .surah-card {
-  height: 82px;
+  min-height: 94px;
+  height: auto;
   background-color: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-md);
-  padding: 6px 8px;
+  padding: 7px 8px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 3px;
   cursor: pointer;
   position: relative;
   transition: transform var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
@@ -1018,17 +982,17 @@ html, body {
 
 /* Surah Calligraphy Title (Center) */
 .card-title-row {
-  flex: 1;
+  flex: 1 0 auto;
+  min-height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 2px 0;
-  overflow: hidden;
 }
 
 .surah-calligraphy-img {
   max-width: 90%;
-  max-height: 32px;
+  max-height: 30px;
   object-fit: contain;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.15));
   transition: filter var(--transition-normal);
@@ -1042,12 +1006,40 @@ html, body {
 }
 
 .surah-text-title {
-  font-family: var(--font-quran);
-  font-size: 1.15rem;
+  font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif;
+  font-size: 1.05rem;
   font-weight: 700;
   color: var(--text-primary);
   text-align: center;
-  line-height: 1.1;
+  line-height: 1.35;
+}
+
+.surah-card.surah-unavailable {
+  opacity: 0.62;
+  border-style: dashed;
+}
+
+.surah-card.surah-unavailable:hover {
+  opacity: 0.92;
+}
+
+.card-unavail-badge {
+  font-size: 0.62rem;
+  color: var(--text-secondary);
+  background: var(--btn-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  padding: 0 4px;
+  margin-inline-start: 4px;
+  white-space: nowrap;
+}
+
+.reciter-card.reciter-unavailable-surah {
+  opacity: 0.68;
+}
+
+.reciter-card.reciter-unavailable-surah:not(.active) .reciter-tag {
+  color: var(--text-secondary);
 }
 
 /* Card Bottom Info */
@@ -1055,7 +1047,9 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 16px;
+  min-height: 16px;
+  height: auto;
+  flex-shrink: 0;
 }
 
 .ayah-count-label {
@@ -2311,6 +2305,7 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 0 16px;
   font-size: 0.75rem;
   color: var(--text-secondary);
@@ -2321,6 +2316,20 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+#lblStatus {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-right {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .status-indicator {
@@ -3231,7 +3240,7 @@ kbd {
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
 }
 .cards-grid.size-small .surah-card {
-  min-height: 70px;
+  min-height: 82px;
   padding: 6px;
 }
 
@@ -3239,16 +3248,16 @@ kbd {
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 }
 .cards-grid.size-large .surah-card {
-  min-height: 100px;
-  padding: 12px;
+  min-height: 108px;
+  padding: 10px 12px;
 }
 
 .cards-grid.size-xlarge {
   grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
 }
 .cards-grid.size-xlarge .surah-card {
-  min-height: 115px;
-  padding: 14px;
+  min-height: 122px;
+  padding: 12px 14px;
 }
 
 @media (max-width: 1280px) {
@@ -3436,4 +3445,417 @@ kbd {
     font-size: 0.95rem;
     color: #1f242d !important;
   }
+}
+
+/* ===================================================================
+   8. View Scope Bar, Juz Pickers, API Enrichment, Sync & Download UI
+   =================================================================== */
+
+.view-scope-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  background-color: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+}
+
+.scope-pills-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scope-pill {
+  border: 1px solid var(--card-border);
+  background-color: var(--btn-bg);
+  color: var(--text-secondary);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.scope-pill:hover {
+  background-color: var(--btn-hover);
+  color: var(--text-primary);
+}
+
+.scope-pill.active {
+  background-color: var(--card-selected);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  box-shadow: 0 0 0 1px rgba(245, 197, 24, 0.25);
+}
+
+.scope-inline-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scope-inline-select {
+  background-color: var(--btn-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  font-family: inherit;
+  max-width: 240px;
+}
+
+.scope-config-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--card-border);
+  background-color: var(--btn-bg);
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  padding: 4px 9px;
+  font-size: 0.76rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.scope-config-btn:hover {
+  background-color: var(--btn-hover);
+  border-color: var(--accent-gold);
+}
+
+.scope-summary-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: rgba(245, 197, 24, 0.12);
+  border: 1px solid rgba(245, 197, 24, 0.35);
+  color: var(--accent-gold);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* QuickNav Sync Mode Chip */
+.quicknav-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background-color: var(--btn-bg);
+  color: var(--text-primary);
+  font-size: 0.73rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.quicknav-sync:hover {
+  background-color: var(--btn-hover);
+  border-color: var(--accent-gold);
+}
+
+.quicknav-sync.ayah-mode {
+  border-color: var(--accent-secondary);
+  color: var(--accent-secondary);
+}
+
+/* Juz Picker & Multi-Select Grid in Settings */
+.radio-grid-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.scope-subpanel {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  background-color: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+}
+
+.juz-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.btn-chip-mini {
+  border: 1px solid var(--card-border);
+  background-color: var(--btn-bg);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-chip-mini:hover {
+  background-color: var(--btn-hover);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.juz-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 600px) {
+  .juz-picker-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.juz-btn-cell {
+  border: 1px solid var(--card-border);
+  background-color: var(--card-bg);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  padding: 5px 4px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-family: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.juz-btn-cell:hover {
+  background-color: var(--card-hover);
+  color: var(--text-primary);
+}
+
+.juz-btn-cell.selected {
+  background-color: var(--card-selected);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px 12px;
+  margin-top: 6px;
+}
+
+/* Card Badges (Juz / Revelation / Pages) */
+.card-meta-tags {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.surah-juz-badge,
+.surah-rev-badge {
+  font-size: 0.62rem;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background-color: var(--btn-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.surah-card.selected .surah-juz-badge,
+.surah-card.playing .surah-juz-badge {
+  border-color: rgba(245, 197, 24, 0.45);
+  color: var(--accent-gold);
+}
+
+/* Info / Tafsir / Mindmap API Badges & Refresh Controls */
+.info-card-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.info-api-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.info-api-badge,
+.tafsir-source-badge,
+.sync-source-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  background-color: var(--btn-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-secondary);
+}
+
+.info-api-badge.api-live,
+.tafsir-source-badge.api-live,
+.sync-source-pill.api-live {
+  border-color: rgba(46, 204, 113, 0.45);
+  color: var(--accent-green);
+}
+
+.tafsir-title-wrap,
+.tafsir-controls-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sync-status-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--card-border);
+}
+
+.dl-estimate-line {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-gold);
+  margin: 4px 0;
+}
+
+.dl-quota-line {
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.backup-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sleep-timer-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  background-color: var(--btn-bg);
+  color: var(--text-secondary);
+}
+
+.sleep-timer-pill.active {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+/* نمط ولون تظليل الكلمة والآية أثناء التلاوة */
+[data-highlight-style="emerald"] .quran-word.word-active {
+  background-color: rgba(46, 204, 113, 0.28) !important;
+  color: #16a34a !important;
+  border-bottom: 2.5px solid #2ecc71 !important;
+  text-shadow: 0 0 8px rgba(46, 204, 113, 0.3);
+}
+[data-highlight-style="emerald"] .quran-word.verse-active,
+[data-highlight-style="emerald"] .verse-sign.verse-active {
+  background-color: rgba(46, 204, 113, 0.12);
+}
+
+[data-highlight-style="blue"] .quran-word.word-active {
+  background-color: rgba(74, 144, 226, 0.28) !important;
+  color: #38bdf8 !important;
+  border-bottom: 2.5px solid #4a90e2 !important;
+  text-shadow: 0 0 8px rgba(74, 144, 226, 0.35);
+}
+[data-highlight-style="blue"] .quran-word.verse-active,
+[data-highlight-style="blue"] .verse-sign.verse-active {
+  background-color: rgba(74, 144, 226, 0.12);
+}
+
+[data-highlight-style="underline"] .quran-word.word-active {
+  background-color: transparent !important;
+  border-bottom: 3px solid var(--accent-gold) !important;
+  text-shadow: none !important;
+}
+[data-highlight-style="underline"] .quran-word.verse-active,
+[data-highlight-style="underline"] .verse-sign.verse-active {
+  background-color: transparent;
+  border-bottom: 1px dotted rgba(245, 197, 24, 0.45);
+}
+
+/* خلفية صفحات المصحف وتباعد الأسطر */
+.mushaf-line,
+.mushaf-line.line-tajweed {
+  line-height: var(--mushaf-line-height, 2.05);
+}
+
+.quran-verses-container.continuous-flow {
+  line-height: calc(var(--mushaf-line-height, 2.05) + 0.15);
+}
+
+.quran-verses-container[data-mushaf-paper="parchment"] .mushaf-real-page,
+.quran-verses-container[data-mushaf-paper="parchment"].continuous-flow {
+  background-color: #f4ead2 !important;
+  color: #24190e !important;
+  border-color: #d6c297 !important;
+}
+
+.quran-verses-container[data-mushaf-paper="cream"] .mushaf-real-page,
+.quran-verses-container[data-mushaf-paper="cream"].continuous-flow {
+  background-color: #fbf8ef !important;
+  color: #1e242b !important;
+  border-color: #e4dcc8 !important;
+}
+
+.quran-verses-container[data-mushaf-paper="pure"] .mushaf-real-page,
+.quran-verses-container[data-mushaf-paper="pure"].continuous-flow {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  border-color: #e5e7eb !important;
+}
+
+.quran-verses-container[data-mushaf-paper="oled"] .mushaf-real-page,
+.quran-verses-container[data-mushaf-paper="oled"].continuous-flow {
+  background-color: #05070b !important;
+  color: #f3f6fa !important;
+  border-color: #1e293b !important;
+}
+
+.quran-verses-container[data-mushaf-paper="parchment"] .quran-word,
+.quran-verses-container[data-mushaf-paper="cream"] .quran-word,
+.quran-verses-container[data-mushaf-paper="pure"] .quran-word {
+  color: #1e242b;
+}
+
+.quran-verses-container[data-mushaf-paper="oled"] .quran-word {
+  color: #f8fafc;
 }
