@@ -1033,3 +1033,13 @@
     width: 50px;
   }
 }
+
+#tasmiEarlyAlert:not([hidden]) {
+  position:fixed; inset-block-start: max(1rem, env(safe-area-inset-top)); inset-inline: 0;
+  margin-inline:auto; width:fit-content; max-width:90vw; z-index:10000;
+  color:#432800; background:#ffedbf; border:1px solid #d89d37; border-radius:14px;
+  padding:.65rem 1rem; box-shadow:0 5px 20px #0003; font-weight:700; pointer-events:none;
+}
+#tasmiEarlyAlert[data-confirmed="true"] { background:#ffe1db; color:#80251b; border-color:#c06456 }
+.tasmi-mistake-desc details { margin-block-start:.5rem; overflow-wrap:anywhere }
+.tasmi-mistake-desc summary { cursor:pointer }

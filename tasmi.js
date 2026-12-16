@@ -1,13 +1,9 @@
-/**
- * tasmi.js — محرك التسميع والتعرف التلقائي على الصوت عبر مكتبة Tilawa
- * يعمل محلياً داخل المتصفح بالكامل (WebAssembly / ONNX Runtime Web) دون رفع أي صوت.
- */
+// واجهة التسميع بمحرك TajweedFormer V4 أو Tilawa بحسب اختيار المستخدم.
 (function () {
   'use strict';
 
   const SCRIPT_URL = (document.currentScript && document.currentScript.src) ? document.currentScript.src : window.location.href;
   const TILAWA_WEB_PATH = new URL('./vendor/tilawa/web.js', SCRIPT_URL).href;
-  const TILAWA_INDEX_PATH = new URL('./vendor/tilawa/index.js', SCRIPT_URL).href;
   const TILAWA_CACHE_NAME = 'tilawa-models';
   const REF_CACHE_URL = 'https://tilawa.models/reference/ref-v2.json';
   const ORT_RUNTIME_FILES = [
@@ -88,6 +84,31 @@
 
   const I18N_TASMI = {
     ar: {
+      engineName: "محرك التسميع",
+      keyRequired: "يتطلب V4 مفتاح Web مفعّلًا لعنوان هذا الموقع. يمكنك استخدام التنبيه السريع الآن.",
+      refused: "رفض Quran Lab المفتاح أو عنوان الصفحة. تحقق من إعدادات Web وافتح localhost.",
+      connect: "اتصل بالإنترنت ثم أعد محاولة تشغيل V4.",
+      v4Cache: "يتطلب التجهيز الأول نحو 57 ميجابايت.",
+      v4Privacy: "يعمل التعرف محليًا. يجمع Quran Lab إحصاءات استخدام مجهولة، ومشاركة التسجيلات اختيارية.",
+      checkDetails: "المتوقّع {0}، والبديل المحتمل {1}.",
+      v4Clean: "تتبّعت القراءة في {0}. لم يرصد الفحص الآلي فروقًا تستدعي التنبيه.",
+      heardOnly: "تم التقاط الصوت دون تحديد موضع كافٍ للتقييم.",
+      v4Tip: "اقرأ آية أو أكثر بحفص، وقف قليلًا بين الآيات. تظهر النتائج بعد الإيقاف. المدّ حسب المعايرة، وفحص الشدة معطّل في النموذج الحالي. قد يخطئ الفحص ولا يغني عن المعلّم.",
+      trackingOnly: "متابعة {0} دون تقييم. اقرأ آيات كاملة بحفص مع وقفة واضحة بين الآيات.",
+      fast: "تنبيه سريع",
+      v4: "تحليل V4",
+      fastTip: "تنبيه مبدئي أثناء القراءة يختفي عند التصحيح. تُسجّل التنبيهات المؤكدة فقط.",
+      suspect: "راجع الآية {0}، الكلمة {1} · احتمال يحتاج تأكيدًا",
+      confirmed: "راجع الآية {0}، الكلمة {1}",
+      qalOpt: "تشغيل تنبيه القلقلة التجريبي غير المعتمد",
+      trial: "تجريبي غير معتمد",
+      reviewed: "شمل الفحص الآلي {0}",
+      maddNote: "قدّر الفحص المدّ بـ {0} حركات. القيم المتوقعة {1}.",
+      books: "موضع الحكم في كتب التجويد",
+      quoted: "النص المنقول في هذه الصفحة",
+      bayt: "البيت المستشهد به في هذه الصفحة",
+      on_cited_page: "تتضمن الصفحة مصطلحات الحكم",
+      located: "عُثر عليه في الكتاب بمصطلحات الحكم",
       modeMemorize: '📖 تسميع محدد (اختبار الحفظ)',
       modeFree: '🎙️ تعرف تلقائي حر (تلاوة مفتوحة)',
       surahLabel: 'السورة:',
@@ -112,7 +133,7 @@
       mtbReport: '📊 التقرير',
       surahAdvance: 'الانتقال تلقائياً إلى {0}',
       showMistakeInMushaf: '📜 في المصحف',
-      freeHint: 'ابدأ بالتلاوة من أي سورة في القرآن الكريم، وسيتعرّف المحرك تلقائياً على السورة والآية ويتتبّع قراءتك كلمة بكلمة محلياً دون رفع الصوت.',
+      freeHint: 'ابدأ بالتلاوة من أي سورة في القرآن الكريم، وسيتعرّف المحرك تلقائياً على السورة والآية ويتتبّع قراءتك كلمة بكلمة على جهازك.',
       freeSyncMushaf: '🔄 فتح السورة والآية المتعرَّف عليها في عارض المصحف تلقائياً',
       startMemorize: '🎙️ ابدأ التسميع',
       startFree: '🎙️ ابدأ التعرف التلقائي',
@@ -152,9 +173,8 @@
       pickFileBtn: '📁 اختيار ملف صوتي (WAV / MP3 / WebM)',
       fileHint: 'يمكنك التحقق من تلاوة مسجلة مسبقاً دون استخدام الميكروفون مباشرة.',
       noRecordedClip: 'لم يتم تسجيل صوت بعد. اضغط أولاً على «🎙 تسجيل التلاوة» ثم أوقفه، أو اختر ملفاً صوتياً.',
-      checkingAudio: 'جاري تحليل الصوت عبر Tilawa…',
-      optionsSummary: '⚙️ إعدادات محرك Tilawa والتخزين بدون إنترنت',
-      tierLabel: 'جودة وحجم النموذج:',
+      checkingAudio: 'جاري تحليل الصوت عبر {0}…',
+      optionsSummary: '⚙️ إعدادات محرك {0} والتخزين بدون إنترنت',
       tierAuto: 'تلقائي حسب الجهاز (موصى به)',
       tierLite: 'خفيف وسريع (Lite ~25 MB)',
       tierFull: 'كامل وأعلى دقة (Full ~68 MB)',
@@ -163,26 +183,37 @@
       confirmDelay: 'بعد 2.5 ثانية (يسمح بالتصحيح الذاتي)',
       countSelfCorr: 'احتساب التصحيح الذاتي ضمن سجل التنبيهات',
       preloadBtn: '📥 تحميل وتجهيز المحرك أوفلاين',
-      clearCacheBtn: '🗑 حذف ذاكرة Tilawa',
+      clearCacheBtn: '🗑 حذف ذاكرة {0}',
       cacheChecking: 'حالة التخزين: جاري الفحص…',
       cacheReady: 'محفوظ أوفلاين ({0})',
       cacheEmpty: 'غير محمل بعد (يُحمَّل عند أول استخدام ~25–68 MB)',
       settingsPreload: 'تحميل محرك التسميع للاستخدام بدون إنترنت',
       settingsClear: 'حذف ذاكرة التسميع',
-      settingsLegend: '🎯 محرك التسميع الذكي أوفلاين (Tilawa)',
+      settingsLegend: '🎯 محرك التسميع الذكي أوفلاين ({0})',
       bannerOpen: '🎤 التسميع',
       bannerHint: '👁️ تلميح',
       bannerStop: '⏹ إيقاف',
       bannerMistakes: '{0} تنبيهات',
       bannerListening: 'جاري التسميع…',
-      warshNotice: 'ملاحظة: المختار حالياً قارئ برواية ورش، بينما محرك التسميع Tilawa مخصص لرواية حفص عن عاصم.',
-      insecureNotice: '⚠️ ميزة التسميع والتعرف التلقائي على الصوت تحتاج سياقاً آمناً (HTTPS أو localhost) للوصول للميكروفون وتشغيل WebAssembly. إذا فتحت الملف مباشرةً عبر <code>file://</code>، شغّل خادماً محلياً (مثل VS Code Live Server أو <code>python -m http.server 8000</code>) ثم افتح <code>http://localhost:8000</code>.',
+      warshNotice: 'ملاحظة: المختار حالياً قارئ برواية ورش، بينما محرك التسميع {0} مخصص لرواية حفص عن عاصم.',
+      insecureNotice: "لتشغيل التسميع افتح <code>Start-Quran.cmd</code> ثم افتح المصحف عبر <code>localhost</code>.",
+      silentMic: "لم تصل إشارة صوتية. تحقق من زر كتم الميكروفون وإعدادات الإدخال.",
       micDenied: 'تم رفض إذن الميكروفون. يرجى السماح بالوصول للميكروفون من شريط العنوان ثم المحاولة مجدداً.',
       micUnavailable: 'لم يتم العثور على ميكروفون متاح أو أن جهاز آخر يستخدمه.',
       micInsecure: 'ميزة التسميع الذكي لا تعمل عبر file:// أو صفحة غير آمنة. افتح التطبيق عبر http://localhost أو HTTPS.',
-      loadFailed: 'تعذر تحميل محرك Tilawa: {0}',
+      loadFailed: 'تعذر تشغيل {0} — {1}',
       footerNote: 'يعمل محرك التسميع محلياً على جهازك بالكامل عبر <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener noreferrer">Tilawa</a> دون إرسال أي صوت عبر الإنترنت (مخصص لقراءة حفص عن عاصم؛ ولا يقيّم أحكام التجويد).',
       err: {
+        madd: ["مراجعة المدّ",""],
+        qalqalah: ["مراجعة القلقلة","لم تتضح القلقلة في هذا الموضع."],
+        gemination: ["مراجعة الشدة","لم تتضح الشدة في هذا الموضع."],
+        vowel_sub: ["مراجعة الحركة"],
+        vowel_del: ["حركة لم تتضح"],
+        vowel_ins: ["حركة إضافية محتملة"],
+        short_to_long: ["إطالة محتملة"],
+        long_to_short: ["تقصير محتمل"],
+        cons_sub: ["مراجعة الحرف"],
+        cons_del: ["حرف لم يتضح"],
         wrong_word: ['كلمة مختلفة', 'بدا وكأن الكلمة نُطقت بلفظ مختلف هنا.'],
         omitted_word: ['كلمة محذوفة', 'يبدو أنه تم إسقاط هذه الكلمة أثناء التلاوة.'],
         added_word: ['كلمة زائدة', 'يبدو أنه أُضيفت كلمة غير موجودة في هذا الموضع.'],
@@ -190,6 +221,31 @@
       }
     },
     en: {
+      engineName: "Recognition engine",
+      keyRequired: "V4 requires a Web key for this site. Quick alert is available.",
+      refused: "Quran Lab rejected this key or origin. Check the Web key and use localhost.",
+      connect: "Connect to the internet and retry V4.",
+      v4Cache: "Initial download is about 57 MB.",
+      v4Privacy: "Recognition runs locally. Quran Lab collects anonymous usage totals. Recording sharing is optional.",
+      checkDetails: "Expected {0}, possible alternative {1}.",
+      v4Clean: "Followed {0}. No differences flagged by the automatic check.",
+      heardOnly: "Audio received. Position uncertain, no feedback.",
+      v4Tip: "Pause between Hafs ayahs. Feedback after stopping includes calibrated madd. Shadda is disabled in this model. Automatic feedback can be wrong and cannot replace a teacher.",
+      trackingOnly: "Followed {0} without assessment. Pause between complete Hafs ayahs.",
+      fast: "Quick alert",
+      v4: "V4 analysis",
+      fastTip: "Live hints clear when resolved. Only confirmed alerts are counted.",
+      suspect: "Check ayah {0}, word {1} · provisional",
+      confirmed: "Review ayah {0}, word {1}",
+      qalOpt: "Enable experimental qalqalah (unvalidated)",
+      trial: "Experimental, unvalidated",
+      reviewed: "Checked {0}",
+      maddNote: "Estimated {0} beats. Expected {1}.",
+      books: "Where the books state this rule",
+      quoted: "The quoted words are on this page",
+      bayt: "The cited bayt is on this page",
+      on_cited_page: "This page holds the rule’s terms",
+      located: "Found in this work by the rule’s terms",
       modeMemorize: '📖 Memorization Check (Tasmi\')',
       modeFree: '🎙️ Free Auto-Recognition',
       surahLabel: 'Surah:',
@@ -214,7 +270,7 @@
       mtbReport: '📊 Report',
       surahAdvance: 'Continuing to {0}',
       showMistakeInMushaf: '📜 In Mushaf',
-      freeHint: 'Recite from anywhere in the Quran. Tilawa will automatically detect the Surah and Ayah and follow word-by-word offline.',
+      freeHint: 'Recite from anywhere in the Quran. {0} will automatically detect the Surah and Ayah and follow word-by-word offline.',
       freeSyncMushaf: '🔄 Open recognized Surah & Ayah in Mushaf viewer',
       startMemorize: '🎙️ Start Tasmi\'',
       startFree: '🎙️ Start Auto-Recognition',
@@ -244,7 +300,7 @@
       ayahsCountLbl: 'Ayahs Recited',
       mistakesCountLbl: 'Review Notes',
       durationLbl: 'Duration',
-      summaryNone: 'Tilawa could not lock onto enough words. Try speaking louder or closer to the mic.',
+      summaryNone: '{0} could not lock onto enough words. Try speaking louder or closer to the mic.',
       summaryClean: 'Recited {0}. No memorization warnings detected!',
       summaryWithNotes: 'Recited {0}. {1} item(s) worth reviewing.',
       mistakesTitle: '⚠️ Memorization Review Notes',
@@ -254,9 +310,8 @@
       pickFileBtn: '📁 Choose Audio File (WAV / MP3 / WebM)',
       fileHint: 'Verify a pre-recorded recitation offline without using the microphone.',
       noRecordedClip: 'No recording found yet. Record with "Record Voice" first, or pick an audio file.',
-      checkingAudio: 'Analyzing audio locally with Tilawa…',
-      optionsSummary: '⚙️ Tilawa Engine & Offline Storage Settings',
-      tierLabel: 'Model Tier & Size:',
+      checkingAudio: 'Analyzing audio locally with {0}…',
+      optionsSummary: '⚙️ {0} Engine & Offline Storage Settings',
       tierAuto: 'Auto (Recommended)',
       tierLite: 'Lite & Fast (~25 MB)',
       tierFull: 'Full & Highest Accuracy (~68 MB)',
@@ -265,26 +320,37 @@
       confirmDelay: 'After 2.5s delay (Allows self-correction)',
       countSelfCorr: 'Keep self-corrected mistakes in log',
       preloadBtn: '📥 Download Engine for Offline Use',
-      clearCacheBtn: '🗑 Clear Tilawa Cache',
+      clearCacheBtn: '🗑 Clear {0} Cache',
       cacheChecking: 'Cache status: checking…',
       cacheReady: 'Cached offline ({0})',
       cacheEmpty: 'Not downloaded yet (~25–68 MB on first use)',
       settingsPreload: 'Download Smart Tasmi\' Engine Offline',
       settingsClear: 'Clear Tasmi\' Cache',
-      settingsLegend: '🎯 Smart Tasmi\' Offline Engine (Tilawa)',
+      settingsLegend: '🎯 Smart Tasmi\' Offline Engine ({0})',
       bannerOpen: '🎤 Tasmi\'',
       bannerHint: '👁️ Hint',
       bannerStop: '⏹ Stop',
       bannerMistakes: '{0} notes',
       bannerListening: 'Listening…',
-      warshNotice: 'Note: Currently selected reciter is Warsh, while Tilawa validates Hafs recitation.',
-      insecureNotice: '⚠️ Live Tasmi\' & voice recognition requires a secure context (HTTPS or localhost). If opened via <code>file://</code>, start a local server such as <code>python -m http.server 8000</code> and open <code>http://localhost:8000</code>.',
+      warshNotice: 'Note: Currently selected reciter is Warsh, while {0} validates Hafs recitation.',
+      insecureNotice: "For voice practice run <code>Start-Quran.cmd</code> and open the app on <code>localhost</code>.",
+      silentMic: "No audio signal. Check microphone mute and input settings.",
       micDenied: 'Microphone permission was denied. Allow access in browser settings and retry.',
       micUnavailable: 'No microphone was found or it is busy in another app.',
       micInsecure: 'Smart Tasmi\' cannot run on file:// or an insecure page. Open via http://localhost or HTTPS.',
-      loadFailed: 'Could not load Tilawa: {0}',
+      loadFailed: 'Could not load {0} — {1}',
       footerNote: 'Powered by <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener noreferrer">Tilawa</a> — runs 100% on-device with zero audio uploads (Hafs memorization check; tajweed not evaluated).',
       err: {
+        madd: ["Check madd",""],
+        qalqalah: ["Check qalqalah","The burst was unclear."],
+        gemination: ["Check shadda","The held consonant was unclear."],
+        vowel_sub: ["Check vowel"],
+        vowel_del: ["Vowel unclear"],
+        vowel_ins: ["Possible extra vowel"],
+        short_to_long: ["Possible lengthening"],
+        long_to_short: ["Possible shortening"],
+        cons_sub: ["Check letter"],
+        cons_del: ["Letter unclear"],
         wrong_word: ['Different word', 'Sounded like a different word here.'],
         omitted_word: ['Missed word', 'This word appears to have been omitted.'],
         added_word: ['Extra word', 'An extra word appears to have been added here.'],
@@ -292,6 +358,31 @@
       }
     },
     fr: {
+      engineName: "Moteur de récitation",
+      keyRequired: "V4 requiert une clé Web pour ce site. L’alerte rapide est disponible.",
+      refused: "Clé ou origine refusée. Vérifiez la clé Web et utilisez localhost.",
+      connect: "Connectez-vous à Internet et réessayez V4.",
+      v4Cache: "Environ 57 Mo au premier chargement.",
+      v4Privacy: "Reconnaissance locale. Quran Lab collecte des statistiques anonymes. Le partage des enregistrements est facultatif.",
+      checkDetails: "Attendu {0}, autre lecture possible {1}.",
+      v4Clean: "Suivi de {0}. Aucun écart signalé par le contrôle automatique.",
+      heardOnly: "Audio reçu. Position incertaine, sans évaluation.",
+      v4Tip: "Marquez une pause entre les versets en Hafs. Contrôle du madd après arrêt. Chadda désactivée sur ce modèle. Le contrôle peut se tromper et ne remplace pas un enseignant.",
+      trackingOnly: "Suivi de {0} sans évaluation. Faites une pause entre les versets complets en Hafs.",
+      fast: "Alerte rapide",
+      v4: "Analyse V4",
+      fastTip: "Les alertes provisoires disparaissent après correction. Seules les alertes confirmées comptent.",
+      suspect: "Vérifiez le verset {0}, mot {1} · provisoire",
+      confirmed: "Revoir le verset {0}, mot {1}",
+      qalOpt: "Activer la qalqala expérimentale non validée",
+      trial: "Expérimental, non validé",
+      reviewed: "Évaluation de {0}",
+      maddNote: "Durée estimée de {0} temps. Durées prévues {1}.",
+      books: "Sources de la règle",
+      quoted: "Citation sur cette page",
+      bayt: "Vers cité sur cette page",
+      on_cited_page: "Termes de la règle sur cette page",
+      located: "Repéré dans cet ouvrage par les termes de la règle",
       modeMemorize: '📖 Test de mémorisation',
       modeFree: '🎙️ Reconnaissance libre',
       surahLabel: 'Sourate :',
@@ -316,7 +407,7 @@
       mtbReport: '📊 Rapport',
       surahAdvance: 'Passage à {0}',
       showMistakeInMushaf: '📜 Voir',
-      freeHint: 'Récitez n\'importe où dans le Coran : Tilawa identifie automatiquement la sourate et le verset hors-ligne.',
+      freeHint: 'Récitez n\'importe où dans le Coran : {0} identifie automatiquement la sourate et le verset hors-ligne.',
       freeSyncMushaf: '🔄 Ouvrir la sourate reconnue dans le Mushaf',
       startMemorize: '🎙️ Démarrer le test',
       startFree: '🎙️ Démarrer la reconnaissance',
@@ -356,9 +447,8 @@
       pickFileBtn: '📁 Choisir un fichier audio (WAV / MP3 / WebM)',
       fileHint: 'Vérifiez une récitation enregistrée hors-ligne sans microphone.',
       noRecordedClip: 'Aucun enregistrement disponible. Utilisez d\'abord « Enregistrer » ou choisissez un fichier.',
-      checkingAudio: 'Analyse audio locale via Tilawa…',
-      optionsSummary: '⚙️ Paramètres Tilawa & cache hors-ligne',
-      tierLabel: 'Modèle & taille :',
+      checkingAudio: 'Analyse audio locale via {0}…',
+      optionsSummary: '⚙️ Paramètres {0} & cache hors-ligne',
       tierAuto: 'Automatique (Recommandé)',
       tierLite: 'Léger & rapide (~25 Mo)',
       tierFull: 'Complet & précis (~68 Mo)',
@@ -367,26 +457,37 @@
       confirmDelay: 'Après 2,5 s (Tolère l\'autocorrection)',
       countSelfCorr: 'Conserver les erreurs corrigées soi-même',
       preloadBtn: '📥 Télécharger pour usage hors-ligne',
-      clearCacheBtn: '🗑 Vider le cache Tilawa',
+      clearCacheBtn: '🗑 Vider le cache {0}',
       cacheChecking: 'Cache : vérification…',
       cacheReady: 'En cache hors-ligne ({0})',
       cacheEmpty: 'Non téléchargé (~25–68 Mo au premier lancement)',
-      settingsPreload: 'Télécharger le moteur Tilawa hors-ligne',
-      settingsClear: 'Vider le cache Tilawa',
-      settingsLegend: '🎯 Moteur de récitation IA hors-ligne (Tilawa)',
+      settingsPreload: 'Télécharger le moteur {0} hors-ligne',
+      settingsClear: 'Vider le cache {0}',
+      settingsLegend: '🎯 Moteur de récitation IA hors-ligne ({0})',
       bannerOpen: '🎤 Récitation',
       bannerHint: '👁️ Indice',
       bannerStop: '⏹ Arrêter',
       bannerMistakes: '{0} remarques',
       bannerListening: 'Écoute en cours…',
-      warshNotice: 'Note : le récitateur choisi est en lecture Warsh, alors que Tilawa vérifie la lecture Hafs.',
-      insecureNotice: '⚠️ La reconnaissance vocale nécessite HTTPS ou localhost. En cas d\'ouverture via <code>file://</code>, lancez un serveur local (ex. <code>python -m http.server 8000</code>) puis ouvrez <code>http://localhost:8000</code>.',
+      warshNotice: 'Note : le récitateur choisi est en lecture Warsh, alors que {0} vérifie la lecture Hafs.',
+      insecureNotice: "Pour la récitation, lancez <code>Start-Quran.cmd</code> puis ouvrez le site sur <code>localhost</code>.",
+      silentMic: "Aucun signal audio. Vérifiez le bouton muet et les paramètres du microphone.",
       micDenied: 'Accès au microphone refusé. Autorisez-le dans le navigateur puis réessayez.',
       micUnavailable: 'Aucun microphone détecté ou déjà utilisé.',
       micInsecure: 'La fonction Récitation IA ne fonctionne pas via file://. Ouvrez l\'application via http://localhost ou HTTPS.',
-      loadFailed: 'Impossible de charger Tilawa : {0}',
+      loadFailed: 'Impossible de charger {0} — {1}',
       footerNote: 'Propulsé par <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener noreferrer">Tilawa</a> — 100 % local sans envoi audio (lecture Hafs uniquement ; tajwid non évalué).',
       err: {
+        madd: ["Revoir le madd",""],
+        qalqalah: ["Revoir la qalqala","Le rebond est peu clair."],
+        gemination: ["Revoir la chadda","Le maintien est peu clair."],
+        vowel_sub: ["Voyelle à revoir"],
+        vowel_del: ["Voyelle incertaine"],
+        vowel_ins: ["Voyelle supplémentaire possible"],
+        short_to_long: ["Allongement possible"],
+        long_to_short: ["Raccourcissement possible"],
+        cons_sub: ["Lettre à revoir"],
+        cons_del: ["Lettre incertaine"],
         wrong_word: ['Mot différent', 'Semble être un mot différent ici.'],
         omitted_word: ['Mot omis', 'Ce mot semble avoir été omis.'],
         added_word: ['Mot ajouté', 'Un mot supplémentaire semble avoir été ajouté ici.'],
@@ -419,16 +520,15 @@
     syncMushaf: loadBool('quran_tasmi_sync_mushaf', true),
     freeSyncMushaf: loadBool('quran_tasmi_free_sync', true),
     autoShowMushaf: loadBool('quran_tasmi_auto_show_mushaf', true),
-    tier: localStorage.getItem('quran_tasmi_tier') || 'auto',
+    tier: new URLSearchParams(location.search).has('quranlab-sample') ? 'v4' : localStorage.getItem('quran_tasmi_engine') || 'lite',
+    checkedAyahs: [],
+    checked: false,
     confirmMode: localStorage.getItem('quran_tasmi_confirm') || 'next-word',
     countSelfCorrections: loadBool('quran_tasmi_self_corr', false),
 
     // runtime
-    modWeb: null,
-    modIndex: null,
     tilawa: null,
     tilawaTier: null,
-    tilawaPromise: null,
     loadAbort: null,
     refWordsMap: null,
 
@@ -468,6 +568,7 @@
   function tr(key, ...args) {
     const lang = currentLang();
     const dict = I18N_TASMI[lang] || I18N_TASMI.ar;
+    if (['checkingAudio','optionsSummary','clearCacheBtn','settingsLegend','settingsPreload','settingsClear','warshNotice','loadFailed','freeHint','summaryNone'].includes(key)) args.unshift(engineName());
     let val = dict[key] !== undefined ? dict[key] : I18N_TASMI.ar[key];
     if (typeof val === 'string') {
       args.forEach((a, i) => {
@@ -522,7 +623,7 @@
   // استخراج كلمات الآية مطابقة لفهرس Tilawa (1-based) سواء من ref-v2 أو QURAN_DATA
   function getAyahWords(surahNum, ayahNum) {
     const key = `${surahNum}:${ayahNum}`;
-    if (tasmiState.refWordsMap && tasmiState.refWordsMap.has(key)) {
+    if (!isV4() && tasmiState.refWordsMap && tasmiState.refWordsMap.has(key)) {
       return tasmiState.refWordsMap.get(key);
     }
     const qSurah = (window.QURAN_DATA || {})[String(surahNum)];
@@ -578,7 +679,8 @@
       'tasmiMistakesCard', 'lblTasmiMistakesTitle', 'lblTasmiMistakesCounter', 'tasmiMistakesList',
       'lblTasmiAudioCheckSummary', 'btnTasmiCheckRecorded', 'lblTasmiPickFile',
       'inpTasmiAudioFile', 'lblTasmiFileHint', 'lblTasmiOptionsSummary',
-      'lblTasmiTier', 'selTasmiTier', 'lblTasmiConfirm', 'selTasmiConfirm',
+      'btnFastEngine','btnV4Engine','tasmiEarlyAlert','chkQalqalah','wrapQalqalah','lblQalqalah',
+      'lblTasmiEngine', 'tasmiHeard', 'lblTasmiTier', 'selTasmiTier', 'lblTasmiConfirm', 'selTasmiConfirm',
       'chkTasmiCountSelfCorr', 'lblTasmiCountSelfCorr',
       'btnTasmiPreload', 'btnTasmiClearCache', 'lblTasmiCacheStatus',
       'lblTasmiFooterNote', 'lblTasmiSurah', 'lblTasmiFrom', 'lblTasmiTo',
@@ -637,12 +739,20 @@
     el.lblTasmiPickFile.textContent = tr('pickFileBtn');
     el.lblTasmiFileHint.textContent = tr('fileHint');
     el.lblTasmiOptionsSummary.textContent = tr('optionsSummary');
-    el.lblTasmiTier.textContent = tr('tierLabel');
-    if (el.selTasmiTier && el.selTasmiTier.options.length >= 3) {
-      el.selTasmiTier.options[0].textContent = tr('tierAuto');
-      el.selTasmiTier.options[1].textContent = tr('tierLite');
-      el.selTasmiTier.options[2].textContent = tr('tierFull');
+    el.lblTasmiTier.textContent = tr('engineName');
+    ['tierAuto','tierLite','tierFull'].forEach((key,i)=>{
+      el.selTasmiTier.options[i+1].textContent = 'Tilawa · ' + tr(key);
+    });
+    for(const [button,key,selected] of [[el.btnFastEngine,'fast',!isV4()],[el.btnV4Engine,'v4',isV4()]]) {
+      button.textContent=tr(key);
+      button.classList.toggle('active',selected);
+      button.setAttribute('aria-pressed',String(selected));
     }
+    el.lblTasmiEngine.textContent=engineName() + ' · ' + tr(isV4()?'v4Tip':'fastTip');
+    el.wrapQalqalah.style.display=isV4()?'':'none';
+    el.lblQalqalah.textContent=tr('qalOpt');
+    el.selTasmiConfirm.closest('.tasmi-field').style.display = isV4() ? 'none' : '';
+    el.chkTasmiCountSelfCorr.closest('.tasmi-toggles-row').style.display = isV4() ? 'none' : '';
     el.lblTasmiConfirm.textContent = tr('confirmLabel');
     if (el.selTasmiConfirm && el.selTasmiConfirm.options.length >= 2) {
       el.selTasmiConfirm.options[0].textContent = tr('confirmNextWord');
@@ -651,7 +761,8 @@
     el.lblTasmiCountSelfCorr.textContent = tr('countSelfCorr');
     el.btnTasmiPreload.textContent = tr('preloadBtn');
     el.btnTasmiClearCache.textContent = tr('clearCacheBtn');
-    el.lblTasmiFooterNote.innerHTML = tr('footerNote');
+    if (isV4()) el.lblTasmiFooterNote.textContent=tr('v4Privacy');
+    else el.lblTasmiFooterNote.innerHTML=tr('footerNote');
     if (el.btnTasmiBannerHint) el.btnTasmiBannerHint.textContent = tr('bannerHint');
     if (el.btnTasmiBannerOpen) el.btnTasmiBannerOpen.textContent = tr('bannerOpen');
     if (el.btnTasmiBannerStop) el.btnTasmiBannerStop.textContent = tr('bannerStop');
@@ -810,6 +921,10 @@
       ? tr('stopListening')
       : (tasmiState.mode === 'memorization' ? tr('startMemorize') : tr('startFree'));
 
+    el.btnTasmiStartStop.disabled = tasmiState.isStarting;
+    if (el.btnMushafTasmiStartStop) el.btnMushafTasmiStartStop.disabled = tasmiState.isStarting;
+    el.btnTasmiPreload.disabled = busy;
+    if (el.btnSettingsTasmiPreload) el.btnSettingsTasmiPreload.disabled = busy;
     el.btnTasmiStartStop.classList.toggle('is-listening', active);
     el.lblTasmiStartStop.textContent = startLbl;
     if (el.btnMushafTasmiStartStop && el.lblMushafTasmiStartStop) {
@@ -836,7 +951,11 @@
     if (el.btnTasmiModeFree) el.btnTasmiModeFree.disabled = busy;
     if (el.btnMushafTasmiModeMem) el.btnMushafTasmiModeMem.disabled = busy;
     if (el.btnMushafTasmiModeFree) el.btnMushafTasmiModeFree.disabled = busy;
-    if (el.selTasmiTier) el.selTasmiTier.disabled = busy;
+    for (const control of [el.btnFastEngine,el.btnV4Engine,el.chkQalqalah,el.selTasmiTier,el.btnTasmiClearCache,el.btnSettingsTasmiClear,
+      el.btnTasmiCheckRecorded,el.inpTasmiAudioFile,el.btnTasmiPresetFull,el.btnTasmiPresetFromActive,
+      el.btnTasmiPresetCurrentAyah,el.selTasmiSurah,el.inpTasmiFrom,el.inpTasmiTo]) {
+      if(control) control.disabled=busy;
+    }
     updateLiveBanner();
   }
 
@@ -951,32 +1070,26 @@
     };
   }
 
-  async function loadTilawaModules() {
-    if (!tasmiState.modWeb) {
-      tasmiState.modWeb = await import(TILAWA_WEB_PATH);
-    }
-    if (!tasmiState.modIndex) {
-      tasmiState.modIndex = await import(TILAWA_INDEX_PATH);
-    }
-    return { web: tasmiState.modWeb, index: tasmiState.modIndex };
+  const isV4=()=>tasmiState.tier==='v4';
+  const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
+  const v4=()=>import('./js/tasmi-v4.js?v=3.6.4');
+  function showHeard(decoded) {
+    const box=el.tasmiHeard;
+    const tokens=decoded.tokens;
+    const n=decoded.isFinal?tokens.length:decoded.settled;
+    box.hidden=!tokens.length;
+    box.firstElementChild.textContent=tokens.slice(Math.max(0,n-64),n).map(t=>t.name).join(' ');
+    box.lastElementChild.textContent=' '+tokens.slice(n).map(t=>t.name).join(' ');
   }
 
-  async function ensureTilawa() {
-    if (tasmiState.tilawa && tasmiState.tilawaTier === tasmiState.tier) {
-      await hydrateRefWordsFromCache();
-      return tasmiState.tilawa;
-    }
-    if (tasmiState.tilawaPromise) return tasmiState.tilawaPromise;
-
+  async function ensureEngine(signal) {
+    if (!isV4() && tasmiState.tilawa && tasmiState.tilawaTier===tasmiState.tier) return tasmiState.tilawa;
     if (tasmiState.tilawa) {
-      await tasmiState.tilawa.dispose().catch(() => {});
-      tasmiState.tilawa = null;
-      tasmiState.tilawaTier = null;
+      await tasmiState.tilawa.dispose().catch(()=>{});
+      tasmiState.tilawa=null;
     }
-
-    const abort = (tasmiState.loadAbort = new AbortController());
-    const done = { model: 0, reference: 0, warmup: 0 };
-    const requestedTier = tasmiState.tier;
+    const done={model:0,reference:0,warmup:0};
+    const requestedTier=tasmiState.tier;
     const showDownloadBoxes = (show, pctText, msgText, pctWidth) => {
       [el.tasmiDownloadBox, el.mushafTasmiDownloadBox].forEach(box => {
         if (box) box.style.display = show ? 'flex' : 'none';
@@ -995,13 +1108,8 @@
     showDownloadBoxes(true, '0%', tr('loadingFromCache'), '0%');
     setTrackerPill('loading');
 
-    tasmiState.tilawaPromise = (async () => {
-      const { web } = await loadTilawaModules();
-      const instance = await web.createTilawa({
-        tier: requestedTier,
-        providers: ['wasm'],
-        signal: abort.signal,
-        onProgress(p) {
+    try {
+      const onProgress=p=>{
           done[p.stage] = p.fraction;
           const overall = Object.entries(done).reduce((sum, [k, f]) => sum + f * (STAGE_WEIGHT[k] || 0), 0);
           const pct = Math.min(100, Math.floor(overall * 100));
@@ -1015,20 +1123,20 @@
             msg = tr('loadingRef');
           }
           showDownloadBoxes(true, `${pct}%`, msg, `${pct}%`);
-        }
-      });
-      tasmiState.tilawa = instance;
-      tasmiState.tilawaTier = requestedTier;
+      };
+      if(isV4()){
+        const engine=await v4();
+        await engine.prepare(SURAH_AYAH_COUNTS,signal,onProgress);
+        return engine;
+      }
+      const web=await import(TILAWA_WEB_PATH);
+      const instance=await web.createTilawa({tier:requestedTier,providers:['wasm'],signal,onProgress});
+      tasmiState.tilawa=instance;
+      tasmiState.tilawaTier=requestedTier;
       await hydrateRefWordsFromCache();
-      void refreshCacheStatus();
       return instance;
-    })();
-
-    try {
-      return await tasmiState.tilawaPromise;
     } finally {
-      tasmiState.tilawaPromise = null;
-      tasmiState.loadAbort = null;
+      void refreshCacheStatus();
       showDownloadBoxes(false);
     }
   }
@@ -1042,7 +1150,30 @@
     };
   }
 
+  function createSession(engine,passage,onEnded) {
+    if(isV4())return engine.take({passage,emit:handleEngineEvent,heard:showHeard,
+      warsh:bridge()?.getState().reciterId===9,onEnded,experimentalQalqalah:el.chkQalqalah.checked});
+    const policy=buildSessionPolicy();
+    const session=passage?engine.startMemorization(passage,policy):engine.startFreeRecitation(policy);
+    session.subscribe(handleEngineEvent);
+    return session;
+  }
+
+  function finalize(session) {
+    tasmiState.completedAyahs=session.completedAyahs;
+    tasmiState.checked=session.checked;
+    tasmiState.checkedAyahs=session.checkedAyahs || [];
+    tasmiState.mistakes.clear();
+    const errors=tr('err');
+    for(const m of session.mistakes()) if(m.errorClass in errors) tasmiState.mistakes.set(m.id,m);
+  }
+
   function clearSessionVisuals() {
+    el.tasmiHeard.hidden=true;
+    tasmiState.checked=false;
+    tasmiState.checkedAyahs=[];
+    tasmiState.completedAyahs=null;
+    el.tasmiEarlyAlert.hidden=true;
     tasmiState.events = [];
     tasmiState.mistakes.clear();
     tasmiState.activePos = null;
@@ -1202,20 +1333,11 @@
     if (tasmiState.stageAyahKey !== key) {
       tasmiState.stageAyahKey = key;
       const b = bridge();
-      const qcfAllowed = !!(b && b.getQcfWord && isAppSurah(w.surah) && (tasmiState.autoShowMushaf || b.getState().quranFont === 'qcf4'));
       const spans = words.map((text, idx) => {
         const wNum = idx + 1;
         const span = document.createElement('span');
-        const qcfW = qcfAllowed ? b.getQcfWord(key, wNum) : null;
-        if (qcfW && qcfW.char) {
-          span.className = 'tasmi-w tasmi-w-qcf4';
-          span.textContent = qcfW.char;
-          span.style.fontFamily = `'${qcfW.font}', 'QCF4_QBSML', 'Amiri Quran', serif`;
-          span.title = qcfW.text || text;
-        } else {
-          span.className = 'tasmi-w';
-          span.textContent = text;
-        }
+        span.className = 'tasmi-w';
+        span.textContent = text;
         span.dataset.word = String(wNum);
         span.addEventListener('click', () => {
           if (tasmiState.hideText && !isWordRevealed(w.surah, w.ayah, wNum)) {
@@ -1230,14 +1352,20 @@
       });
       tasmiState.stageSpans = spans;
       const badge = document.createElement('span');
-      const qcfEnd = (qcfAllowed && b.getQcfEnd) ? b.getQcfEnd(key) : null;
-      if (qcfEnd && qcfEnd.char) {
-        badge.className = 'tasmi-ayah-badge tasmi-ayah-badge-qcf4';
-        badge.textContent = qcfEnd.char;
-        badge.style.fontFamily = `'${qcfEnd.font}', 'QCF4_QBSML', 'Amiri Quran', serif`;
-      } else {
-        badge.className = 'tasmi-ayah-badge';
-        badge.textContent = `﴿${toArabicDigits(w.ayah)}﴾`;
+      badge.className = 'tasmi-ayah-badge';
+      badge.textContent = '﴿' + toArabicDigits(w.ayah) + '﴾';
+      if (b?.loadQcfVerse && isAppSurah(w.surah) && (tasmiState.autoShowMushaf || b.getState().quranFont === 'qcf4')) {
+        // يُعرض النص فوراً. لا نستبدل الكلمات إن تغيّرت الآية أو اختلف ترقيم المرجع.
+        b.loadQcfVerse(w.surah, w.ayah).then(verse => {
+          if (spans !== tasmiState.stageSpans || verse.words.length !== spans.length || !verse.end) return;
+          const applyGlyph = (el, glyph, css) => {
+            el.classList.add(css);
+            el.textContent = glyph.char;
+            el.style.fontFamily = "'" + glyph.font + "', 'QCF4_QBSML', 'Amiri Quran', serif";
+          };
+          spans.forEach((span, i) => applyGlyph(span, verse.words[i], 'tasmi-w-qcf4'));
+          applyGlyph(badge, verse.end, 'tasmi-ayah-badge-qcf4');
+        }).catch(error => console.warn('[tasmi] QCF4 unavailable', error));
       }
       badge.addEventListener('click', () => {
         if (tasmiState.hideText && !isAyahSignRevealed(w.surah, w.ayah, spans.length)) {
@@ -1339,6 +1467,23 @@
     applyMushafOverlay();
   }
 
+  let alertTimer;
+  function quickAlert(e) {
+    if (isV4() || !tasmiState.isListening || !e.location) return;
+    const box=el.tasmiEarlyAlert;
+    if(e.state==='resolved'){
+      if(box.dataset.id===String(e.id)) box.hidden=true;
+      return;
+    }
+    if(!['suspected','confirmed'].includes(e.state))return;
+    box.dataset.id=String(e.id);
+    box.dataset.confirmed=String(e.state==='confirmed');
+    box.textContent=tr(e.state==='confirmed'?'confirmed':'suspect',e.location.ayah,e.location.word);
+    box.hidden=false;
+    clearTimeout(alertTimer);
+    alertTimer=setTimeout(()=>{box.hidden=true;},3500);
+  }
+
   function handleEngineEvent(e) {
     tasmiState.events.push(e);
     if (e.type === 'position') {
@@ -1380,6 +1525,7 @@
     if (e.type === 'checker') {
       const errDict = tr('err');
       if (!(e.errorClass in errDict)) return;
+      quickAlert(e);
       if (e.state === 'confirmed') {
         tasmiState.mistakes.set(e.id, e);
         applyStageMistakeMark(e);
@@ -1443,8 +1589,25 @@
 
       const desc = document.createElement('div');
       desc.className = 'tasmi-mistake-desc';
-      desc.textContent = info[1];
+      desc.textContent = m.expected ? tr('checkDetails',m.expected,m.alternative) : info[1];
 
+      if(m.count) desc.textContent=tr('maddNote',m.count,m.scoring.join(' / '));
+      if(m.experimental) desc.append(' · '+tr('trial'));
+      if(m.rule){
+        const details=document.createElement('details');
+        const title=document.createElement('summary');
+        title.textContent=tr('books')+' · '+(currentLang()==='ar'?m.rule.ar:m.rule.en);
+        details.append(title);
+        const src=m.rule.source;
+        if(src){
+          const link=document.createElement('a');
+          link.textContent=[currentLang()==='ar'?(src.work_ar||src.work):src.work,src.edition,src.volume,src.page,src.bayt].filter(Boolean).join(' · ');
+          if(src.url?.startsWith('https://')) link.href=src.url;
+          link.target='_blank';link.rel='noopener noreferrer';
+          details.append(link,' · '+tr(src.status));
+        }
+        desc.append(details);
+      }
       main.append(head, desc);
       li.appendChild(main);
 
@@ -1497,8 +1660,15 @@
   }
 
   function renderSummary(durationSec) {
-    if (!el.tasmiSummaryCard || !tasmiState.modIndex) return;
-    const recited = tasmiState.modIndex.ayahsRecited(tasmiState.events);
+    if (!el.tasmiSummaryCard) return;
+    const recited=[],seen=new Set();
+    for (const event of tasmiState.events) {
+      const word=event.observed?.[0]?.word;
+      if (event.type!=='position'||event.state!=='locked'||!word) continue;
+      const key=word.surah+':'+word.ayah;
+      if(isV4() && !tasmiState.completedAyahs?.has(key))continue;
+      if(!seen.has(key)){recited.push(word);seen.add(key);}
+    }
     const mistakesCount = tasmiState.mistakes.size;
 
     el.valTasmiAyahsCount.textContent = String(recited.length);
@@ -1507,7 +1677,7 @@
 
     let summaryText = '';
     if (!recited.length) {
-      summaryText = tr('summaryNone');
+      summaryText = tr(isV4() && !el.tasmiHeard.hidden ? 'heardOnly':'summaryNone');
     } else {
       const runs = [];
       let i = 0;
@@ -1522,10 +1692,13 @@
       }
       const joined = runs.join('، ');
       summaryText = mistakesCount === 0
-        ? tr('summaryClean', joined)
+        ? tr(isV4() ? (tasmiState.checked?'v4Clean':'trackingOnly'):'summaryClean',joined)
         : tr('summaryWithNotes', joined, mistakesCount);
     }
 
+    if(isV4() && tasmiState.checkedAyahs.length) {
+      summaryText+=' · '+tr('reviewed',tasmiState.checkedAyahs.join('، '));
+    }
     el.lblTasmiSummaryText.textContent = summaryText;
     el.tasmiSummaryCard.style.display = '';
     if (el.mushafTasmiResultBox && el.lblMushafTasmiResult) {
@@ -1536,12 +1709,18 @@
 
   function formatLoadError(err) {
     if (!err) return '';
+    if (err.code==='missing_key') return tr('keyRequired');
+    if (['server_rejected','invalid_key'].includes(err.code)) return tr('refused');
+    if (err.code==='needs_connection') return tr('connect');
+    if (err.code==='microphone_unavailable') return tr('micUnavailable');
+    if (err.code==='microphone_denied'||err.name === 'NotAllowedError') return tr('micDenied');
+    if (['NotFoundError', 'NotReadableError'].includes(err.name)) return tr('micUnavailable');
     if (err.name === 'MicrophoneError') {
       if (err.reason === 'denied') return tr('micDenied');
       if (err.reason === 'insecure-context') return tr('micInsecure');
       return tr('micUnavailable');
     }
-    return tr('loadFailed', err.message || String(err));
+    return tr('loadFailed', String(err.code || err.message || err).replace(/ql[aks]_v1_[\w.-]+/g,'…'));
   }
 
   function buildMemorizationPassage() {
@@ -1581,22 +1760,22 @@
     clearSessionVisuals();
 
     // تحضير الميكروفون متزامناً داخل حدث النقر لدعم iOS Safari
-    let prepared = prepareMicSync();
+    let prepared;
     updateStartStopButton();
 
     try {
-      const tilawa = await ensureTilawa();
-      const policy = buildSessionPolicy();
-      const passage = tasmiState.mode === 'memorization'
-        ? buildMemorizationPassage()
-        : null;
-
-      const session = passage
-        ? tilawa.startMemorization(passage, policy)
-        : tilawa.startFreeRecitation(policy);
-
-      tasmiState.session = session;
-      session.subscribe(handleEngineEvent);
+      const {signal}=tasmiState.loadAbort=new AbortController();
+      prepared=isV4()?null:prepareMicSync();
+      signal.addEventListener('abort',()=>prepared?.release(),{once:true});
+      if (prepared) await prepared.stream;
+      const engine=await ensureEngine(signal);
+      signal.throwIfAborted();
+      const passage=tasmiState.mode==='memorization'?buildMemorizationPassage():null;
+      const onEnded=error=>{
+        if(tasmiState.isListening) void stopLiveSession();
+        if(error) showError(formatLoadError(error));
+      };
+      const session=tasmiState.session=createSession(engine,passage,onEnded);
 
       if (passage) {
         tasmiState.activePos = { surah: passage.surah, ayah: passage.fromAyah, word: 0 };
@@ -1610,22 +1789,36 @@
         el.lblTasmiStageHint.textContent = tr('stageListeningFree');
       }
 
+      let signalReceived=false, silentWarning=false;
       const micOpts = {
-        onLevel: setMeter,
-        onError: (err) => console.warn('[tasmi] audio push:', err)
+        onLevel(db) {
+          setMeter(db);
+          if(db > -60) {
+            signalReceived=true;
+            if(silentWarning) {
+              silentWarning=false;
+              if(el.tasmiErrorBox.textContent===tr('silentMic'))showError(null);
+            }
+          }
+        },
+        onError:onEnded
       };
       if (prepared) {
         micOpts.prepared = prepared;
-        prepared = null;
       }
 
-      tasmiState.mic = await tilawa.listen(session, micOpts);
+      tasmiState.mic = await engine.listen(session,micOpts,signal);
+      prepared = null;
       tasmiState.isListening = true;
       tasmiState.elapsedSec = 0;
       setTimerText('00:00');
       clearInterval(tasmiState.timerInterval);
       tasmiState.timerInterval = setInterval(() => {
         tasmiState.elapsedSec++;
+        if(tasmiState.elapsedSec===4 && !signalReceived && !el.tasmiErrorBox.textContent){
+          silentWarning=true;
+          showError(tr('silentMic'));
+        }
         setTimerText(formatTime(tasmiState.elapsedSec));
       }, 1000);
 
@@ -1645,6 +1838,10 @@
       }
     } catch (err) {
       if (prepared) prepared.release();
+      if(tasmiState.mic) await tasmiState.mic.stop().catch(()=>{});
+      tasmiState.mic=null;
+      tasmiState.isListening=false;
+      clearInterval(tasmiState.timerInterval);
       tasmiState.sessionRange = null;
       tasmiState.freeOrigin = null;
       if (tasmiState.session) {
@@ -1654,11 +1851,12 @@
       if (err && err.name === 'AbortError') {
         setTrackerPill('idle');
       } else {
-        console.error('[tasmi] start error:', err);
+        console.error('[tasmi]', formatLoadError(err));
         showError(formatLoadError(err));
         setTrackerPill('idle');
       }
     } finally {
+      tasmiState.loadAbort=null;
       tasmiState.isStarting = false;
       updateStartStopButton();
     }
@@ -1667,6 +1865,8 @@
   async function stopLiveSession() {
     if (!tasmiState.isListening) return;
     tasmiState.isListening = false;
+    el.tasmiEarlyAlert.hidden=true;
+    tasmiState.isStarting=true;
     clearInterval(tasmiState.timerInterval);
     tasmiState.timerInterval = null;
     const duration = tasmiState.elapsedSec;
@@ -1688,16 +1888,12 @@
     if (el.btnTasmiIslandStop) el.btnTasmiIslandStop.disabled = true;
     try {
       if (mic) await mic.stop();
-      if (session) {
-        const errDict = tr('err');
-        const finalMistakes = session.mistakes().filter(m => m.errorClass in errDict);
-        tasmiState.mistakes.clear();
-        finalMistakes.forEach(m => tasmiState.mistakes.set(m.id, m));
-        session.dispose();
-      }
+      if (session) finalize(session);
     } catch (e) {
-      console.warn('[tasmi] stop error:', e);
+      showError(formatLoadError(e));
     } finally {
+      session?.dispose();
+      tasmiState.isStarting=false;
       if (el.btnTasmiStartStop) el.btnTasmiStartStop.disabled = false;
       if (el.btnMushafTasmiStartStop) el.btnMushafTasmiStartStop.disabled = false;
       if (el.btnTasmiIslandStop) el.btnTasmiIslandStop.disabled = false;
@@ -1800,8 +1996,11 @@
     el.lblTasmiStagePlace.textContent = tr('checkingAudio');
     el.lblTasmiStageHint.textContent = '';
 
+    updateStartStopButton();
+    let session;
+    const {signal}=tasmiState.loadAbort=new AbortController();
     try {
-      const [tilawa, arrBuf] = await Promise.all([ensureTilawa(), blob.arrayBuffer()]);
+      const [engine,arrBuf]=await Promise.all([ensureEngine(signal),blob.arrayBuffer()]);
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const ctx = new AudioCtx();
       let decoded;
@@ -1819,39 +2018,30 @@
         for (let i = 0; i < len; i++) mono[i] += ch[i] / chCount;
       }
 
-      const policy = buildSessionPolicy();
-      const passage = tasmiState.mode === 'memorization'
-        ? buildMemorizationPassage()
-        : null;
-
-      const session = passage
-        ? tilawa.startMemorization(passage, policy)
-        : tilawa.startFreeRecitation(policy);
-
-      session.subscribe(handleEngineEvent);
-      const step = 4800;
+      signal.throwIfAborted();
+      const passage=tasmiState.mode==='memorization'?buildMemorizationPassage():null;
+      session=createSession(engine,passage);
+      const step=4800;
       for (let i = 0; i < mono.length; i += step) {
+        signal.throwIfAborted();
         await session.pushAudio(mono.subarray(i, Math.min(mono.length, i + step)), decoded.sampleRate);
         if ((i / step) % 8 === 0) await new Promise(r => setTimeout(r, 0));
       }
       await session.end();
-
-      const errDict = tr('err');
-      const finalMistakes = session.mistakes().filter(m => m.errorClass in errDict);
-      tasmiState.mistakes.clear();
-      finalMistakes.forEach(m => tasmiState.mistakes.set(m.id, m));
-      session.dispose();
+      finalize(session);
 
       setTrackerPill('ended');
       renderMistakesList();
       renderSummary(decoded.duration || 0);
     } catch (err) {
       if (!(err && err.name === 'AbortError')) {
-        console.error('[tasmi] audio analysis error:', err);
+        console.error('[tasmi]',formatLoadError(err));
         showError(formatLoadError(err));
       }
       setTrackerPill('idle');
     } finally {
+      session?.dispose();
+      tasmiState.loadAbort=null;
       tasmiState.isStarting = false;
       updateStartStopButton();
     }
@@ -1866,11 +2056,15 @@
       return;
     }
     tasmiState.isStarting = true;
+    updateStartStopButton();
     try {
-      await ensureTilawa();
-      if ('caches' in window) {
-        const rtCache = await caches.open('quran-runtime-v2.8.0');
-        await Promise.all(ORT_RUNTIME_FILES.map(u => rtCache.add(u).catch(() => null)));
+      const {signal}=tasmiState.loadAbort=new AbortController();
+      await ensureEngine(signal);
+      if (!isV4() && 'caches' in window) {
+        const rtCache = await caches.open('tilawa-runtime-v1');
+        await Promise.all(ORT_RUNTIME_FILES.map(async url => {
+          if (!(await rtCache.match(url))) await rtCache.add(url);
+        }));
       }
       await refreshCacheStatus();
       const b = bridge();
@@ -1880,14 +2074,25 @@
         showError(formatLoadError(err));
       }
     } finally {
+      tasmiState.loadAbort=null;
       tasmiState.isStarting = false;
       setTrackerPill('idle');
       updateStartStopButton();
     }
   }
 
-  async function clearTilawaCache() {
+  async function clearEngineCache() {
     if (tasmiState.isListening || tasmiState.isStarting) return;
+    if(isV4()){
+      tasmiState.isStarting=true;
+      updateStartStopButton();
+      try {
+        await (await v4()).clearModel();
+        await refreshCacheStatus();
+      } catch(error) {showError(formatLoadError(error));}
+      finally {tasmiState.isStarting=false;updateStartStopButton();}
+      return;
+    }
     if (tasmiState.tilawa) {
       await tasmiState.tilawa.dispose().catch(() => {});
       tasmiState.tilawa = null;
@@ -1896,11 +2101,22 @@
     tasmiState.refWordsMap = null;
     if ('caches' in window) {
       await caches.delete(TILAWA_CACHE_NAME);
+      await caches.delete('tilawa-runtime-v1');
     }
     await refreshCacheStatus();
   }
 
   async function refreshCacheStatus() {
+    if (isV4()) {
+      let text=tr('v4Cache');
+      if (!document.querySelector('meta[name="quranlab-web-key"]')) text=tr('keyRequired');
+      else try {
+        const models=await (await v4()).stored();
+        if (models?.length) text=tr('cacheReady','V4 · '+(models.reduce((n,m)=>n+m.bytes,0)/1048576).toFixed(1)+' MB');
+      } catch(error) {text=formatLoadError(error);}
+      if(isV4()) for(const label of [el.lblTasmiCacheStatus,el.lblSettingsTasmiCacheStatus]) if(label) label.textContent=text;
+      return;
+    }
     if (!('caches' in window)) return;
     try {
       const cache = await caches.open(TILAWA_CACHE_NAME);
@@ -1915,6 +2131,7 @@
       const text = modelDesc
         ? tr('cacheReady', hasRef ? `${modelDesc} + ref-v2` : modelDesc)
         : tr('cacheEmpty');
+      if(isV4())return;
       if (el.lblTasmiCacheStatus) el.lblTasmiCacheStatus.textContent = text;
       if (el.lblSettingsTasmiCacheStatus) el.lblSettingsTasmiCacheStatus.textContent = text;
     } catch (e) {
@@ -2167,10 +2384,28 @@
       if (tasmiState.loadAbort) tasmiState.loadAbort.abort();
     });
 
+    el.chkQalqalah.checked=loadBool('quran_qalqalah_experimental',false);
+    el.chkQalqalah.addEventListener('change',()=>localStorage.setItem('quran_qalqalah_experimental',String(el.chkQalqalah.checked)));
+    const selectEngine=tier=>{
+      if(tasmiState.isStarting||tasmiState.isListening)return;
+      el.selTasmiTier.value=tier;
+      el.selTasmiTier.dispatchEvent(new Event('change'));
+    };
+    el.btnFastEngine.addEventListener('click',()=>{
+      el.selTasmiConfirm.value='next-word';
+      el.selTasmiConfirm.dispatchEvent(new Event('change'));
+      selectEngine('lite');
+    });
+    el.btnV4Engine.addEventListener('click',()=>selectEngine('v4'));
     el.selTasmiTier.value = tasmiState.tier;
     el.selTasmiTier.addEventListener('change', (e) => {
       tasmiState.tier = e.target.value;
-      localStorage.setItem('quran_tasmi_tier', tasmiState.tier);
+      localStorage.setItem('quran_tasmi_engine', tasmiState.tier);
+      tasmiState.refWordsMap=null;
+      clearSessionVisuals();
+      showError(null);
+      applyLocalization();
+      if(isV4()) void warmV4();
     });
 
     el.selTasmiConfirm.value = tasmiState.confirmMode;
@@ -2202,12 +2437,12 @@
     });
 
     el.btnTasmiPreload.addEventListener('click', () => { void preloadOfflineAssets(); });
-    el.btnTasmiClearCache.addEventListener('click', () => { void clearTilawaCache(); });
+    el.btnTasmiClearCache.addEventListener('click', () => { void clearEngineCache(); });
     if (el.btnSettingsTasmiPreload) {
       el.btnSettingsTasmiPreload.addEventListener('click', () => { void preloadOfflineAssets(); });
     }
     if (el.btnSettingsTasmiClear) {
-      el.btnSettingsTasmiClear.addEventListener('click', () => { void clearTilawaCache(); });
+      el.btnSettingsTasmiClear.addEventListener('click', () => { void clearEngineCache(); });
     }
 
     document.addEventListener('quran:langchange', applyLocalization);
@@ -2227,17 +2462,41 @@
       }
     });
 
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden && isV4() && tasmiState.isListening) void stopLiveSession();
+    });
     window.addEventListener('pagehide', () => {
+      tasmiState.loadAbort?.abort();
       if (tasmiState.isListening) void stopLiveSession();
     });
+  }
+
+  async function warmV4() {
+    if (isUnsupportedContext() || !document.querySelector('meta[name="quranlab-web-key"]')) return;
+    try {
+      const sdk=await v4();
+      await sdk.prefetch();
+      await refreshCacheStatus();
+      if (location.hostname==='localhost' && new URLSearchParams(location.search).has('quranlab-sample')) {
+        await sdk.sample();
+      }
+    } catch(error) {
+      if (isV4()) {
+        const status=formatLoadError(error);
+        el.lblTasmiCacheStatus.textContent=el.lblSettingsTasmiCacheStatus.textContent=status;
+        if(new URLSearchParams(location.search).has('quranlab-sample')) showError(status);
+      }
+    }
   }
 
   function init() {
     cacheDom();
     if (!el.tasmiPanel) return;
+    if (!['v4','auto','lite','full'].includes(tasmiState.tier)) tasmiState.tier='v4';
     setMode(tasmiState.mode);
     bindEvents();
     applyLocalization();
+    window.addEventListener('load',()=>{ if(isV4()) void warmV4(); },{once:true});
     const b = bridge();
     if (b && b.getState().viewSurahNumber) {
       setPassageSurah(b.getState().viewSurahNumber, true);

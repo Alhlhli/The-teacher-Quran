@@ -16,8 +16,7 @@
 
 @font-face {
   font-family: 'KFGQPC Uthmanic Script HAFS';
-  src: url('Assets/Fonts/UthmanicHafs.ttf') format('truetype'),
-       local('KFGQPC Uthmanic Script HAFS'),
+  src: local('KFGQPC Uthmanic Script HAFS'),
        url('Assets/Fonts/AmiriQuran.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
@@ -797,8 +796,8 @@ html, body {
   transition: flex var(--transition-normal), width var(--transition-normal);
 }
 
-@container surahsCol (max-width: 900px) {
-  #statsBtnText, #shortcutsBtnText, #aboutBtnText {
+@container surahsCol (max-width: 1120px) {
+  #statsBtnText, #shortcutsBtnText, #guideBtnText, #aboutBtnText {
     display: none !important;
   }
   .header-btn {
@@ -2555,6 +2554,10 @@ kbd {
   gap: 12px;
 }
 
+#statsModal .modal-card-wide {
+  max-width: 920px;
+}
+
 .stat-card {
   background-color: var(--card-bg);
   border: 1px solid var(--card-border);
@@ -2582,19 +2585,115 @@ kbd {
   color: var(--text-secondary);
 }
 
-.stats-table-wrapper {
-  margin-top: 10px;
+.stats-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.stats-table-title {
-  font-size: 0.95rem;
-  color: var(--accent-gold);
-  margin-bottom: 8px;
+.stats-chart,
+.stats-table-wrapper {
+  margin: 0;
+  padding: 14px;
+  min-inline-size: 0;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+}
+
+.stats-chart figcaption,
+.stats-table-heading h4 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stats-chart-bars {
+  list-style: none;
+  display: grid;
+  gap: 9px;
+  padding: 0;
+  margin: 12px 0 0;
+}
+
+.stats-chart-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  align-items: baseline;
+  font-size: 0.83rem;
+}
+
+.stats-chart-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-chart-track {
+  grid-column: 1 / -1;
+  display: block;
+  block-size: 7px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--card-border);
+}
+
+.stats-chart-track > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--accent-gold);
+}
+
+.stats-chart-reciters .stats-chart-track > span {
+  background: #388980;
+}
+
+.stats-chart-bars .stats-chart-empty {
+  display: block;
+  padding-block: 12px;
+  color: var(--text-secondary);
+}
+
+.stats-table-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-block-end: 10px;
+}
+
+.stats-table-heading h4 {
+  flex: 1 1 auto;
+}
+
+.stats-table-heading label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.stats-table-heading select {
+  font: inherit;
+  font-size: 0.8rem;
+  padding: 4px 8px;
+  color: var(--text-primary);
+  background: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+}
+
+.stats-table-scroll {
+  max-block-size: 16rem;
+  overflow: auto;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
 }
 
 .stats-detail-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 .stats-detail-table th,
@@ -2605,9 +2704,41 @@ kbd {
   font-size: 0.82rem;
 }
 
-.stats-detail-table th {
-  color: var(--accent-gold);
+.stats-detail-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--text-primary);
   background-color: var(--toolbar-bg);
+}
+
+.stats-detail-table tbody tr:nth-child(even) {
+  background: var(--toolbar-bg);
+}
+
+.stats-detail-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.stats-detail-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 580px) {
+  .stats-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stats-chart,
+  .stats-table-wrapper {
+    padding: 10px;
+  }
+
+  .stats-detail-table th,
+  .stats-detail-table td {
+    padding: 7px 6px;
+    font-size: 0.75rem;
+  }
 }
 
 /* Settings Form */
@@ -3859,3 +3990,175 @@ kbd {
 .quran-verses-container[data-mushaf-paper="oled"] .quran-word {
   color: #f8fafc;
 }
+
+/* ===================================================================
+   9. Welcome Quick-Start Banner, Instructions Modal & QCF4 Setup
+   =================================================================== */
+
+.welcome-guide-banner {
+  background: linear-gradient(135deg, var(--card-selected), var(--toolbar-bg));
+  border: 1px solid rgba(245, 197, 24, 0.45);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+.welcome-guide-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.welcome-guide-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+.welcome-close-btn {
+  border: 1px solid var(--card-border);
+  background: var(--btn-bg);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  font-size: 0.76rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.welcome-close-btn:hover {
+  background: var(--btn-hover);
+  color: var(--text-primary);
+}
+
+.welcome-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+@media (max-width: 640px) {
+  .welcome-steps-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.welcome-step-chip {
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 7px 9px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.welcome-step-chip strong {
+  color: var(--accent-gold);
+}
+
+.welcome-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.welcome-buttons-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.welcome-qcf4-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.qcf4-mini-bar-wrap {
+  flex: 1 1 90px;
+  min-width: 80px;
+  max-width: 150px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--btn-bg);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+}
+
+.qcf4-mini-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--accent-green), var(--accent-gold));
+  transition: width 0.2s ease;
+}
+
+.qcf4-status-text {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.qcf4-status-text.ready {
+  color: var(--accent-green);
+}
+
+/* Instructions Guide Modal */
+.guide-sections-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.guide-card {
+  background-color: var(--toolbar-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+}
+
+.guide-card-title {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+
+.guide-card-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  color: var(--text-primary);
+}
+
+.guide-card-list li {
+  margin-bottom: 4px;
+}
+
+[data-install][hidden] { display: none !important; }
+#installHelp {
+  width: min(28rem, 90vw);
+  padding: 1.4rem;
+  color: var(--text-primary);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  box-shadow: 0 15px 55px #0004;
+}
+#installHelp::backdrop { background: #08121b99; }
+#installHelp h2 { font-size: 1.2rem; }
+#installInstructions { margin-block: 1rem; line-height: 1.9; }
+#installHelp form { display: flex; justify-content: end; }

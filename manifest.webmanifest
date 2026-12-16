@@ -1,8 +1,8 @@
 {
   "id": "./index.html",
-  "name": "المصحف المعلم - جزء عم",
+  "name": "المصحف المعلم - القرآن الكريم",
   "short_name": "المصحف المعلم",
-  "description": "تلاوات تعليمية مكررة لترسيخ الحفظ والتدبر لجزء عم كاملاً بتسعة من كبار القراء المعلمين",
+  "description": "قراءة القرآن الكريم وتعلّم التلاوة والتسميع مع تسعة قرّاء ومزامنة الكلمات والآيات",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -11,11 +11,39 @@
   "theme_color": "#0c1119",
   "dir": "rtl",
   "lang": "ar",
-  "categories": ["education", "books", "lifestyle"],
+  "categories": [
+    "education",
+    "books",
+    "lifestyle"
+  ],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "3ama.ico", "sizes": "240x240", "type": "image/x-icon" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "قراءة المصحف",
+      "url": "./index.html?tab=text"
+    },
+    {
+      "name": "التسميع",
+      "url": "./index.html?tab=tasmi"
+    }
   ]
 }

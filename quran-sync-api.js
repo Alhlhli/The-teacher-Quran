@@ -2,11 +2,7 @@
  * Quran Auto-Sync & Open API Enrichment Engine
  * - IndexedDB persistent cache (timings, tafsirs, chapter info/maqasid)
  * - Word & Ayah timing auto-discovery:
- *   1) Local precomputed window.QURAN_TIMINGS (Surahs 1, 78..114 for all 9 reciters)
- *   2) Quran.com QDC Word-by-Word Segments API (Minshawi Kids-Repeat #168, Husary Muallim #12, 114 surahs)
- *   3) MP3Quran v3 ayat_timing API (#30 Ghamdi, #50 Abdulbari, #81 Abbad, #120 Warsh, #112/#118/#133/#243)
- *   4) QUD Universal Aligner AI API (https://github.com/QUD-Technologies/quranic-universal-audio)
- *   5) Client-side Phonetic + Web Audio Pause/VAD Aligner fallback (114 surahs, Ayah & Word sync)
+ *   Local teaching recordings, Quran.com kids-repeat pairs and QUD alignment of the actual track.
  * - Auto API enrichment for Tafsir (spa5k/tafsir_api & Quran.com v4) & Maqasid/Info (Quran.com, Albitaqat, Quranpedia)
  */
 (function () {
@@ -445,22 +441,29 @@
   // ==========================================
   // 3. AUTOMATIC TIMING & ALIGNMENT ENGINE (AYAH & WORD)
   // ==========================================
-  const QDC_RECITERS = {
-    minshawi: { id: 168, label: 'المنشاوي (المعلم) — QDC Word-Sync', teacherExact: true },
-    hussary: { id: 12, label: 'الحصري (المعلم) — QDC Word-Sync', teacherExact: true }
-  };
+  // Quran.com #12 is the teacher followed by silence. Only #168 includes audible responses.
+  const QDC_RECITERS = { minshawi: {id:168, label:'المنشاوي مع الأطفال · Quran.com'} };
 
-  // معرفات القرّاء في واجهة MP3Quran ayat_timing API v3 (114 سورة بالآية)
-  const MP3QURAN_READ_IDS = {
-    ghamdi: 30,
-    abdulbari: 50,
-    abbad: 81,
-    minshawi: 112,
-    hussary: 118,
-    warsh: 120,
-    maher: 133,
-    mousa: 243
-  };
+  function hasRepeats(timing, number) {
+    if (!timing?.ts?.length || !Number.isFinite(timing.d) || timing.d <= 0) return false;
+    const expected = window.QURAN_DATA[number]?.verses;
+    if (!expected) return false;
+    const seen = new Set(), repeated = new Set(), verses = new Set();
+    let last = -1;
+    for (const item of timing.ts) {
+      if (!(item.f >= last && item.t > item.f && item.t <= timing.d + 1500)) return false;
+      last = item.f;
+      verses.add(item.vk);
+      for (const [pos,start,end] of item.s) {
+        if (!(Number.isInteger(pos) && pos>0 && start>=item.f && end>start && end<=item.t)) return false;
+        const key = item.vk+':'+pos;
+        if (seen.has(key)) repeated.add(item.vk);
+        seen.add(key);
+      }
+    }
+    return verses.size === expected.length && expected.every(v=>verses.has(number+':'+v.num))
+      && repeated.size >= Math.ceil(expected.length / 2);
+  }
 
   function getSyncKey(reciterFolder, surahNumber) {
     return `${reciterFolder}_${String(surahNumber).padStart(3, '0')}`;
@@ -471,14 +474,16 @@
     const ts = [];
     let maxEnd = 0;
 
-    audioFile.verse_timings.forEach(vt => {
+    audioFile.verse_timings.forEach((vt,i,rows) => {
+      const next = Number(rows[i+1]?.timestamp_from) || Number(audioFile.duration);
+      const to = Math.round(Number(vt.timestamp_to)>Number(vt.timestamp_from) && Number(vt.timestamp_to)<=next+500 ? Number(vt.timestamp_to) : next);
       const vk = vt.verse_key || `${surahNumber}:1`;
       const rawSegs = (vt.segments || []).filter(s => Array.isArray(s) && s.length >= 3);
 
       // تقسيم التكرار (في المعلم) عندما يعود مؤشر الكلمة للبداية لتطابق بنية app.js
       if (rawSegs.length === 0) {
         const f = Math.round(Number(vt.timestamp_from) || 0);
-        const t = Math.round(Number(vt.timestamp_to) || f + 500);
+        const t = to;
         maxEnd = Math.max(maxEnd, t);
         ts.push({ vk, f, t, s: [] });
         return;
@@ -495,19 +500,28 @@
         currentPass = [];
       };
 
-      rawSegs.forEach(seg => {
-        const wIdx = parseInt(seg[0], 10);
-        const sMs = Math.round(Number(seg[1]) || 0);
-        const eMs = Math.round(Number(seg[2]) || sMs + 100);
-        if (wIdx < prevIdx && currentPass.length > 0) {
-          flushPass();
-        }
-        currentPass.push([wIdx, sMs, Math.max(sMs + 20, eMs)]);
+      // A provider may put the end of the pass in its first word's start field.
+      // Keep the known preceding boundary and never move the playhead backwards.
+      let boundary = Math.max(0, Math.round(Number(vt.timestamp_from) || 0));
+      for (const [pos,start,end] of rawSegs) {
+        const wIdx = Number(pos);
+        const eMs = Math.round(Number(end));
+        if (!Number.isInteger(wIdx) || wIdx<1 || !Number.isFinite(eMs) || eMs<=boundary || eMs>to+500) continue;
+        const sMs = Number(start)>=boundary && Number(start)<eMs ? Math.round(Number(start)) : boundary;
+        if (wIdx <= prevIdx || sMs-boundary>1000) flushPass();
+        if (sMs-boundary>1000) ts.push({vk,f:boundary,t:sMs,s:[]});
+        currentPass.push([wIdx,sMs,eMs]);
         prevIdx = wIdx;
-      });
+        boundary = eMs;
+      }
       flushPass();
+      if (to - boundary>1000) {
+        ts.push({vk,f:boundary,t:to,s:[]});
+        maxEnd = Math.max(maxEnd,to);
+      }
     });
 
+    ts.sort((a,b)=>a.f-b.f);
     const d = Math.round(Number(audioFile.duration) || maxEnd || 0);
     return {
       d,
@@ -518,192 +532,32 @@
     };
   }
 
+  function completeQdc(timing, number) {
+    return timing?.alignedAudioUrl === 'https://download.quranicaudio.com/qdc/siddiq_minshawi/kids_repeat/'+number+'.mp3'
+      && hasRepeats(timing, number);
+  }
+
   async function fetchQdcWordTiming(reciterFolder, surahNumber, forceApi = false) {
     const spec = QDC_RECITERS[reciterFolder];
-    if (!spec) return null;
-    const cacheKey = `qdc_${spec.id}_${String(surahNumber).padStart(3, '0')}`;
+    if (!spec || Number(surahNumber)===33) return null;
+    const cacheKey = `qdc_kids_v2_${spec.id}_${String(surahNumber).padStart(3, '0')}`;
     if (!forceApi) {
       const cached = await idbGet('timings', cacheKey);
-      if (cached && Array.isArray(cached.ts) && cached.ts.length > 0) return cached;
+      if (completeQdc(cached, surahNumber)) return cached;
     }
 
     const url = `https://api.qurancdn.com/api/qdc/audio/reciters/${spec.id}/audio_files?chapter=${surahNumber}&segments=true`;
-    const resp = await fetch(url);
+    const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
     if (!resp.ok) throw new Error(`QDC API HTTP ${resp.status}`);
     const json = await resp.json();
     const audioFile = json && Array.isArray(json.audio_files) && json.audio_files[0];
     const timing = convertQdcAudioFileToTiming(audioFile, surahNumber, reciterFolder);
-    if (!timing || timing.ts.length === 0) return null;
+    if (!completeQdc(timing, surahNumber)) return null;
 
     await idbSet('timings', cacheKey, timing);
     return timing;
   }
 
-  async function fetchMp3QuranAyahProportions(reciterFolder, surahNumber) {
-    const readId = MP3QURAN_READ_IDS[reciterFolder];
-    if (!readId) return null;
-    const cacheKey = `mp3q_props_${readId}_${String(surahNumber).padStart(3, '0')}`;
-    const cached = await idbGet('timings', cacheKey);
-    if (cached && Array.isArray(cached.weights) && cached.weights.length > 0) return cached;
-
-    try {
-      const url = `https://www.mp3quran.net/api/v3/ayat_timing?surah=${surahNumber}&read=${readId}`;
-      const resp = await fetch(url);
-      if (!resp.ok) return null;
-      const rows = await resp.json();
-      if (!Array.isArray(rows) || rows.length === 0) return null;
-
-      const ayahRows = rows.filter(r => r && Number(r.ayah) >= 1 && Number(r.end_time) > Number(r.start_time));
-      if (ayahRows.length === 0) return null;
-
-      const totalMs = Math.max(1, ayahRows.reduce((s, r) => s + (Number(r.end_time) - Number(r.start_time)), 0));
-      const introMs = ayahRows[0] ? Math.max(0, Number(ayahRows[0].start_time) || 0) : 0;
-      const weights = {};
-      ayahRows.forEach(r => {
-        weights[Number(r.ayah)] = Math.max(0.0005, (Number(r.end_time) - Number(r.start_time)) / totalMs);
-      });
-
-      const obj = { weights, count: ayahRows.length, introRatio: introMs / (Number(ayahRows[ayahRows.length - 1].end_time) || totalMs), readId };
-      await idbSet('timings', cacheKey, obj);
-      return obj;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  // حساب الوزن الصوتي العربي لكل كلمة (أحرف + شدّة + مدود) لتوزيع دقيق متناغم
-  function computeWordPhoneticWeight(wordText) {
-    if (!wordText) return 2;
-    const clean = wordText.replace(/[\u064B-\u0650\u0652\u0670\u06D6-\u06ED\u06DF-\u06E8\s]/g, '');
-    let weight = Math.max(1.5, clean.length * 1.0);
-    // أحرف المد والشدة تضيف امتداداً زمنياً للتلاوة
-    const maddMatches = wordText.match(/[اويىآ\u0670\u0651\u0653]/g);
-    if (maddMatches) weight += maddMatches.length * 0.75;
-    return weight;
-  }
-
-  // كشف بداية الكلام الفعلي وتقدير الفواصل الصمتية من ملف الصوت عبر Web Audio عند دعم CORS والحجم المعقول
-  async function detectAudioSpeechOnsetMs(audioUrl) {
-    if (!audioUrl || typeof AudioContext === 'undefined') return null;
-    try {
-      const head = await fetch(audioUrl, { method: 'HEAD' });
-      const sizeBytes = parseInt(head.headers.get('Content-Length') || '0', 10);
-      // نقتصر على الملفات <= 18MB حتى لا يستهلك فك التشفير ذاكرة زائدة
-      if (!head.ok || (sizeBytes > 18 * 1024 * 1024)) return null;
-
-      const resp = await fetch(audioUrl);
-      if (!resp.ok) return null;
-      const buf = await resp.arrayBuffer();
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new Ctx();
-      const decoded = await ctx.decodeAudioData(buf);
-      if (typeof ctx.close === 'function') ctx.close().catch(() => {});
-
-      const chan = decoded.getChannelData(0);
-      const sr = decoded.sampleRate || 44100;
-      const step = Math.max(1, Math.floor(sr * 0.05)); // كل 50ms
-      let onsetMs = 0;
-      for (let i = 0; i < chan.length; i += step) {
-        let sumSq = 0;
-        const end = Math.min(chan.length, i + step);
-        for (let j = i; j < end; j++) sumSq += chan[j] * chan[j];
-        const rms = Math.sqrt(sumSq / Math.max(1, end - i));
-        if (rms > 0.015) {
-          onsetMs = Math.round((i / sr) * 1000);
-          break;
-        }
-      }
-      return { onsetMs, durationMs: Math.round(decoded.duration * 1000) };
-    } catch (e) {
-      return null;
-    }
-  }
-
-  async function buildSmartTimingForSurah(surahNumber, reciterFolder, totalDurationMs, audioUrl, options = {}) {
-    const surahObj = (window.QURAN_DATA || {})[String(surahNumber)];
-    if (!surahObj || !Array.isArray(surahObj.verses) || surahObj.verses.length === 0) return null;
-
-    const cacheKey = getSyncKey(reciterFolder, surahNumber);
-    if (!options.forceRebuild) {
-      const cached = await idbGet('timings', cacheKey);
-      if (cached && cached.ts && cached.ts.length > 0 && cached.source !== 'smart-pending') {
-        if (!totalDurationMs || Math.abs((cached.d || 0) - totalDurationMs) / Math.max(1, totalDurationMs) < 0.08) {
-          return cached;
-        }
-      }
-    }
-
-    const durMs = Math.max(5000, Math.round(totalDurationMs || (surahObj.ayahs * 6500)));
-    const mp3qProps = options.useMp3Quran !== false ? await fetchMp3QuranAyahProportions(reciterFolder, surahNumber) : null;
-
-    // تقدير مقدمة الاستعاذة والبسملة (خاصة في المصحف المعلم والسور غير الفاتحة/التوبة)
-    let leadMs = 0;
-    if (audioUrl && options.detectOnset) {
-      const onsetInfo = await detectAudioSpeechOnsetMs(audioUrl);
-      if (onsetInfo && onsetInfo.onsetMs > 300) leadMs = Math.min(12000, onsetInfo.onsetMs);
-    }
-    if (leadMs === 0 && surahNumber !== 1 && surahNumber !== 9) {
-      leadMs = mp3qProps && mp3qProps.introRatio > 0
-        ? Math.min(9000, Math.round(durMs * mp3qProps.introRatio))
-        : Math.min(6000, Math.round(durMs * 0.02));
-    }
-
-    const effectiveMs = Math.max(2000, durMs - leadMs);
-    const versesMeta = surahObj.verses.map(v => {
-      const words = String(v.text || '').trim().split(/\s+/).filter(Boolean);
-      const wordWeights = words.map(computeWordPhoneticWeight);
-      const totalWordW = wordWeights.reduce((a, b) => a + b, 0) || 1;
-      const apiW = (mp3qProps && mp3qProps.weights && mp3qProps.weights[v.num]) || 0;
-      return {
-        num: v.num,
-        wordWeights,
-        totalWordW,
-        ayahWeight: apiW > 0 ? apiW : totalWordW
-      };
-    });
-
-    const sumAyahWeights = versesMeta.reduce((s, v) => s + v.ayahWeight, 0) || 1;
-    const ts = [];
-    let cursorMs = leadMs;
-
-    versesMeta.forEach((vm, idx) => {
-      const share = vm.ayahWeight / sumAyahWeights;
-      const vDurMs = (idx === versesMeta.length - 1)
-        ? Math.max(400, durMs - cursorMs)
-        : Math.max(400, Math.round(effectiveMs * share));
-      const f = Math.round(cursorMs);
-      const t = Math.min(durMs, Math.round(cursorMs + vDurMs));
-      const segs = [];
-      let wCursor = f;
-      const activeDur = Math.max(200, (t - f) * 0.94);
-
-      vm.wordWeights.forEach((ww, wi) => {
-        const wDur = (wi === vm.wordWeights.length - 1)
-          ? Math.max(60, t - wCursor)
-          : Math.max(60, Math.round(activeDur * (ww / vm.totalWordW)));
-        const wStart = Math.round(wCursor);
-        const wEnd = Math.min(t, Math.round(wCursor + wDur));
-        segs.push([wi + 1, wStart, Math.max(wStart + 20, wEnd)]);
-        wCursor = wEnd;
-      });
-
-      ts.push({ vk: `${surahNumber}:${vm.num}`, f, t, s: segs });
-      cursorMs = t;
-    });
-
-    const source = mp3qProps ? 'mp3quran+phonetic' : 'phonetic-auto';
-    const sourceLabel = mp3qProps
-      ? `MP3Quran Ayah API (#${mp3qProps.readId}) + توزيع صوتي للكلمات`
-      : 'مزامنة صوتية ذكية تلقائية';
-
-    const timing = { d: durMs, ts, source, sourceLabel, alignedAudioUrl: '' };
-    if (totalDurationMs > 5000) {
-      await idbSet('timings', cacheKey, timing);
-    }
-    return timing;
-  }
-
-  // QUD Technologies Aligner AI API (https://github.com/QUD-Technologies/quranic-universal-audio)
   function convertQudSegmentsToTiming(qudResult, surahNumber, durationHintMs) {
     if (!qudResult || !Array.isArray(qudResult.segments)) return null;
     const ts = [];
@@ -711,6 +565,8 @@
 
     qudResult.segments.forEach(seg => {
       if (!seg || seg.kind === 'special' || !seg.ref_from) return;
+      // QUD reports word times relative to the start of this segment.
+      const offset = Number(seg.time_from) || 0;
       const words = Array.isArray(seg.words) ? seg.words : [];
       if (words.length === 0) {
         const parts = String(seg.ref_from).split(':');
@@ -739,145 +595,217 @@
       words.forEach(w => {
         if (!w || !w.location) return;
         const [sNum, aNum, wNumRaw] = String(w.location).split(':').map(n => parseInt(n, 10));
-        if (!sNum || !aNum || !wNumRaw) return;
+        if (sNum !== Number(surahNumber) || !aNum || !wNumRaw) return;
         const vk = `${sNum}:${aNum}`;
-        const st = Math.round((Number(w.start) || 0) * 1000);
-        const en = Math.round((Number(w.end) || (st / 1000) + 0.1) * 1000);
-        if (vk !== curVk || wNumRaw < prevWordNum) {
+        const st = Math.round((offset + (Number(w.start) || 0)) * 1000);
+        const en = w.end == null ? st + 100 : Math.round((offset + Number(w.end)) * 1000);
+        if (vk !== curVk || wNumRaw <= prevWordNum) {
           flush();
           curVk = vk;
         }
-        curSegs.push([wNumRaw, st, Math.max(st + 20, en)]);
+        curSegs.push([wNumRaw, st, Math.max(st + 1, en)]);
         prevWordNum = wNumRaw;
       });
       flush();
     });
 
-    if (ts.length === 0) return null;
-    const d = Math.round(Number(durationHintMs) || (qudResult.url_metadata && qudResult.url_metadata.duration ? qudResult.url_metadata.duration * 1000 : maxEnd) || maxEnd);
-    return {
-      d,
-      ts,
-      source: 'qud-ai',
-      sourceLabel: 'QUD Universal Aligner AI (مزامنة دقيقة بالتكرار)',
-      alignedAudioUrl: ''
-    };
+    const duration = Number(qudResult.url_metadata?.duration || 0)*1000;
+    const d = Math.round(durationHintMs || duration || maxEnd);
+    if (duration && durationHintMs && Math.abs(duration-durationHintMs)>1500) return null;
+    const timing = {d, ts, source:'qud-ai', sourceLabel:'QUD · محاذاة التسجيل المكرّر'};
+    return hasRepeats(timing, surahNumber) ? timing : null;
   }
 
-  async function runQudAiAlignment(surahNumber, reciterFolder, audioUrl, durationHintMs) {
-    if (!audioUrl) throw new Error('Audio URL required for QUD AI Alignment');
-    const endpointsBase = 'https://hetchyy-quranic-universal-aligner.hf.space/gradio_api/call/process_url_session';
+  const qudBase = 'https://hetchyy-quranic-universal-aligner.hf.space/gradio_api';
+  const pending = new Map();
+  let retryAt = 0;
 
-    const submit = async (device) => {
-      const resp = await fetch(endpointsBase, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: [audioUrl, 200, 1000, 100, 'Base', device] })
-      });
-      if (!resp.ok) throw new Error(`QUD submit HTTP ${resp.status}`);
-      const json = await resp.json();
-      if (!json || !json.event_id) throw new Error('Missing QUD event_id');
-      const sseResp = await fetch(`${endpointsBase}/${json.event_id}`);
-      if (!sseResp.ok) throw new Error(`QUD SSE HTTP ${sseResp.status}`);
-      const sseText = await sseResp.text();
-      const lines = sseText.split(/\r?\n/);
-      let isError = false;
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i].startsWith('event: error')) isError = true;
-        if (lines[i].startsWith('data:')) {
-          const payload = JSON.parse(lines[i].slice(5).trim());
-          const first = Array.isArray(payload) ? payload[0] : payload;
-          if (isError || (first && first.error)) {
-            throw new Error((first && (first.error_code || first.error)) || 'QUD AI error');
-          }
-          if (first && first.segments) return first;
-        }
+  // Never forward expiring Midad credentials. Only an explicit alignment request can upload
+  // an MP3 from the teaching collection. Microphone input and arbitrary blobs are excluded.
+  async function qudInput(url, manual) {
+    if (/^https:\/\/(cdn\.mp3quran\.net|download\.quranicaudio\.com)\/[^?#]+\.mp3$/.test(url)) {
+      return ['process_url_session', url];
+    }
+    if (!manual || !/^(api\/midad\/(abbad|ghamdi|warsh)\/\d{3}\.mp3$|https:\/\/fra1\.digitaloceanspaces\.com\/media\.midad\.com\/resources\/ar\/recitations\/)/.test(url)) {
+      throw new Error('Manual alignment requires a public teaching MP3');
+    }
+    const track = await fetch(url,{signal:AbortSignal.timeout(90000)});
+    if (!track.ok) throw new Error('Recording unavailable');
+    const file = await track.blob();
+    const head = new Uint8Array(await file.slice(0,3).arrayBuffer());
+    if (file.size>128*1024*1024 || !(head[0]===255 && (head[1]&224)===224 || head.join() === '73,68,51')) {
+      throw new Error('Unsupported teaching MP3');
+    }
+    const form = new FormData();
+    form.append('files',file,'teacher.mp3');
+    const uploaded = await fetch(qudBase+'/upload',{method:'POST',body:form,signal:AbortSignal.timeout(120000)});
+    if (!uploaded.ok) throw new Error('QUD upload HTTP '+uploaded.status);
+    const [path] = await uploaded.json();
+    if (!path) throw new Error('QUD upload failed');
+    return ['process_audio_session',{path,orig_name:'teacher.mp3',meta:{_type:'gradio.FileData'}}];
+  }
+
+  async function alignTrack(number, url, duration, manual) {
+    if (Date.now()<retryAt) throw new Error('QUD rate limit');
+    const [method,input] = await qudInput(url,manual);
+    const endpoint = qudBase+'/call/'+method;
+    const response = await fetch(endpoint,{
+      method:'POST',signal:AbortSignal.timeout(20000),
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({data:[input,200,1000,100,'Base','GPU']})
+    });
+    if (!response.ok) throw new Error('QUD HTTP '+response.status);
+    const {event_id} = await response.json();
+    if (!event_id) throw new Error('Missing QUD event');
+    const result = await fetch(endpoint+'/'+event_id,{signal:AbortSignal.timeout(180000)});
+    if (!result.ok) throw new Error('QUD response '+result.status);
+    for (const line of (await result.text()).split(/\r?\n/)) {
+      if (!line.startsWith('data:')) continue;
+      const data = JSON.parse(line.slice(5).trim());
+      const entry = Array.isArray(data)?data[0]:data;
+      if (entry?.error_code || entry?.error) {
+        if (entry.retry_after_s) retryAt = Date.now()+Number(entry.retry_after_s)*1000;
+        throw new Error(entry.error_code || 'QUD failed');
       }
-      throw new Error('QUD SSE completed without segments');
-    };
+      if (!entry?.segments) continue;
+      const timing = convertQudSegmentsToTiming(entry,number,duration);
+      if (!timing) throw new Error('Incomplete repeat timing');
+      return timing;
+    }
+    throw new Error('No alignment');
+  }
 
-    let qudRes;
+  function alignmentKey(folder,number,url) {
+    const media = url.includes('media.midad.com/') || url.startsWith('api/midad/') ? 'midad' : url;
+    return 'repeat_v2_'+getSyncKey(folder,number)+'_'+media;
+  }
+
+  async function runQudAiAlignment(number,folder,url,duration,manual=true) {
+    const key = alignmentKey(folder,number,url);
+    if (!pending.has(key)) {
+      const task = alignTrack(number,url,duration,manual).then(async timing=>{
+        await idbSet('timings',key,timing);
+        return timing;
+      }).finally(()=>pending.delete(key));
+      pending.set(key,task);
+    }
+    return pending.get(key);
+  }
+
+  const trackLoads = new Map();
+  function teachingUrl(key) {
+    const hash=window.QURAN_TEACHING_INDEX?.[key];
+    return hash ? 'js/timings/'+key+'.js?v='+hash : '';
+  }
+
+  function loadTeachingTrack(key,number) {
+    const url=teachingUrl(key);
+    if (!url) return null;
+    if (trackLoads.has(key)) return trackLoads.get(key);
+    const task=new Promise(resolve=>{
+      const script=document.createElement('script');
+      const timer=setTimeout(finish,15000);
+      function finish(){
+        clearTimeout(timer);
+        script.onload=script.onerror=null;
+        script.remove();
+        const timing=script.teachingTrack;
+        resolve(timing?.source==='teaching-ctc' && hasRepeats(timing,number)?timing:null);
+      }
+      script.src=url;
+      script.onload=script.onerror=finish;
+      document.head.appendChild(script);
+    }).then(data=>{
+      if (!data) trackLoads.delete(key);
+      while(trackLoads.size>6)trackLoads.delete(trackLoads.keys().next().value);
+      return data;
+    });
+    trackLoads.set(key,task);
+    return task;
+  }
+
+  function matchesTeachingSource(folder,number,url){
+    const base=window.QURAN_TEACHING_EDITIONS?.[folder];
+    const id=String(number).padStart(3,'0');
+    const fixed=TEACHING_SOURCES[getSyncKey(folder,number)];
+    if(fixed){
+      return url===fixed.url || Boolean(fixed.proxy && (url===fixed.proxy ||
+        (typeof document!=='undefined' && document.baseURI && new URL(fixed.proxy,document.baseURI).href===url)));
+    }
+    if(typeof base==='string')return url===base+id+'.mp3';
+    if(!Number.isInteger(base))return false;
+    const local='api/midad/'+folder+'/'+id+'.mp3';
+    if(url===local)return true;
     try {
-      qudRes = await submit('GPU');
-    } catch (err) {
-      qudRes = await submit('CPU');
-    }
-
-    const timing = convertQudSegmentsToTiming(qudRes, surahNumber, durationHintMs);
-    if (!timing) throw new Error('QUD returned empty Quran segments');
-    await idbSet('timings', getSyncKey(reciterFolder, surahNumber), timing);
-    return timing;
+      const src=new URL(url);
+      if(typeof document!=='undefined' && document.baseURI &&
+          src.href===new URL(local,document.baseURI).href)return true;
+      const parts=src.pathname.split('/');
+      const file=parts.pop();
+      if(parts.at(-1)==='32')parts.pop();
+      return src.origin==='https://fra1.digitaloceanspaces.com' &&
+        src.pathname.startsWith('/media.midad.com/resources/ar/recitations/') &&
+        Number(parts.at(-1))===base && file.slice(0,3)===id && /^\d{3}(?:[-_][\w-]*)?\.mp3$/.test(file);
+    }catch{return false;}
   }
 
-  // الدالة الرئيسية لجلب أو توليد المزامنة للسورة 1..114
-  async function resolveTimingForSurah(surahNumber, reciterFolder, options = {}) {
-    const key = getSyncKey(reciterFolder, surahNumber);
+  // Only for verified unpadded 417-byte frames. Keep the decoded timeline
+  // for media engines that report the sample count instead.
+  function onMediaClock(timing,duration){
+    if(!duration || !timing.byteDuration || Math.abs(duration-timing.byteDuration)>50)return timing;
+    const ms=t=>Math.round(t*417*44100/(16000*1152));
+    const ts=timing.ts.map(({vk,f,t,s})=>({
+      vk,f:ms(f),t:ms(t),s:s.map(([pos,a,b])=>[pos,ms(a),ms(b)])
+    }));
+    return {...timing,d:timing.byteDuration,ts};
+  }
 
-    // 1. المزامنة المحلية الجاهزة (الفاتحة + جزء عم للـ 9 قراء)
-    if (window.QURAN_TIMINGS && window.QURAN_TIMINGS[key]) {
-      const t = window.QURAN_TIMINGS[key];
-      return {
-        d: t.d,
-        ts: t.ts,
-        source: 'local',
-        sourceLabel: 'توقيت المعلم المحلي الدقيق (Word + Ayah)',
-        alignedAudioUrl: ''
-      };
+  async function resolveTimingForSurah(number,folder,options={}) {
+    const key = getSyncKey(folder,number);
+    const local = window.QURAN_TIMINGS?.[key];
+    const url = options.audioUrl || '';
+    const duration = options.audioDurationMs || 0;
+    if (url && teachingUrl(key) && !matchesTeachingSource(folder,number,url)) {
+      return null;
     }
-
-    // 2. ذاكرة المتصفح المؤقتة (IndexedDB: تشمل نتائج QUD AI أو QDC أو MP3Quran المولدة مسبقاً)
-    if (!options.forceApi) {
-      const cached = await idbGet('timings', key);
-      if (cached && cached.ts && cached.ts.length > 0 && !options.preferQdcReciter) {
-        return cached;
-      }
-      // لقراء QDC المعلم (المنشاوي 168 / الحصري 12) نفحص أيضاً كاش QDC مباشرة
-      const qdcSpec = QDC_RECITERS[reciterFolder];
-      if (qdcSpec && options.sourceMode !== 'local_only' && options.sourceMode !== 'mp3quran') {
-        const qdcCached = await idbGet('timings', `qdc_${qdcSpec.id}_${String(surahNumber).padStart(3, '0')}`);
-        if (qdcCached && qdcCached.ts && qdcCached.ts.length > 0) return qdcCached;
-      }
-      if (cached && cached.ts && cached.ts.length > 0) return cached;
+    if (url && !options.forceRebuild) {
+      const cached = await idbGet('timings',alignmentKey(folder,number,url));
+      if (cached && (!duration || Math.abs(cached.d-duration)<1500) && hasRepeats(cached,number)) return cached;
     }
-
-    const mode = options.sourceMode || 'auto';
-
-    // 3. Quran.com QDC Word-by-Word API للمنشاوي (168) والحصري المعلم (12) عبر الـ 114 سورة
-    if ((mode === 'auto' || mode === 'qdc') && QDC_RECITERS[reciterFolder]) {
+    if (!options.qdcOnly && teachingUrl(key)) {
+      const timing=await loadTeachingTrack(key,number);
+      if(timing){
+        const synced=onMediaClock(timing,duration);
+        if(!duration || Math.abs(synced.d-duration)<=1500)return synced;
+      }
+    }
+    if (local && (!duration || Math.abs(local.d-duration)<=1500)) return {...local,source:local.source || 'local'};
+    if (options.sourceMode === 'local_only' && options.qdcOnly) return null;
+    if (options.sourceMode !== 'local_only' && options.preferQdcReciter!==false && QDC_RECITERS[folder]) {
       try {
-        const qdcTiming = await fetchQdcWordTiming(reciterFolder, surahNumber, options.forceApi);
-        if (qdcTiming) return qdcTiming;
-      } catch (e) {}
+        const result = await fetchQdcWordTiming(folder,number,options.forceApi);
+        if (result && (!url || result.alignedAudioUrl===url)) return result;
+      } catch { /* Playback can continue on the original teaching track. */ }
     }
-
-    // 4. MP3Quran Ayat API + التوزيع الصوتي / الصمتي الذكي الفوري لكل القراء
-    return buildSmartTimingForSurah(
-      surahNumber,
-      reciterFolder,
-      options.audioDurationMs || 0,
-      options.audioUrl || '',
-      {
-        useMp3Quran: mode !== 'phonetic_only',
-        detectOnset: Boolean(options.detectOnset),
-        forceRebuild: Boolean(options.forceRebuild)
-      }
-    );
+    if (options.qdcOnly) return null;
+    const bounds = window.QURAN_TEACHER_AYAH_TIMES?.[key];
+    const file = String(number).padStart(3,'0')+'.mp3';
+    const edition = window.QURAN_TEACHING_EDITIONS?.[folder];
+    if (bounds && url===edition+file && duration &&
+        bounds.at(-1)<=duration+1500 && duration-bounds.at(-1)<10000) {
+      const ts = window.QURAN_DATA[number].verses.map(({num},i)=>({
+        vk:number+':'+num,f:bounds[i*2],t:Math.min(duration,bounds[i*2+1]),s:[]
+      }));
+      if (ts.every(v=>v.t>v.f)) return {d:duration,ts,source:'teacher-ayah',sourceLabel:'MP3Quran · توقيت المعلّم بالآية مع الترديد'};
+    }
+    if (options.sourceMode === 'local_only' || !options.autoAlign || !duration || !url || !navigator.onLine) return null;
+    if (url.startsWith('api/midad/') || url.includes('media.midad.com/')) return null;
+    return runQudAiAlignment(number,folder,url,duration,false);
   }
 
   window.QuranSyncApi = {
-    TAFSIR_API_MAP,
-    QDC_RECITERS,
-    MP3QURAN_READ_IDS,
-    resolveTafsirSurah,
-    fetchSurahEnrichment,
-    resolveTimingForSurah,
-    fetchQdcWordTiming,
-    fetchMp3QuranAyahProportions,
-    buildSmartTimingForSurah,
-    runQudAiAlignment,
-    idbGet,
-    idbSet,
-    idbClearStores,
-    cleanPuaText
+    TAFSIR_API_MAP, QDC_RECITERS, resolveTafsirSurah, fetchSurahEnrichment,
+    resolveTimingForSurah, fetchQdcWordTiming, runQudAiAlignment, hasRepeats, teachingUrl,
+    idbGet, idbSet, idbClearStores, cleanPuaText
   };
 })();

@@ -1,0 +1,526 @@
+'use strict';
+
+function createUi(app) {
+  const {
+    dom, state, MOBILE_BREAKPOINT, getAvailableSurahNumbers, RECITERS
+  } = app.model;
+
+  // ==========================================
+  // LOCALIZATION DICTIONARY
+  // ==========================================
+  const I18N = {
+    ar: {
+      appTitle: 'المصحف المعلم - القرآن الكريم',
+      appSubtitle: 'تلاوات تعليمية لترسيخ الحفظ والتدبر | جميع السور (114 سورة) وفق المتاح لكل قارئ',
+      langBtn: 'العربية ▾',
+      shortcuts: 'الاختصارات',
+      about: 'حول البرنامج',
+      stats: 'الإحصائيات',
+      settingsBtn: 'الإعدادات والتحميل',
+      playAll: 'تشغيل السور المتوفرة للقارئ',
+      playSelected: 'تشغيل المحدد ({0})',
+      noSelection: 'لم يتم تحديد سور',
+      selectionSummary: 'تم اختيار {0} من {1} سورة',
+      selectAll: '☑ اختيار الكل',
+      multiSelect: '📑 اختيار متعدد',
+      singleSelect: '🎯 اختيار فردي',
+      instantPlay: '⚡ تشغيل مباشر',
+      reset: '🔄 إعادة ضبط',
+      options: 'خيارات ▾',
+      favorites: 'المفضلة',
+      readingMode: 'المصحف والتفسير',
+      search: 'بحث:',
+      searchPlaceholder: 'اسم السورة أو رقمها...',
+      surahDefaultTitle: 'اختر سورة للبدء',
+      reciterBy: 'بصوت: {0}',
+      ayahs: 'آيات',
+      nowPlaying: 'جاري الاستماع الآن',
+      readyStatus: 'جاهز للاستماع والتدبر',
+      infoStatus: '114 سورة • القرآن الكريم كاملاً',
+      repeatNormal: 'بدون تكرار',
+      repeatSurah: 'تكرار السورة',
+      repeatList: 'تكرار الكل',
+      speed: 'السرعة: {0}×',
+      mute: 'كتم الصوت (M)',
+      unmute: 'تشغيل الصوت',
+      downloadOneReciter: 'تحميل السور المتوفرة لهذا القارئ ({0} سورة)',
+      downloadAllReciters: 'تحميل السور المتوفرة لجميع القراء ({0} ملفاً)',
+      downloadCancel: 'إلغاء التحميل',
+      storageStatus: 'تم تخزين {0} من {1} ملفاً في الذاكرة المحلية',
+      downloadFinished: 'اكتمل التحميل بنجاح!',
+      downloadFinishedWithErrors: 'اكتمل التحميل مع تعذر {0} ملفاً.',
+      downloadCancelled: 'تم إلغاء عملية التحميل.',
+      downloading: 'جاري تحميل: {0}',
+      downloadReady: 'جاهز للتحميل',
+      clearCache: 'تفريغ الذاكرة',
+      recordStart: '🎙 تسجيل التلاوة',
+      recordStop: '⏹ إيقاف التسجيل',
+      playRecord: 'استماع تسجيلك',
+      mobileTabSurahs: 'السور',
+      mobileTabMushaf: 'المصحف'
+    },
+    en: {
+      appTitle: 'Teacher Quran - Full Quran',
+      appSubtitle: 'Educational recitations for memorization | All 114 Surahs by reciter availability',
+      langBtn: 'English ▾',
+      shortcuts: 'Shortcuts',
+      about: 'About',
+      stats: 'Statistics',
+      settingsBtn: 'Settings & Downloads',
+      playAll: 'Play Available Surahs',
+      playSelected: 'Play Selected ({0})',
+      noSelection: 'No surahs selected',
+      selectionSummary: '{0} of {1} surahs selected',
+      selectAll: '☑ Select All',
+      multiSelect: '📑 Multi-Select',
+      singleSelect: '🎯 Single Select',
+      instantPlay: '⚡ Instant Play',
+      reset: '🔄 Reset',
+      options: 'Options ▾',
+      favorites: 'Favorites',
+      readingMode: 'Mushaf & Tafsir',
+      search: 'Search:',
+      searchPlaceholder: 'Surah name or number...',
+      surahDefaultTitle: 'Select a surah to begin',
+      reciterBy: 'Reciter: {0}',
+      ayahs: 'Verses',
+      nowPlaying: 'Now Playing',
+      readyStatus: 'Ready for listening & memorization',
+      infoStatus: '114 Surahs • Full Noble Quran',
+      repeatNormal: 'No Repeat',
+      repeatSurah: 'Repeat Surah',
+      repeatList: 'Repeat All',
+      speed: 'Speed: {0}×',
+      mute: 'Mute (M)',
+      unmute: 'Unmute',
+      downloadOneReciter: 'Download available surahs for this reciter ({0} files)',
+      downloadAllReciters: 'Download available surahs for all 9 reciters ({0} files)',
+      downloadCancel: 'Cancel Download',
+      storageStatus: 'Stored {0} of {1} files in local offline cache',
+      downloadFinished: 'Download completed successfully!',
+      downloadFinishedWithErrors: 'Download finished, {0} files failed.',
+      downloadCancelled: 'Download was cancelled.',
+      downloading: 'Downloading: {0}',
+      downloadReady: 'Ready to download',
+      clearCache: 'Clear Storage',
+      recordStart: '🎙 Record Voice',
+      recordStop: '⏹ Stop Recording',
+      playRecord: 'Play Your Recording',
+      mobileTabSurahs: 'Surahs',
+      mobileTabMushaf: 'Mushaf'
+    },
+    fr: {
+      appTitle: 'Le Coran Enseignant - Coran Complet',
+      appSubtitle: 'Récitations éducatives pour la mémorisation | 114 Sourates selon disponibilité',
+      langBtn: 'Français ▾',
+      shortcuts: 'Raccourcis',
+      about: 'À propos',
+      stats: 'Statistiques',
+      settingsBtn: 'Paramètres & Téléchargements',
+      playAll: 'Lire les sourates disponibles',
+      playSelected: 'Lire la sélection ({0})',
+      noSelection: 'Aucune sourate sélectionnée',
+      selectionSummary: '{0} sur {1} sourates sélectionnées',
+      selectAll: '☑ Tout sélectionner',
+      multiSelect: '📑 Sélection multiple',
+      singleSelect: '🎯 Sélection unique',
+      instantPlay: '⚡ Lecture directe',
+      reset: '🔄 Réinitialiser',
+      options: 'Options ▾',
+      favorites: 'Favoris',
+      readingMode: 'Coran & Tafsir',
+      search: 'Recherche :',
+      searchPlaceholder: 'Nom ou numéro...',
+      surahDefaultTitle: 'Sélectionnez une sourate',
+      reciterBy: 'Récitateur : {0}',
+      ayahs: 'Versets',
+      nowPlaying: 'En cours de lecture',
+      readyStatus: 'Prêt pour l\'écoute et la mémorisation',
+      infoStatus: '114 Sourates • Coran complet',
+      repeatNormal: 'Sans répétition',
+      repeatSurah: 'Répéter la sourate',
+      repeatList: 'Répéter tout',
+      speed: 'Vitesse : {0}×',
+      mute: 'Muet (M)',
+      unmute: 'Activer le son',
+      downloadOneReciter: 'Télécharger les sourates disponibles ({0} fichiers)',
+      downloadAllReciters: 'Télécharger pour les 9 récitateurs ({0} fichiers)',
+      downloadCancel: 'Annuler le téléchargement',
+      storageStatus: '{0} sur {1} fichiers stockés hors-ligne',
+      downloadFinished: 'Téléchargement terminé avec succès !',
+      downloadFinishedWithErrors: 'Téléchargement terminé, {0} fichiers en échec.',
+      downloadCancelled: 'Téléchargement annulé.',
+      downloading: 'Téléchargement de : {0}',
+      downloadReady: 'Prêt au téléchargement',
+      clearCache: 'Effacer la mémoire',
+      recordStart: '🎙 Enregistrer',
+      recordStop: '⏹ Arrêter',
+      playRecord: 'Écouter votre enregistrement',
+      mobileTabSurahs: 'Sourates',
+      mobileTabMushaf: 'Coran'
+    }
+  };
+
+  function applyReadingAppearancePrefs() {
+    if (dom.html) {
+      dom.html.setAttribute('data-highlight-style', state.highlightStyle || 'gold');
+    }
+    if (dom.quranVersesContainer) {
+      dom.quranVersesContainer.setAttribute('data-mushaf-paper', state.mushafPaperBg || 'theme');
+      dom.quranVersesContainer.style.setProperty('--mushaf-line-height', state.mushafLineHeight || '2.05');
+    }
+  }
+
+  function isMobileView() {
+    return window.innerWidth <= MOBILE_BREAKPOINT;
+  }
+
+  function t(key, ...args) {
+    const langDict = I18N[state.lang] || I18N.ar;
+    let text = langDict[key] || I18N.ar[key] || key;
+    args.forEach((val, i) => {
+      text = text.replace(new RegExp(`\\{${i}\\}`, 'g'), val);
+    });
+    return text;
+  }
+
+  function getReciterDisplayName(reciter) {
+    if (!reciter) return '';
+    const isMobile = isMobileView();
+    if (state.lang === 'en') {
+      return (state.showFullName && !isMobile) ? reciter.nameEnFull : reciter.nameEnShort;
+    }
+    if (state.lang === 'fr') {
+      return (state.showFullName && !isMobile) ? reciter.nameFrFull : reciter.nameFrShort;
+    }
+    return (state.showFullName && !isMobile) ? reciter.nameArFull : reciter.nameArShort;
+  }
+
+  function getSurahName(surah) {
+    if (!surah) return '';
+    if (state.lang === 'en') return `Surah ${surah.nameEn}`;
+    if (state.lang === 'fr') return `Sourate ${surah.nameFr}`;
+    return `سورة ${surah.nameAr}`;
+  }
+
+  // ==========================================
+  // THEME MANAGEMENT
+  // ==========================================
+  function applyTheme(themeName) {
+    state.theme = themeName;
+    localStorage.setItem('quran_theme', themeName);
+    dom.html.setAttribute('data-theme', themeName);
+
+    document.querySelectorAll('.theme-swatch').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-theme-name') === themeName);
+    });
+
+    if (dom.selTheme) dom.selTheme.value = themeName;
+  }
+
+  function cycleTheme() {
+    const themes = ['midnight', 'islamicEmerald', 'warmAmber', 'royalBlue', 'pearlLight', 'calmBeige'];
+    const nextIdx = (themes.indexOf(state.theme) + 1) % themes.length;
+    applyTheme(themes[nextIdx]);
+  }
+
+  // حجم خط البرنامج العام (يكبّر/يصغّر الواجهة كاملة عبر جذر الصفحة)
+  function applyUiSize(size) {
+    let px = parseInt(size, 10);
+    if (isNaN(px)) px = 17;
+    px = Math.max(13, Math.min(26, px));
+    state.uiSize = px;
+    localStorage.setItem('quran_ui_size', String(px));
+    dom.html.style.fontSize = `${px}px`;
+    if (dom.selUiSize) dom.selUiSize.value = String(px);
+  }
+
+  // تغميق صور المصحف داخل الثيمات الغامقة
+  function applyDarkImages(enabled) {
+    state.darkImages = !!enabled;
+    localStorage.setItem('quran_dark_images', String(state.darkImages));
+    dom.html.classList.toggle('no-dark-images', !state.darkImages);
+    if (dom.chkDarkImages) dom.chkDarkImages.checked = state.darkImages;
+  }
+
+  // ==========================================
+  // LANGUAGE AND MOBILE NAVIGATION
+  // ==========================================
+  function switchMobileView(viewName) {
+    const { appContainer } = dom;
+    if (!appContainer) return;
+    appContainer.setAttribute('data-mobile-view', viewName);
+    if (viewName === 'mushaf') app.mushaf.ensureText();
+
+    if (dom.btnMobileTabSurahs) {
+      dom.btnMobileTabSurahs.classList.toggle('active', viewName === 'surahs');
+    }
+    if (dom.btnMobileTabMushaf) {
+      dom.btnMobileTabMushaf.classList.toggle('active', viewName === 'mushaf');
+    }
+  }
+
+  function applyLanguage(lang) {
+    state.lang = lang;
+    localStorage.setItem('quran_lang', lang);
+    const isAr = (lang === 'ar');
+
+    dom.html.setAttribute('lang', lang);
+    dom.html.setAttribute('dir', isAr ? 'rtl' : 'ltr');
+
+    // Header Texts
+    dom.appTitle.textContent = t('appTitle');
+    dom.appSubtitle.textContent = t('appSubtitle');
+    dom.langBtnText.textContent = t('langBtn');
+    dom.shortcutsBtnText.textContent = t('shortcuts');
+    dom.aboutBtnText.textContent = t('about');
+    dom.statsBtnText.textContent = t('stats');
+    dom.settingsBtnText.textContent = t('settingsBtn');
+
+    // Toolbar Texts
+    document.getElementById('lblSelectAll').textContent = t('selectAll');
+    document.getElementById('lblMultiSelect').textContent = t('multiSelect');
+    document.getElementById('lblSingleSelect').textContent = t('singleSelect');
+    document.getElementById('lblInstantPlay').textContent = t('instantPlay');
+    document.getElementById('lblReset').textContent = t('reset');
+    document.getElementById('lblFavorites').textContent = t('favorites');
+    dom.lblReadingMode.textContent = t('readingMode');
+    dom.lblRecordVoice.textContent = state.isRecording ? t('recordStop') : t('recordStart');
+    dom.lblPlayRecording.textContent = t('playRecord');
+    if (dom.lblSmartTasmi) {
+      dom.lblSmartTasmi.textContent = (lang === 'en') ? '🎯 Smart Tasmi\'' : (lang === 'fr' ? '🎯 Récitation IA' : '🎯 التسميع الذكي');
+    }
+    document.getElementById('lblOptionsMenu').textContent = t('options');
+    document.getElementById('lblSearch').textContent = t('search');
+    dom.txtSearch.placeholder = t('searchPlaceholder');
+
+    const isFr = (lang === 'fr');
+    const tr = (ar, en, fr) => isAr ? ar : (isFr ? fr : en);
+
+    // Options menu
+    document.getElementById('optSelectAll').textContent = t('selectAll');
+    document.getElementById('optDeselectAll').textContent = tr('☒ إلغاء تحديد الكل', '☒ Deselect All', '☒ Tout désélectionner');
+    document.getElementById('optInvertSelection').textContent = tr('🔄 عكس التحديد', '🔄 Invert Selection', '🔄 Inverser la sélection');
+    document.getElementById('optPlaySelected').textContent = tr('▶ تشغيل السور المحددة', '▶ Play Selected Surahs', '▶ Lire les sourates sélectionnées');
+    document.getElementById('optDownloadSelected').textContent = tr('📥 تحميل السور المحددة أوفلاين', '📥 Download Selected Offline', '📥 Télécharger la sélection hors-ligne');
+    document.getElementById('optOpenMindmap').textContent = tr('📚 فتح موسوعات السورة', '📚 Open Surah Encyclopedia', '📚 Ouvrir l’encyclopédie de la sourate');
+
+    // Mushaf Tabs & Quick Navigation
+    if (dom.tabMushafImage) dom.tabMushafImage.textContent = tr('🖼️ صفحة المصحف', '🖼️ Mushaf Page', '🖼️ Page du Mushaf');
+    if (dom.tabMushafText) dom.tabMushafText.textContent = tr('📜 الرسم العثماني', '📜 Uthmani Script', '📜 Texte Othmani');
+    if (dom.tabMushafTasmi) dom.tabMushafTasmi.textContent = tr('🎤 التسميع', '🎤 Tasmi\'', '🎤 Récitation');
+    if (dom.tabMushafInfo) dom.tabMushafInfo.textContent = tr('ℹ️ مقاصد السورة', 'ℹ️ Surah Info', 'ℹ️ Infos Sourate');
+    if (dom.tabMushafTafsir) dom.tabMushafTafsir.textContent = tr('📚 التفاسير', '📚 Tafsir', '📚 Tafsir');
+    if (dom.tabMushafMindmap) dom.tabMushafMindmap.textContent = tr('📚 الموسوعات', '📚 Encyclopedia', '📚 Encyclopédie');
+    if (dom.btnPrintSurahEncyclopedia) dom.btnPrintSurahEncyclopedia.textContent = tr('🖨️ طباعة الموسوعة PDF', '🖨️ Print Encyclopedia PDF', '🖨️ Imprimer l’encyclopédie PDF');
+    if (dom.btnPagePrev) dom.btnPagePrev.textContent = tr('◀ السابقة', '◀ Prev', '◀ Préc.');
+    if (dom.btnPageNext) dom.btnPageNext.textContent = tr('التالية ▶', 'Next ▶', 'Suiv. ▶');
+    if (dom.btnQuickPrevVerse) dom.btnQuickPrevVerse.textContent = tr('◀ السابقة', '◀ Prev', '◀ Préc.');
+    if (dom.btnQuickNextVerse) dom.btnQuickNextVerse.textContent = tr('التالية ▶', 'Next ▶', 'Suiv. ▶');
+    if (dom.btnQuickFollow) dom.btnQuickFollow.textContent = tr('🎯 تتبع التلاوة', '🎯 Follow Audio', '🎯 Suivre l’audio');
+
+    // Modals & Settings Localization
+    const modalMap = {
+      statsTitle: ['📊 إحصائيات الاستماع والإنجاز', '📊 Listening Statistics & Progress', '📊 Statistiques d’écoute et progrès'],
+      btnResetStats: ['تصفير الإحصائيات', 'Reset Statistics', 'Réinitialiser les statistiques'],
+      shortcutsTitle: ['⌨️ اختصارات لوحة المفاتيح', '⌨️ Keyboard Shortcuts', '⌨️ Raccourcis clavier'],
+      scPlayPause: ['تشغيل / إيقاف مؤقت', 'Play / Pause', 'Lecture / Pause'],
+      scNextPrev: ['السورة التالية / السابقة', 'Next / Previous Surah', 'Sourate suivante / précédente'],
+      scVolume: ['رفع / خفض مستوى الصوت', 'Volume Up / Down', 'Augmenter / Baisser le volume'],
+      scMute: ['كتم / استعادة الصوت', 'Mute / Unmute', 'Activer / Couper le son'],
+      scRepeat: ['تبديل نمط التكرار (سورة / كل / لا)', 'Cycle Repeat Mode (Surah / All / Off)', 'Mode de répétition (Sourate / Tout / Non)'],
+      scSelectAll: ['تحديد جميع السور (114 سورة)', 'Select All Surahs', 'Sélectionner toutes les sourates'],
+      scDeselectAll: ['إلغاء تحديد كل السور', 'Deselect All Surahs', 'Tout désélectionner'],
+      scSingleMode: ['نمط الاختيار الفردي', 'Single-Select Mode', 'Mode sélection unique'],
+      scMultiMode: ['نمط الاختيار المتعدد', 'Multi-Select Mode', 'Mode sélection multiple'],
+      scReset: ['إعادة ضبط كامل للبرنامج (عدا التحميلات)', 'Full Reset (keeps downloads)', 'Réinitialisation complète (hors téléchargements)'],
+      scTheme: ['تبديل ألوان الثيم (6 ثيمات)', 'Cycle Theme (6 themes)', 'Changer de thème (6 thèmes)'],
+      scLang: ['تغيير لغة البرنامج', 'Cycle Interface Language', 'Changer la langue'],
+      scHelp: ['عرض نافذة الاختصارات', 'Show Shortcuts Dialog', 'Afficher les raccourcis'],
+      scClose: ['إغلاق النوافذ المنبثقة وعارض المصحف', 'Close Modals / Mushaf Viewer', 'Fermer les fenêtres et le Mushaf'],
+      btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
+      aboutTitle: ['المصحف المعلم - القرآن الكريم', 'Teacher Quran - Full Quran', 'Le Coran Enseignant - Coran Complet'],
+      aboutVersion: ['الإصدار 3.6.4', 'Version 3.6.4', 'Version 3.6.4'],
+      aboutDesc: [
+        'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
+        'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete QCF4 Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',
+        'Application éducative interactive du Coran pour les 114 sourates avec 9 récitateurs enseignants, polices QCF4 complètes, synchronisation automatique mot/verset, Tafsir et Maqasid via API, filtrage par Juz et récitation IA.'
+      ],
+      creditsHeader: ['✨ تم التطوير والبرمجة بواسطة:', '✨ Developed & Programmed by:', '✨ Développé et programmé par :'],
+      aboutRecitersTitle: ['🎙 القراء المعلمون (9 قراء معلمين):', '🎙 Teacher Reciters (9 Reciters):', '🎙 Récitateurs enseignants (9 récitateurs) :'],
+      btnAboutClose: ['إغلاق', 'Close', 'Fermer'],
+      settingsTitle: ['⚙️ خيارات البرنامج وإعدادات العرض والمزامنة والتحميل', '⚙️ App, Display, Sync & Download Settings', '⚙️ Paramètres d’affichage, synchronisation et téléchargements'],
+      tabSetGeneral: ['🎨 المظهر واللغة', '🎨 Appearance & Language', '🎨 Apparence & Langue'],
+      tabSetCustom: ['📐 النطاق والواجهة', '📐 Scope & Display', '📐 Portée & Affichage'],
+      tabSetAudio: ['🎙️ التلاوة والمزامنة', '🎙️ Audio & Auto-Sync', '🎙️ Audio & Sync'],
+      tabSetDownloads: ['📥 التحميل والنسخ', '📥 Offline & Backup', '📥 Hors-ligne & Sauvegarde'],
+      legendGeneral: ['المظهر والألوان', 'Appearance & Themes', 'Apparence et thèmes'],
+      lblSettingTheme: ['الثيم اللوني المفضل:', 'Preferred Color Theme:', 'Thème de couleur préféré :'],
+      lblSettingLang: ['لغة الواجهة:', 'Interface Language:', 'Langue de l’interface :'],
+      legendNameFormat: ['صيغة عرض أسماء القراء في الشريط العلوي', 'Reciter Name Display Format', 'Format d’affichage du nom des récitateurs'],
+      lblShowFullNameOption: ['عرض الاسم الكامل للقارئ (مثال: محمد صديق المنشاوي)', 'Show full reciter name (e.g., Muhammad Siddiq Al-Minshawi)', 'Afficher le nom complet du récitateur'],
+      lblShowTitleOnlyOption: ['عرض اللقب فقط (مثال: المنشاوي)', 'Show short title only (e.g., Al-Minshawi)', 'Afficher uniquement le titre court'],
+      lblStartupFocusLegend: ['🚀 بدء التشغيل، التظليل، والاختصارات', '🚀 Startup, Highlighting & Shortcuts', '🚀 Démarrage, surbrillance & raccourcis'],
+      lblStartupSurahMode: ['السورة المفتوحة عند تشغيل البرنامج:', 'Initial Surah on startup:', 'Sourate initiale au démarrage :'],
+      lblDefaultMushafTab: ['التبويب الافتراضي في لوحة المصحف:', 'Default Mushaf panel tab:', 'Onglet par défaut du Mushaf :'],
+      lblHighlightStyle: ['لون ونمط تظليل التلاوة النشطة:', 'Active word/ayah highlight style:', 'Style de surbrillance :'],
+      lblKeyboardShortcuts: ['تفعيل اختصارات لوحة المفاتيح السريعة (المسافة، الأسهم، تكبير المصحف)', 'Enable keyboard shortcuts (Space, Arrows, Zoom)', 'Activer les raccourcis clavier'],
+      legendViewScope: ['🔖 نطاق العرض: جزء محدد / أجزاء محددة / المصحف كامل', '🔖 View Scope: Single Juz / Multi-Juz / Full Quran', '🔖 Portée : Un Juz / Plusieurs Juz / Coran complet'],
+      lblScopeAllOpt: ['المصحف كاملاً (114 سورة • 30 جزءاً)', 'Full Noble Quran (114 Surahs • 30 Juz)', 'Coran complet (114 sourates • 30 Juz)'],
+      lblScopeSingleOpt: ['جزء محدد (جزء واحد من 1 إلى 30)', 'Single Juz (pick 1 to 30)', 'Juz unique (1 à 30)'],
+      lblScopeMultiOpt: ['أجزاء محددة (تحديد متعدد من الـ 30 جزءاً)', 'Multiple Juzs (multi-select from 30 Juz)', 'Plusieurs Juz (sélection multiple)'],
+      lblScopeRangeOpt: ['نطاق سور مخصص (من سورة إلى سورة)', 'Custom Surah range (From – To)', 'Plage personnalisée de sourates'],
+      lblSelSingleJuz: ['اختر الجزء المطلوب عرضه:', 'Select Juz to display:', 'Choisir le Juz à afficher :'],
+      lblScopeSyncQuickNav: ['قصر قائمة الانتقال السريع وتشغيل الكل/التالي على نطاق العرض المختار', 'Restrict Quick Nav & Play All/Next to active scope', 'Limiter la navigation et lecture à la portée'],
+      lblScopeAutoOpenFirst: ['الانتقال تلقائياً إلى أول سورة في الجزء/النطاق عند التبديل', 'Auto-open first Surah when switching scope', 'Ouvrir automatiquement la 1re sourate'],
+      lblShowJuzBadgesOnCards: ['عرض أرقام الأجزاء ونطاق الصفحات داخل بطاقات السور', 'Show Juz & page badges inside Surah cards', 'Afficher les badges de Juz sur les cartes'],
+      lblSettingQuranFont: ['الخط الافتراضي للقرآن:', 'Default Quran font:', 'Police par défaut du Coran :'],
+      lblSettingQuranFontScale: ['حجم خط المصحف:', 'Mushaf font scale:', 'Taille du texte :'],
+      lblSettingMushafEdition: ['طبعة صور المصحف المصور:', 'Mushaf page image edition:', 'Édition des images du Mushaf :'],
+      lblWordClickAction: ['إجراء النقر على الكلمة في المصحف:', 'Word click action:', 'Action au clic sur un mot :'],
+      lblAutoScrollMushaf: ['التمرير التلقائي لإبقاء الكلمة والآية النشطة في منتصف المصحف أثناء التلاوة', 'Auto-scroll Mushaf to keep active word centered', 'Défilement automatique vers le mot actif'],
+      lblShowQuickNavBar: ['إظهار شريط التنقل السريع (السورة / الآية / التفسير) أعلى المصحف', 'Show Quick Navigation bar above Mushaf', 'Afficher la barre de navigation rapide'],
+      lblWheelPageFlip: ['تقليب صفحات صور المصحف باستخدام عجلة الفأرة', 'Flip Mushaf page images with mouse wheel', 'Tourner les pages avec la molette'],
+      lblCardSizeSelect: ['حجم بطاقات السور:', 'Surah card size:', 'Taille des cartes :'],
+      lblMushafPaperBg: ['خلفية صفحات المصحف الورقية:', 'Mushaf page background:', 'Fond des pages du Mushaf :'],
+      lblMushafLineHeight: ['تباعد الأسطر في القراءة النصية:', 'Mushaf line spacing:', 'Interligne du Mushaf :'],
+      legendMushafLines: ['📖 خيارات خط وعرض المصحف (QCF4)', '📖 Mushaf Layout & Font Options (QCF4)', '📖 Options d’affichage du Mushaf (QCF4)'],
+      lblPreserveMushafLines: ['الحفاظ على صفحات المصحف في النص القرآني (QCF4) — 15 سطراً للصفحة كما في مصحف مجمع الملك فهد', 'Preserve 15-line King Fahd Complex Mushaf page layout (QCF4)', 'Conserver la mise en page de 15 lignes du Mushaf (QCF4)'],
+      legendCardSize: ['🃏 إعدادات عرض بطاقات السور في القائمة', '🃏 Surah Cards Display Options', '🃏 Affichage des cartes de sourates'],
+      legendUiImprovements: ['🖥️ تحسينات العرض والقراءة', '🖥️ Display & Reading Enhancements', '🖥️ Améliorations d’affichage'],
+      lblUiSize: ['حجم خط البرنامج بشكل عام:', 'Overall UI Font Size:', 'Taille globale de la police :'],
+      lblDarkImages: ['تغميق صور المصحف تلقائياً عند تفعيل الثيمات الغامقة', 'Automatically dim Mushaf page images in dark themes', 'Assombrir les images du Mushaf avec les thèmes sombres'],
+      legendToolbarBtns: ['أزرار شريط الأدوات الرئيسي (تفعيل / إخفاء)', 'Main Toolbar Buttons (Show / Hide)', 'Boutons de la barre d’outils (Afficher / Masquer)'],
+      legendAudioOptions: ['خيارات الاستماع والتقديم التلقائي', 'Playback & Auto-Advance Options', 'Options de lecture et d’avance automatique'],
+      lblAutoAdvance: ['الانتقال التلقائي للسورة التالية عند انتهاء التلاوة', 'Automatically advance to next surah when playback ends', 'Passer automatiquement à la sourate suivante'],
+      lblAutoResume: ['حفظ موضع الاستماع الأخير وعرض شريط المتابعة التلقائية', 'Save last playback position and show resume banner', 'Enregistrer la dernière position d’écoute'],
+      lblWordSyncActive: ['تفعيل المزامنة اللحظية للكلمات والآيات أثناء التلاوة', 'Enable real-time word and verse highlighting during playback', 'Activer la synchronisation mot à mot en temps réel'],
+      lblAutoOpenTextOnPlay: ['فتح تبويب «الرسم العثماني» تلقائياً عند بدء التلاوة الصوتية', 'Automatically switch to Uthmani Script tab on playback', 'Ouvrir automatiquement le texte à la lecture'],
+      legendAutoSyncApi: ['🔄 المزامنة الآلية (بالآية أو بالكلمة) وواجهات API', '🔄 Auto-Sync (Ayah / Word) & APIs', '🔄 Synchronisation automatique & APIs'],
+      lblSyncGranularity: ['دقة التتبع والمزامنة:', 'Sync granularity:', 'Granularité de synchronisation :'],
+      lblSyncSourceMode: ['مصدر مزامنة بقية السور (2–77):', 'Surah 2–77 sync source:', 'Source de synchronisation (2–77) :'],
+      lblPreferQdcAudio: ['تفضيل المنشاوي مع ترديد الأطفال من Quran.com عند توفر توقيت مطابق', 'Prefer Minshawi with children from Quran.com when timing matches', 'Privilégier Minshawi avec enfants sur Quran.com si les repères concordent'],
+      lblAutoFetchMetadataApi: ['إكمال التفاسير ومقاصد السور ومعلوماتها تلقائياً عبر واجهات API المفتوحة', 'Auto-complete Tafsir, Maqasid & info via open APIs', 'Compléter automatiquement Tafsir & infos via API'],
+      lblPlaybackBehaviorLegend: ['🎚️ سلوك المشغل، السرعة، ومؤقت النوم', '🎚️ Playback Behavior, Speed & Sleep Timer', '🎚️ Lecture, vitesse et minuterie'],
+      lblDefaultSpeed: ['سرعة التلاوة الافتراضية:', 'Default playback speed:', 'Vitesse par défaut :'],
+      lblUnavailableSurahBehavior: ['عند اختيار سورة غير متوفرة للقارئ الحالي:', 'If Surah unavailable for reciter:', 'Si la sourate n’est pas disponible :'],
+      lblSeekStepSec: ['مقدار القفز الصوتي (Shift + الأسهم):', 'Seek step (Shift + Arrows):', 'Pas d’avance/retour :'],
+      lblSleepTimer: ['مؤقت النوم التلقائي لإيقاف التلاوة:', 'Auto sleep timer:', 'Minuterie de sommeil :'],
+      legendBrowserCache: ['⚡ خيارات التخزين المؤقت في المتصفح (Offline Cache)', '⚡ Browser Offline Cache Options', '⚡ Options du cache hors-ligne'],
+      lblEnableBrowserCache: ['تفعيل الذاكرة المؤقتة للمتصفح للاستماع والتصفح بدون إنترنت (Offline Cache)', 'Enable browser cache for offline listening and browsing', 'Activer le cache du navigateur pour le mode hors-ligne'],
+      lblAutoCachePlayed: ['حفظ تلقائي لجميع ما يتم الاستماع إليه أو قراءته في ذاكرة المتصفح للرجوع إليه أوفلاين', 'Automatically cache played audio and viewed pages for offline use', 'Mettre automatiquement en cache les fichiers écoutés'],
+      legendDownloads: ['مدير التحميل الشامل (جزء محدد / أجزاء / المصحف كامل / التفاسير والمقاصد)', 'Comprehensive Offline Download Manager (Juz / Multi-Juz / Full / Tafsir)', 'Gestionnaire de téléchargement complet'],
+      lblDownloadScope: ['نطاق السور للتحميل:', 'Surahs download scope:', 'Portée de téléchargement :'],
+      lblDownloadReciters: ['القراء المشمولون بالتحميل:', 'Reciters to download:', 'Récitateurs à télécharger :'],
+      lblBackupDataLegend: ['💾 النسخ الاحتياطي للإعدادات والمفضلة والإحصائيات', '💾 Settings, Favorites & Stats Backup', '💾 Sauvegarde et restauration'],
+      btnSettingsClose: ['إغلاق', 'Close', 'Fermer'],
+      guideBtnText: ['التعليمات وQCF4', 'Guide & QCF4', 'Guide & QCF4'],
+      lblWelcomeTitle: ['✨ مرحباً بك في المصحف المعلم — تعليمات البدء السريع وتجهيز QCF4', '✨ Welcome to The Teacher Quran — Quick-Start & QCF4 Setup', '✨ Bienvenue dans le Coran — Guide rapide & QCF4'],
+      btnDismissWelcomeBanner: ['✕ إخفاء عند البدء', '✕ Hide on startup', '✕ Masquer au démarrage'],
+      lblWelcomeDownloadQcf4Btn: ['تحميل الملفات الأساسية QCF4', 'Download Essential QCF4 Files', 'Télécharger les fichiers QCF4'],
+      lblWelcomeOpenGuideBtn: ['التعليمات الكاملة', 'Full Instructions', 'Instructions complètes'],
+      lblWelcomeOpenSettingsBtn: ['الإعدادات', 'Settings', 'Paramètres'],
+      lblShowWelcomeBanner: ['إظهار بطاقة الترحيب وتعليمات البدء وتجهيز QCF4 عند فتح الصفحة', 'Show welcome card, instructions & QCF4 setup on page load', 'Afficher la carte de bienvenue et QCF4 au démarrage'],
+      lblSettingsOpenGuide: ['فتح دليل التعليمات الشامل وتجهيز QCF4', 'Open Full Instructions & QCF4 Setup Guide', 'Ouvrir le guide complet et QCF4'],
+      lblQcf4EssentialsLegend: ['📐 تجهيز الملفات الأساسية وخطوط مصحف المدينة (QCF4 الكاملة)', '📐 Essential App Files & Madinah QCF4 Fonts Setup', '📐 Fichiers essentiels et polices QCF4'],
+      lblQcf4EssentialsDesc: ['تثبيت خطوط QCF4 (48 خطاً لكل صفحات المصحف الـ 604) مع ملفات النواة والخطوط النصية لتشغيل المصحف بسرعة فائقة وأوفلاين.', 'Install all 48 QCF4 glyph fonts (604 pages) plus core app & text fonts for fast offline reading.', 'Installer les 48 polices QCF4 (604 pages) et fichiers de base hors-ligne.'],
+      lblDownloadQcf4EssentialsBtn: ['تحميل الملفات الأساسية + خطوط QCF4 الكاملة', 'Download Essential Files + All 48 QCF4 Fonts', 'Télécharger les fichiers + 48 polices QCF4'],
+      lblDlOpenGuideBtn: ['التعليمات ودليل البدء', 'Instructions & Setup Guide', 'Instructions et guide'],
+      guideTitle: ['📘 دليل التعليمات وتجهيز الملفات الأساسية (QCF4)', '📘 Instructions Guide & Essential QCF4 Files Setup', '📘 Guide d’instructions et fichiers QCF4'],
+      lblGuideSec1Title: ['📖 1. القراءة وعرض المصحف الشريف (QCF4) والأجزاء', '📖 1. Reading, Madinah Mushaf (QCF4) & Juz Scopes', '📖 1. Lecture, Mushaf (QCF4) et plages Juz'],
+      lblGuideSec2Title: ['🎙️ 2. الاستماع والمزامنة الآلية (بالكلمة أو بالآية) ومؤقت النوم', '🎙️ 2. Audio, Auto-Sync (Word/Ayah) & Sleep Timer', '🎙️ 2. Audio, synchro auto (Mot/Verset) et minuteur'],
+      lblGuideSec3Title: ['📚 3. التفاسير، مقاصد السور، والتسميع الذكي (TajweedFormer V4)', '📚 3. Tafsirs, Surah Maqasid & Smart Tasmi’ (TajweedFormer V4)', '📚 3. Tafsirs, Maqasid et récitation (TajweedFormer V4)'],
+      lblGuideSec4Title: ['📥 4. تحميل الملفات الأساسية (QCF4) للعمل السريع وبدون إنترنت', '📥 4. Download Essential QCF4 Files for Fast Offline Use', '📥 4. Télécharger les fichiers QCF4 hors-ligne'],
+      lblGuideDownloadQcf4Btn: ['تحميل الملفات الأساسية QCF4 كاملة الآن', 'Download All Essential QCF4 Files Now', 'Télécharger tout le pack QCF4'],
+      lblGuideOpenDownloadsBtn: ['فتح مدير التحميل الشامل', 'Open Offline Download Manager', 'Ouvrir le gestionnaire de téléchargement'],
+      lblGuideShowOnStartup: ['إظهار بطاقة الترحيب وتعليمات البدء عند فتح الصفحة', 'Show welcome card & startup instructions on page load', 'Afficher les instructions au démarrage'],
+      btnGuideClose: ['إغلاق', 'Close', 'Fermer']
+    };
+    for (const [id, texts] of Object.entries(modalMap)) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = tr(texts[0], texts[1], texts[2]);
+    }
+
+    if (document.getElementById('btnScopeAll')) document.getElementById('btnScopeAll').textContent = tr('📖 المصحف كاملاً', '📖 Full Quran', '📖 Coran complet');
+    if (document.getElementById('btnScopeSingleJuz')) document.getElementById('btnScopeSingleJuz').textContent = tr('🔖 جزء محدد', '🔖 Single Juz', '🔖 Un Juz');
+    if (document.getElementById('btnScopeMultiJuz')) document.getElementById('btnScopeMultiJuz').textContent = tr('🧩 أجزاء محددة', '🧩 Multi-Juz', '🧩 Plusieurs Juz');
+    if (document.getElementById('btnScopeRange')) document.getElementById('btnScopeRange').textContent = tr('📑 نطاق سور', '📑 Surah Range', '📑 Plage');
+    if (dom.btnOpenScopeSettings) dom.btnOpenScopeSettings.textContent = tr('⚙️ تحديد الأجزاء', '⚙️ Configure Juz', '⚙️ Configurer Juz');
+    if (dom.btnRefreshInfoApi) dom.btnRefreshInfoApi.textContent = tr('🔄 إثراء عبر API', '🔄 Enrich via API', '🔄 Enrichir via API');
+    if (dom.btnRefreshEncyclopediaApi) dom.btnRefreshEncyclopediaApi.textContent = tr('🔄 إثراء API', '🔄 API Enrich', '🔄 Enrichir API');
+
+    app.library.updateViewScopeUI();
+    app.sync.updateQuickSyncButtonLabel();
+    updateDownloadButtonsLabels();
+    app.downloads.updateDownloadEstimateUI();
+    app.player.updateSleepTimerStatusUI();
+    app.downloads.checkEssentialQcf4Status();
+
+    if (dom.lblInfo) dom.lblInfo.textContent = app.library.getScopeDisplayTitle();
+    if (dom.selLang) dom.selLang.value = lang;
+    if (dom.lblMobileTabSurahs) dom.lblMobileTabSurahs.textContent = t('mobileTabSurahs');
+    if (dom.lblMobileTabMushaf) dom.lblMobileTabMushaf.textContent = t('mobileTabMushaf');
+    if (dom.lblMobileTitle) dom.lblMobileTitle.textContent = t('appTitle').split('-')[0].trim();
+
+    app.library.updateSelectionToolbar();
+    app.library.renderRecitersBar();
+    app.library.renderSurahCards();
+    app.player.updateNowPlayingInfo();
+    updateStatus(t('readyStatus'));
+    document.dispatchEvent(new CustomEvent('quran:langchange', { detail: { lang } }));
+  }
+
+  function updateDownloadButtonsLabels() {
+    const curAvailCount = getAvailableSurahNumbers(app.library.getCurrentReciter()).length;
+    const totalAll = RECITERS.reduce((sum, r) => sum + getAvailableSurahNumbers(r).length, 0);
+    const elOne = document.getElementById('lblDownloadOneReciter');
+    const elAll = document.getElementById('lblDownloadAllReciters');
+    const elCancel = document.getElementById('lblDownloadCancel');
+    const elClear = document.getElementById('lblClearCache');
+    if (elOne) elOne.textContent = t('downloadOneReciter', curAvailCount);
+    if (elAll) elAll.textContent = t('downloadAllReciters', totalAll);
+    if (elCancel) elCancel.textContent = t('downloadCancel');
+    if (elClear) elClear.textContent = t('clearCache');
+  }
+
+  function cycleLanguage() {
+    const langs = ['ar', 'en', 'fr'];
+    const nextIdx = (langs.indexOf(state.lang) + 1) % langs.length;
+    applyLanguage(langs[nextIdx]);
+  }
+
+  // ==========================================
+  // MODALS & DROPDOWNS
+  // ==========================================
+  function openModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) {
+      modal.style.display = 'flex';
+      closeAllDropdowns();
+    }
+  }
+
+  function closeModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal) modal.style.display = 'none';
+  }
+
+  function closeAllModals() {
+    document.querySelectorAll('.modal-backdrop').forEach(m => m.style.display = 'none');
+  }
+
+  function closeAllDropdowns() {
+    document.querySelectorAll('.dropdown-menu').forEach(d => d.classList.remove('show'));
+  }
+
+  function updateStatus(text) {
+    dom.lblStatus.textContent = text;
+  }
+
+  return {
+    applyTheme, applyUiSize, applyDarkImages, applyReadingAppearancePrefs, applyLanguage,
+    isMobileView, switchMobileView, updateStatus, t, getReciterDisplayName,
+    updateDownloadButtonsLabels, getSurahName, openModal, closeAllDropdowns, closeModal,
+    cycleTheme, closeAllModals, cycleLanguage
+  };
+}

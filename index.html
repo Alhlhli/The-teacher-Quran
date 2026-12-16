@@ -14,6 +14,7 @@
   <title>المصحف المعلم - القرآن الكريم كاملاً</title>
   <meta name="description" content="المصحف المعلم للقرآن الكريم كاملاً (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة وعارض المصحف الشريف والتفسير والتسميع الذكي.">
   <link rel="icon" type="image/x-icon" href="3ama.ico">
+  <script src="js/install.js?v=3.6.4" defer></script>
   <link rel="manifest" href="manifest.webmanifest">
   
   <!-- Google Fonts: Amiri & Noto Naskh Arabic -->
@@ -22,11 +23,11 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"></noscript>
   
-  <link rel="stylesheet" href="style.css?v=3.0.2">
-  <link rel="stylesheet" href="qcf4-fonts.css?v=3.0.2">
-  <link rel="stylesheet" href="tajweed-fonts.css?v=3.0.2">
-  <link rel="stylesheet" href="ux-enhancements.css?v=3.0.2">
-  <link rel="stylesheet" href="tasmi.css?v=3.0.2">
+  <link rel="stylesheet" href="style.css?v=3.6.4">
+  <link rel="stylesheet" href="qcf4-fonts.css?v=3.0.3">
+  <link rel="stylesheet" href="tajweed-fonts.css?v=3.0.3">
+  <link rel="stylesheet" href="ux-enhancements.css?v=3.0.3">
+  <link rel="stylesheet" href="tasmi.css?v=3.6.4">
 </head>
 <body>
   <div id="appContainer" class="app-container" data-mobile-view="surahs">
@@ -107,6 +108,12 @@
             <span id="shortcutsBtnText">الاختصارات</span>
           </button>
 
+          <!-- Instructions & QCF4 Guide Button -->
+          <button type="button" class="header-btn" id="btnGuide" title="التعليمات ودليل الاستخدام وتجهيز QCF4">
+            <span class="btn-icon">📘</span>
+            <span id="guideBtnText">التعليمات</span>
+          </button>
+
           <!-- About Button -->
           <button type="button" class="header-btn" id="btnAbout" title="حول البرنامج">
             <span class="btn-icon">ℹ</span>
@@ -162,7 +169,7 @@
 
         <!-- Student Voice Recording Practice & Smart Tasmi -->
         <div class="toolbar-group voice-practice-group" id="voicePracticeGroup">
-          <button type="button" class="tool-btn smart-tasmi-btn" id="btnSmartTasmi" title="التسميع والتعرف التلقائي على الصوت بالذكاء الاصطناعي محلياً (Tilawa)">
+          <button type="button" class="tool-btn smart-tasmi-btn" id="btnSmartTasmi" title="التسميع والتعرف التلقائي على الصوت بالذكاء الاصطناعي محلياً (TajweedFormer V4)">
             <span class="tasmi-live-dot" id="tasmiLiveDot"></span>
             <span id="lblSmartTasmi">🎯 التسميع الذكي</span>
           </button>
@@ -238,6 +245,40 @@
     </div>
 
 <main class="cards-viewport" id="cardsViewport">
+        <!-- بطاقة الترحيب وتعليمات البدء وتجهيز خطوط QCF4 عند أول فتح -->
+        <section class="welcome-guide-banner" id="welcomeGuideBanner" aria-label="تعليمات البدء وتجهيز الملفات الأساسية" style="display: none;">
+          <div class="welcome-guide-top">
+            <h2 class="welcome-guide-title" id="lblWelcomeTitle">✨ مرحباً بك في المصحف المعلم — تعليمات البدء السريع وتجهيز QCF4</h2>
+            <button type="button" class="welcome-close-btn" id="btnDismissWelcomeBanner" title="إخفاء بطاقة الترحيب عند البدء">✕ إخفاء عند البدء</button>
+          </div>
+          <div class="welcome-steps-grid" id="welcomeQuickSteps">
+            <div class="welcome-step-chip"><strong>📖 النطاق والتصفح:</strong> تصفح المصحف كاملاً (114 سورة) أو اختر جزءاً أو عدة أجزاء من الشريط أدناه.</div>
+            <div class="welcome-step-chip"><strong>🎙️ التلاوة والمزامنة:</strong> استمع لـ 9 قراء مع مزامنة آلية (بالكلمة أو بالآية) عبر QuickNav أو الإعدادات.</div>
+            <div class="welcome-step-chip"><strong>🎯 التسميع والتفسير:</strong> جرّب التسميع الذكي أوفلاين، و12 كتاب تفسير، ومقاصد السور بالـ API.</div>
+            <div class="welcome-step-chip"><strong>📥 خطوط QCF4 أوفلاين:</strong> حمّل 48 خط QCF4 + ملفات النواة الآن ليعمل المصحف بلا إنترنت وبأقصى سرعة.</div>
+          </div>
+          <div class="welcome-actions-bar">
+            <div class="welcome-buttons-group">
+              <button type="button" class="btn download-btn highlight" id="btnWelcomeDownloadQcf4">
+                📥 <span id="lblWelcomeDownloadQcf4Btn">تحميل الملفات الأساسية QCF4</span>
+              </button>
+              <button type="button" class="btn download-btn" data-install>تثبيت التطبيق</button>
+              <button type="button" class="btn download-btn" id="btnWelcomeOpenGuide">
+                📘 <span id="lblWelcomeOpenGuideBtn">التعليمات الكاملة</span>
+              </button>
+              <button type="button" class="btn clear-cache-btn" id="btnWelcomeOpenSettings">
+                ⚙️ <span id="lblWelcomeOpenSettingsBtn">الإعدادات</span>
+              </button>
+            </div>
+            <div class="welcome-qcf4-progress-row">
+              <div class="qcf4-mini-bar-wrap" id="welcomeQcf4ProgressWrap">
+                <div class="qcf4-mini-bar-fill" id="welcomeQcf4ProgressBar"></div>
+              </div>
+              <span class="qcf4-status-text" id="lblWelcomeQcf4Status">جاري فحص QCF4...</span>
+            </div>
+          </div>
+        </section>
+
         <!-- شريط اختيار نطاق العرض السريع: المصحف كامل / جزء محدد / أجزاء محددة / نطاق سور -->
         <div class="view-scope-bar" id="viewScopeBar">
           <div class="scope-pills-group" role="group" aria-label="نطاق العرض">
@@ -304,6 +345,7 @@
                 </button>
 
                 <!-- Repeat Mode Button -->
+                <button type="button" class="media-btn" id="btnReplayVerse" title="إعادة الآية الحالية" aria-label="إعادة الآية الحالية">↶</button>
                 <button type="button" class="media-btn repeat-btn" id="btnRepeat" title="تبديل نمط التكرار (R)">
                   <svg viewBox="0 0 24 24" class="media-svg" id="svgRepeat"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
                   <span class="repeat-badge" id="repeatBadge" style="display: none;">1</span>
@@ -402,7 +444,7 @@
           <!-- Page Switcher & Zoom Controls (For Image Tab) -->
           <div class="mushaf-page-controls" id="mushafPageControls">
             <button type="button" class="page-nav-btn" id="btnPagePrev" title="الصفحة السابقة">◀ السابقة</button>
-            <span class="mushaf-page-badge" id="lblMushafPageNumber">صفحة 582</span>
+            <span class="mushaf-page-badge" id="lblMushafPageNumber">صفحة 1</span>
             <button type="button" class="page-nav-btn" id="btnPageNext" title="الصفحة التالية">التالية ▶</button>
             
             <!-- Zoom Controls for Mushaf Page Image -->
@@ -414,7 +456,7 @@
             </div>
 
             <select id="selMushafEdition" class="mushaf-edition-select" title="اختر طبعة المصحف الشريف">
-              <!-- تُعبَّأ الخيارات ديناميكياً من MUSHAF_SOURCES في app.js -->
+              <!-- تُعبَّأ الخيارات ديناميكياً من MUSHAF_SOURCES في js/model.js -->
             </select>
           </div>
 
@@ -550,12 +592,21 @@
             </div>
           </div>
 
-          <!-- Tab 2b: Smart Tasmi & Automatic Voice Recognition (Tilawa) -->
+          <!-- Tab 2b: Smart Tasmi & Automatic Voice Recognition (TajweedFormer V4) -->
           <div class="mushaf-tab-content" id="contentMushafTasmi">
             <div class="tasmi-panel" id="tasmiPanel">
               <!-- تحذير السياق غير الآمن (عند الفتح عبر file://) -->
               <div class="tasmi-alert" id="tasmiInsecureNotice" style="display: none;"></div>
 
+              <div class="tasmi-mode-switch" id="tasmiEngines">
+                <button type="button" class="tasmi-mode-btn" id="btnFastEngine">تنبيه سريع</button>
+                <button type="button" class="tasmi-mode-btn" id="btnV4Engine">تحليل V4</button>
+              </div>
+              <p class="tasmi-stage-hint" id="lblTasmiEngine"></p>
+              <label class="tasmi-check-label" id="wrapQalqalah">
+                <input type="checkbox" id="chkQalqalah"><span id="lblQalqalah"></span>
+              </label>
+              <p class="tasmi-stage-hint" id="tasmiHeard" dir="auto" hidden><span></span><i style="opacity:.65"></i></p>
               <!-- اختيار النمط: تسميع محدد أم تعرف تلقائي حر -->
               <div class="tasmi-mode-switch" role="tablist" aria-label="نمط التسميع">
                 <button type="button" class="tasmi-mode-btn active" id="btnTasmiModeMemorize" data-tasmi-mode="memorization">📖 تسميع محدد (اختبار الحفظ)</button>
@@ -597,7 +648,7 @@
 
               <!-- خيار المزامنة التلقائية في وضع التعرف الحر -->
               <div class="tasmi-card" id="tasmiFreeCard" style="display: none;">
-                <p class="tasmi-stage-hint" id="lblTasmiFreeHint">ابدأ بالتلاوة من أي سورة في القرآن الكريم، وسيتعرّف المحرك تلقائياً على السورة والآية ويتتبّع قراءتك كلمة بكلمة محلياً دون رفع الصوت.</p>
+                <p class="tasmi-stage-hint" id="lblTasmiFreeHint">ابدأ بالتلاوة من أي سورة في القرآن الكريم، وسيتعرّف المحرك تلقائياً على السورة والآية ويتتبّع قراءتك كلمة بكلمة على جهازك.</p>
                 <div class="tasmi-toggles-row">
                   <label class="tasmi-check-label">
                     <input type="checkbox" id="chkTasmiFreeSyncMushaf" checked>
@@ -715,14 +766,15 @@
                 <p class="tasmi-stage-hint" id="lblTasmiFileHint" style="margin-top: 6px;">يمكنك التحقق من تلاوة مسجلة مسبقاً دون استخدام الميكروفون مباشرة.</p>
               </details>
 
-              <!-- إعدادات محرك Tilawa والتخزين أوفلاين -->
+              <!-- إعدادات محرك التسميع والتخزين أوفلاين -->
               <details class="tasmi-details" id="tasmiOptionsDetails">
-                <summary id="lblTasmiOptionsSummary">⚙️ إعدادات محرك Tilawa والتخزين بدون إنترنت</summary>
+                <summary id="lblTasmiOptionsSummary">⚙️ إعدادات محرك التسميع والتخزين بدون إنترنت</summary>
                 <div class="tasmi-options-grid">
                   <div class="tasmi-field">
-                    <label for="selTasmiTier" id="lblTasmiTier">جودة وحجم النموذج:</label>
+                    <label for="selTasmiTier" id="lblTasmiTier">محرك التسميع</label>
                     <select id="selTasmiTier" class="tasmi-select">
-                      <option value="auto">تلقائي حسب الجهاز (موصى به)</option>
+                      <option value="v4">TajweedFormer V4</option>
+                      <option value="auto">Tilawa</option>
                       <option value="lite">خفيف وسريع (Lite ~25 MB)</option>
                       <option value="full">كامل وأعلى دقة (Full ~68 MB)</option>
                     </select>
@@ -743,13 +795,13 @@
                 </div>
                 <div class="tasmi-controls-row" style="margin-top: 10px;">
                   <button type="button" class="tasmi-secondary-btn" id="btnTasmiPreload">📥 تحميل وتجهيز المحرك أوفلاين</button>
-                  <button type="button" class="tasmi-secondary-btn" id="btnTasmiClearCache">🗑 حذف ذاكرة Tilawa</button>
+                  <button type="button" class="tasmi-secondary-btn" id="btnTasmiClearCache">🗑 حذف النموذج</button>
                   <span class="tasmi-stage-hint" id="lblTasmiCacheStatus"></span>
                 </div>
               </details>
 
               <p class="tasmi-footer-note" id="lblTasmiFooterNote">
-                يعمل محرك التسميع محلياً على جهازك بالكامل عبر <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener noreferrer">Tilawa</a> دون إرسال أي صوت عبر الإنترنت (مخصص لقراءة حفص عن عاصم؛ ولا يقيّم أحكام التجويد).
+                تعمل المطابقة محليًا. مشاركة التسجيلات اختيارية. قد تخطئ المتابعة الآلية ولا تغني عن المعلّم.
               </p>
             </div>
           </div>
@@ -887,22 +939,60 @@
           </div>
         </div>
 
-        <div class="stats-table-wrapper">
-          <h4 class="stats-table-title">سجل استماع السور:</h4>
-          <table class="stats-detail-table">
-            <thead>
-              <tr>
-                <th>السورة</th>
-                <th>عدد المرات</th>
-                <th>إجمالي الوقت</th>
-                <th>آخر استماع</th>
-              </tr>
-            </thead>
-            <tbody id="statsTableBody">
-              <!-- Rendered dynamically -->
-            </tbody>
-          </table>
+        <div class="stats-charts">
+          <figure class="stats-chart">
+            <figcaption id="statsSurahChartTitle">أعلى ٥ سور بمدة الاستماع</figcaption>
+            <ul class="stats-chart-bars" id="statsSurahChart" aria-labelledby="statsSurahChartTitle"></ul>
+          </figure>
+          <figure class="stats-chart stats-chart-reciters">
+            <figcaption id="statsReciterChartTitle">أعلى ٥ قرّاء بعدد مرات التشغيل</figcaption>
+            <ul class="stats-chart-bars" id="statsReciterChart" aria-labelledby="statsReciterChartTitle"></ul>
+          </figure>
         </div>
+
+        <section class="stats-table-wrapper" aria-labelledby="statsSurahTableTitle">
+          <div class="stats-table-heading">
+            <h4 id="statsSurahTableTitle">سجل استماع السور</h4>
+            <label for="statsSurahSort">الترتيب</label>
+            <select id="statsSurahSort">
+              <option value="number">ترتيب المصحف</option>
+              <option value="seconds">مدة الاستماع</option>
+              <option value="plays">مرات التشغيل</option>
+              <option value="lastPlayed">آخر استماع</option>
+            </select>
+          </div>
+          <div class="stats-table-scroll" role="region" aria-labelledby="statsSurahTableTitle" tabindex="0">
+            <table class="stats-detail-table" aria-labelledby="statsSurahTableTitle">
+              <thead>
+                <tr>
+                  <th scope="col">السورة</th>
+                  <th scope="col">مرات التشغيل</th>
+                  <th scope="col">مدة الاستماع</th>
+                  <th scope="col">آخر استماع</th>
+                </tr>
+              </thead>
+              <tbody id="statsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="stats-table-wrapper" aria-labelledby="statsReciterTableTitle">
+          <div class="stats-table-heading">
+            <h4 id="statsReciterTableTitle">سجل تشغيل القرّاء</h4>
+          </div>
+          <div class="stats-table-scroll" role="region" aria-labelledby="statsReciterTableTitle" tabindex="0">
+            <table class="stats-detail-table" aria-labelledby="statsReciterTableTitle">
+              <thead>
+                <tr>
+                  <th scope="col">القارئ</th>
+                  <th scope="col">مرات التشغيل</th>
+                  <th scope="col">النسبة من التشغيل</th>
+                </tr>
+              </thead>
+              <tbody id="statsReciterTableBody"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn clear-cache-btn" id="btnResetStats">تصفير الإحصائيات</button>
@@ -951,7 +1041,7 @@
       <div class="modal-header">
         <div class="about-header-titles">
           <h3 class="modal-title" id="aboutTitle">المصحف المعلم - القرآن الكريم</h3>
-          <span class="about-version" id="aboutVersion">الإصدار 3.0.0</span>
+          <span class="about-version" id="aboutVersion">الإصدار 3.6.4</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
@@ -1010,6 +1100,7 @@
         
         <!-- Tab 1: Appearance & Language -->
         <div class="settings-tab-pane active" id="paneSetGeneral">
+          <button type="button" class="btn download-btn" data-install>تثبيت التطبيق</button>
           <fieldset class="settings-group">
             <legend id="legendGeneral">المظهر والألوان</legend>
             <div class="settings-row">
@@ -1089,6 +1180,13 @@
                 <input type="checkbox" id="chkKeyboardShortcuts" checked>
                 <span id="lblKeyboardShortcuts">تفعيل اختصارات لوحة المفاتيح السريعة (المسافة، الأسهم، تكبير المصحف)</span>
               </label>
+              <label class="check-label">
+                <input type="checkbox" id="chkShowWelcomeBanner" checked>
+                <span id="lblShowWelcomeBanner">إظهار بطاقة الترحيب وتعليمات البدء وتجهيز QCF4 عند فتح الصفحة</span>
+              </label>
+            </div>
+            <div class="sync-status-actions-row">
+              <button type="button" class="btn download-btn" id="btnSettingsOpenGuide">📘 <span id="lblSettingsOpenGuide">فتح دليل التعليمات الشامل وتجهيز QCF4</span></button>
             </div>
           </fieldset>
         </div>
@@ -1338,21 +1436,15 @@
               <div class="setting-item">
                 <label for="selSyncSourceMode" id="lblSyncSourceMode">مصدر مزامنة بقية السور (2–77):</label>
                 <select id="selSyncSourceMode" class="settings-select">
-                  <option value="auto" selected>🤖 تلقائي ذكي (محلي + QDC + MP3Quran + محلل صوتي)</option>
-                  <option value="qdc">📘 Quran.com QDC Word-Sync (للمنشاوي والحصري المعلم)</option>
-                  <option value="mp3quran">🎙️ MP3Quran Ayat API + توزيع صوتي للكلمات</option>
-                  <option value="phonetic_only">⚡ تقدير وتوزيع صوتي محلي فوري</option>
+                  <option value="auto" selected>تلقائي · جداول المعلّم ومحاذاة التسجيل عبر QUD</option>
+                  <option value="local_only">الجداول المحفوظة فقط</option>
                 </select>
               </div>
             </div>
             <div class="checkbox-list" style="margin-top: 10px;">
               <label class="check-label">
                 <input type="checkbox" id="chkPreferQdcAudio" checked>
-                <span id="lblPreferQdcAudio">استخدام البث المتزامن من QDC للمنشاوي والحصري في السور (2–77) لمطابقة دقيقة 100% بالكلمة</span>
-              </label>
-              <label class="check-label">
-                <input type="checkbox" id="chkAutoDetectSpeechOnset" checked>
-                <span id="lblAutoDetectSpeechOnset">تحليل صوتي تلقائي (Web Audio VAD) لتجاوز مقدمة الاستعاذة والبسملة في بقية السور</span>
+                <span id="lblPreferQdcAudio">تفضيل المنشاوي مع ترديد الأطفال من Quran.com عند توفر توقيت مطابق</span>
               </label>
               <label class="check-label">
                 <input type="checkbox" id="chkAutoFetchMetadataApi" checked>
@@ -1432,6 +1524,29 @@
             </div>
           </fieldset>
 
+          <fieldset class="settings-group download-manager-group" id="legendQcf4Essentials">
+            <legend id="lblQcf4EssentialsLegend">📐 تجهيز الملفات الأساسية وخطوط مصحف المدينة (QCF4 الكاملة)</legend>
+            <p class="dl-quota-line" id="lblQcf4EssentialsDesc">تثبيت خطوط QCF4 (48 خطاً لكل صفحات المصحف الـ 604) مع ملفات النواة والخطوط النصية لتشغيل المصحف بسرعة فائقة وأوفلاين.</p>
+            <div class="download-status-info">
+              <p id="lblQcf4CacheStatus">حالة الملفات الأساسية QCF4: جاري الفحص...</p>
+              <div class="download-progress-bar-wrapper">
+                <div class="download-progress-bar" id="qcf4ProgressBar" style="width: 0%;"></div>
+              </div>
+              <div class="download-progress-labels">
+                <span id="qcf4CurrentFile">جاهز لتحميل الملفات الأساسية</span>
+                <span id="qcf4Percent">0%</span>
+              </div>
+            </div>
+            <div class="download-actions-row">
+              <button type="button" class="btn download-btn highlight" id="btnDownloadQcf4Essentials">
+                📥 <span id="lblDownloadQcf4EssentialsBtn">تحميل الملفات الأساسية + خطوط QCF4 الكاملة</span>
+              </button>
+              <button type="button" class="btn clear-cache-btn" id="btnDlOpenGuide">
+                📘 <span id="lblDlOpenGuideBtn">التعليمات ودليل البدء</span>
+              </button>
+            </div>
+          </fieldset>
+
           <fieldset class="settings-group download-manager-group">
             <legend id="legendDownloads">مدير التحميل الشامل (جزء محدد / أجزاء / المصحف كامل / التفاسير والمقاصد)</legend>
 
@@ -1497,7 +1612,7 @@
 
             <div class="checkbox-grid" style="margin-top: 10px;">
               <label class="check-label"><input type="checkbox" id="chkDlAudio" checked> <span>🎵 تحميل التلاوات الصوتية (MP3)</span></label>
-              <label class="check-label"><input type="checkbox" id="chkDlTimings" checked> <span>⏱ تحميل بيانات التوقيت والمزامنة (API)</span></label>
+              <label class="check-label"><input type="checkbox" id="chkDlTimings" checked> <span>⏱ تنزيل جداول كلمات المصحف المعلّم وتوقيتات المنشاوي مع الأطفال</span></label>
               <label class="check-label"><input type="checkbox" id="chkDlInfoApi" checked> <span>ℹ️ حفظ معلومات ومقاصد السور (API)</span></label>
               <label class="check-label"><input type="checkbox" id="chkDlSkipExisting" checked> <span>⏭ تخطي الملفات المخزنة مسبقاً</span></label>
             </div>
@@ -1538,7 +1653,7 @@
           </fieldset>
 
           <fieldset class="settings-group download-manager-group">
-            <legend id="legendTasmiDownloads">🎯 محرك التسميع الذكي أوفلاين (Tilawa)</legend>
+            <legend id="legendTasmiDownloads">🎯 محرك التسميع الذكي أوفلاين (TajweedFormer V4)</legend>
             <div class="download-status-info">
               <p id="lblSettingsTasmiCacheStatus">حالة نموذج التسميع: جاري الفحص...</p>
             </div>
@@ -1573,21 +1688,112 @@
   <!-- صوت تسجيل الطالب (يُشغَّل مباشرة بدون نافذة منبثقة) -->
   <audio id="recordedAudioElement" preload="auto" style="display: none;"></audio>
 
+  <!-- Modal 5: Comprehensive Instructions & Essential QCF4 Setup Modal -->
+  <div class="modal-backdrop" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideTitle" style="display: none;">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h3 class="modal-title" id="guideTitle">📘 دليل التعليمات وتجهيز الملفات الأساسية (QCF4)</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="guideModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-sections-list" id="guideSectionsWrap">
+          <div class="guide-card">
+            <h4 class="guide-card-title" id="lblGuideSec1Title">📖 1. القراءة وعرض المصحف الشريف (QCF4) والأجزاء</h4>
+            <ul class="guide-card-list">
+              <li>اختر نطاق العرض من الشريط أعلى البطاقات: <strong>المصحف كاملاً (114 سورة)</strong> أو <strong>جزء محدد (1–30)</strong> أو <strong>أجزاء محددة متعددة</strong> أو <strong>نطاق سور</strong>.</li>
+              <li>في لوحة المصحف استخدم قائمة الخطوط لاختيار <strong>مصحف مجمع الملك فهد (QCF4)</strong> بـ 15 سطراً للصفحة، أو مصحف <strong>التجويد الملون</strong>، كما يمكنك تغيير لون الورق وتباعد الأسطر من <em>الإعدادات ← النطاق والواجهة</em>.</li>
+              <li>يمكنك تغيير وظيفة النقر على أي كلمة في المصحف (انتقال صوتي، أو نسخ الآية، أو فتح تفسيرها مباشرة).</li>
+            </ul>
+          </div>
+
+          <div class="guide-card">
+            <h4 class="guide-card-title" id="lblGuideSec2Title">🎙️ 2. الاستماع والمزامنة الآلية (بالكلمة أو بالآية) ومؤقت النوم</h4>
+            <ul class="guide-card-list">
+              <li>اختر القارئ المعلم من الشريط العلوي (9 قراء معلمين) واضغط على السورة للاستماع مع متابعة التظليل اللحظي.</li>
+              <li>بدّل فوراً بين المزامنة <strong>🔤 بالكلمة</strong> أو <strong>📖 بالآية</strong> عبر زر الشريط السريع في المصحف أو من تبويب <em>التلاوة والمزامنة</em>.</li>
+              <li>يتبع التظليل قراءة المعلّم والترديد. عند غياب التوقيت المطابق يستمر الصوت، ويمكن طلب محاذاة التسجيل التعليمي عبر QUD من إعدادات التلاوة. بعض التوقيتات تقريبية.</li>
+              <li>اضبط <strong>مؤقت النوم التلقائي</strong> والتبديل التلقائي لقارئ متاح ومقدار القفز الصوتي من تبويب <em>التلاوة والمزامنة</em>.</li>
+            </ul>
+          </div>
+
+          <div class="guide-card">
+            <h4 class="guide-card-title" id="lblGuideSec3Title">📚 3. التفاسير، مقاصد السور، والتسميع الذكي (TajweedFormer V4)</h4>
+            <ul class="guide-card-list">
+              <li>تتوفر جميع مقاصد السور ودراساتها، و12 كتاب تفسير ومصدر (أوفلاين وعبر API تلقائياً) مع زر تحديث عبر API وطباعة الموسوعة بصيغة PDF.</li>
+              <li>لتسميع حفظك: افتح تبويب <strong>🎤 التسميع</strong> أو الشريط المدمج في المصحف واختر <em>تسميع محدد</em> أو <em>تعرّف تلقائي حر</em> مع تظليل الكلمات وإخفاء أرقام الآيات.</li>
+            </ul>
+          </div>
+
+          <div class="guide-card">
+            <h4 class="guide-card-title" id="lblGuideSec4Title">📥 4. تحميل الملفات الأساسية (QCF4) للعمل السريع وبدون إنترنت</h4>
+            <ul class="guide-card-list">
+              <li>يتطلب عرض صفحات المصحف الـ 604 بدون إنترنت تخزين <strong>48 خط QCF4 + ملفات النواة الأساسية والخطوط النصية</strong> داخل ذاكرة المتصفح.</li>
+              <li>اضغط الزر أدناه لتثبيت الملفات الأساسية مرة واحدة في المتصفح:</li>
+            </ul>
+            <div class="download-status-info" style="margin-top: 8px;">
+              <p id="lblGuideQcf4Status">جاري فحص حالة الملفات الأساسية QCF4...</p>
+              <div class="download-progress-bar-wrapper">
+                <div class="download-progress-bar" id="guideQcf4ProgressBar" style="width: 0%;"></div>
+              </div>
+              <div class="download-progress-labels">
+                <span id="guideQcf4CurrentFile">جاهز للتجهيز</span>
+                <span id="guideQcf4Percent">0%</span>
+              </div>
+            </div>
+            <div class="download-actions-row" style="margin-top: 8px;">
+              <button type="button" class="btn download-btn highlight" id="btnGuideDownloadQcf4">
+                📥 <span id="lblGuideDownloadQcf4Btn">تحميل الملفات الأساسية QCF4 كاملة الآن</span>
+              </button>
+              <button type="button" class="btn clear-cache-btn" id="btnGuideOpenDownloads">
+                📦 <span id="lblGuideOpenDownloadsBtn">فتح مدير التحميل الشامل</span>
+              </button>
+            </div>
+            <label class="check-label" style="margin-top: 10px;">
+              <input type="checkbox" id="chkGuideShowOnStartup" checked>
+              <span id="lblGuideShowOnStartup">إظهار بطاقة الترحيب وتعليمات البدء عند فتح الصفحة</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn modal-action-btn" data-close-modal="guideModal" id="btnGuideClose">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
   <!-- حاوية الطباعة المباشرة للموسوعة (تظهر فقط أثناء طباعة المتصفح / حفظ PDF) -->
   <div id="encyclopediaPrintRoot" class="encyclopedia-print-root" aria-hidden="true"></div>
 
   <!-- Scripts -->
-  <script src="quran-data.js?v=3.0.2"></script>
-  <script src="qcf4-data.js?v=3.0.2"></script>
-  <script src="quran-timing.js?v=3.0.2"></script>
-  <script src="tajweed-data.js?v=3.0.2"></script>
-  <script src="chapter-studies.js?v=3.0.2"></script>
-  <script src="almatny-data.js?v=3.0.2"></script>
-  <script src="basmala-svg.js?v=3.0.2"></script>
-  <script src="midad-audio.js?v=3.0.2"></script>
-  <script src="quran-sync-api.js?v=3.0.2"></script>
-  <script src="app.js?v=3.0.2"></script>
-  <script src="tasmi.js?v=3.0.2"></script>
-  <script src="ux-enhancements.js?v=3.0.2"></script>
+  <dialog id="installHelp" aria-labelledby="installHeading">
+    <h2 id="installHeading"></h2>
+    <p id="installInstructions"></p>
+    <form method="dialog"><button class="btn download-btn" id="installClose">إغلاق</button></form>
+  </dialog>
+  <script src="quran-data.js?v=3.0.3"></script>
+  <script src="qcf4/index.js?v=3.6.4"></script>
+  <script src="quran-timing.js?v=3.6.4"></script>
+  <script src="js/teaching-index.js?v=3.4.2.1"></script>
+  <script src="tajweed-data.js?v=3.0.3"></script>
+  <script src="basmala-svg.js?v=3.0.3"></script>
+  <script src="js/teaching-sources.js?v=3.6.4"></script>
+  <script src="js/midad.js?v=3.6.4"></script>
+  <script src="quran-sync-api.js?v=3.6.4"></script>
+  <script src="js/dom.js?v=3.6.4"></script>
+  <script src="js/downloads.js?v=3.6.4"></script>
+  <script src="js/events.js?v=3.6.4"></script>
+  <script src="js/library.js?v=3.6.4"></script>
+  <script src="js/model.js?v=3.6.4"></script>
+  <script src="js/mushaf.js?v=3.6.4"></script>
+  <script src="js/player.js?v=3.6.4"></script>
+  <script src="js/qcf4.js?v=3.6.4"></script>
+  <script src="js/stats.js?v=3.6.4"></script>
+  <script src="js/study.js?v=3.6.4"></script>
+  <script src="js/sync.js?v=3.6.4"></script>
+  <script src="js/ui.js?v=3.6.4"></script>
+  <script src="app.js?v=3.6.4"></script>
+  <script src="tasmi.js?v=3.6.4"></script>
+  <script src="ux-enhancements.js?v=3.6.4"></script>
+  <div id="tasmiEarlyAlert" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

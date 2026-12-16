@@ -1,86 +1,109 @@
-/* Service Worker — تخزين مؤقت لهيكل التطبيق ليعمل بسرعة وبدون إنترنت.
-   - لا يعترض الصوت (mp3/Range) ولا الطلبات الخارجية (روابط مداد المتجددة).
-   - غيّر VERSION عند كل إصدار لتحديث الذاكرة. */
-const VERSION = 'v3.0.2';
-const SHELL = `quran-shell-${VERSION}`;
-const RUNTIME = `quran-runtime-${VERSION}`;
+'use strict';
 
-const CORE = [
-  './', './index.html', './style.css', './qcf4-fonts.css', './ux-enhancements.css', './tasmi.css', './tajweed-fonts.css',
-  './app.js', './quran-sync-api.js', './ux-enhancements.js', './tasmi.js', './quran-data.js', './qcf4-data.js', './quran-timing.js',
-  './tajweed-data.js', './chapter-studies.js', './almatny-data.js',
-  './basmala-svg.js', './midad-audio.js', './manifest.webmanifest',
-  './icons/icon-32.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './3ama.ico'
-];
+const SHELL = 'quran-shell-v3.6.4';
+const RUNTIME = 'quran-runtime-v3.6.4';
+const ESSENTIALS = 'quran-qcf4-core-v1';
+const scope = self.registration.scope;
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(SHELL)
-      // addAll يفشل كلياً إن فشل ملف واحد؛ نضيف كل ملف على حدة
-      .then((c) => Promise.all(CORE.map((u) => c.add(u).catch(() => null))))
-      .then(() => self.skipWaiting())
-  );
+// نأخذ ملفات الإقلاع وإصداراتها من الصفحة نفسها. ملفات السور تُطلب عند القراءة فقط.
+async function installShell() {
+  const cache = await caches.open(SHELL);
+  const index = await fetch('./index.html', { cache: 'no-cache' });
+  if (!index.ok) throw new Error('Could not load index.html');
+  const html = await index.clone().text();
+  const assets = new Set(['./js/tasmi-rules.js?v=3.6.4','./js/tasmi-v4.js?v=3.6.4','./js/tasmi-feedback.js?v=3.6.4']);
+  for (const [, src] of html.matchAll(/<(?:link|script)\b[^>]*?\b(?:href|src)="([^"]+)"/gi)) {
+    const url = new URL(src, scope);
+    if (url.href.startsWith(scope) && !url.pathname.endsWith('/js/measure.js')) assets.add(url.href);
+  }
+  await Promise.all([...assets].map(url => cache.add(url)));
+  await cache.put('./index.html', index);
+  await cache.add('./sound/minshawi/001.mp3').catch(() => {});
+  await self.skipWaiting();
+}
+
+self.addEventListener('install', event => event.waitUntil(installShell()));
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(name =>
+      /^quran-(shell|runtime)-/.test(name) && ![SHELL, RUNTIME].includes(name)
+    ).map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => ![SHELL, RUNTIME].includes(k)).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
-});
+async function cachedFirst(request, name) {
+  const hit = await caches.match(request);
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (response.ok && response.status === 200) {
+    try {
+      const cache = await caches.open(name);
+      await cache.put(request, response.clone());
+    } catch (error) {
+      console.warn('Cache unavailable', error);
+    }
+  }
+  return response;
+}
 
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
+async function navigate(request) {
+  try {
+    const response = await fetch(request);
+    if (response.ok) return response;
+    return await caches.match('./index.html', { cacheName: SHELL }) || response;
+  } catch (error) {
+    const hit = await caches.match('./index.html', { cacheName: SHELL }) || await caches.match('./index.html');
+    if (hit) return hit;
+    throw error;
+  }
+}
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET' || req.headers.has('range')) return;
+  // Keep the last working loader offline. Quran Lab manages the signed model in its frame.
+  if (['https://web.quranlab.ai/4/loader.js', 'https://web2.quranlab.ai/4/loader.js'].includes(req.url) && req.mode === 'cors') {
+    event.respondWith((async () => {
+      const cache = await caches.open('quranlab-loader-v4');
+      try {
+        const res = await fetch(req);
+        if (res.ok && /javascript/i.test(res.headers.get('content-type'))) {
+          await cache.put(req, res.clone()).catch(() => {});
+          return res;
+        }
+        return await cache.match(req) || res;
+      } catch (error) {
+        const stored = await cache.match(req);
+        if (stored) return stored;
+        throw error;
+      }
+    })());
+    return;
+  }
+  if (req.url.startsWith('https://tilawa.dev/v1/runtime/ort/')) {
+    event.respondWith(cachedFirst(req, 'tilawa-runtime-v1'));
+    return;
+  }
+  if (!req.url.startsWith(scope)) return;
   const url = new URL(req.url);
-  if (req.method !== 'GET') return;
-  if (url.origin === 'https://tilawa.dev' && url.pathname.startsWith('/v1/runtime/ort/')) {
-    e.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(RUNTIME).then((c) => c.put(req, copy));
-        }
-        return res;
-      }))
-    );
-    return;
-  }
-  if (url.origin !== location.origin) return;                 // لا نلمس الطلبات الخارجية
-  if (req.headers.has('range')) return;                       // الصوت والفيديو
   if (/\.(mp3|ogg|wav|m4a|webm|mp4)$/i.test(url.pathname)) return;
-
-  // التنقل: الشبكة أولاً ثم الذاكرة (لتصل التحديثات بسرعة)
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).catch(() => caches.match('./index.html')));
+    event.respondWith(navigate(req));
     return;
   }
-
-  // ملفات الكود الأساسية (JS/MJS/CSS/HTML): الشبكة أولاً لضمان وصول أي تعديل فوراً، ثم الذاكرة عند انقطاع الإنترنت
-  if (/\.(js|mjs|css|html)$/i.test(url.pathname) && !/\/(tafsir|Assets)\//.test(url.pathname)) {
-    e.respondWith(
-      fetch(req).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(SHELL).then((c) => c.put(req, copy));
-        }
-        return res;
-      }).catch(() => caches.match(req))
-    );
-    return;
+  // يتولى مدير التحميل حفظ الطلبات الصريحة مرة واحدة بنفسه.
+  if (req.headers.get('X-Quran-Download') === 'essential') return;
+  const isReadingAsset = /\/(?:qcf4\/\d+-[a-f0-9]+\.js|Assets\/Fonts\/(?:QCF4_[^/]+|AmiriQuran\.ttf|MeQuran\.ttf|UthmanNaskh\.woff2))$/.test(url.pathname);
+  if (url.pathname.includes('/vendor/tilawa/')) {
+    event.respondWith(cachedFirst(req, RUNTIME));
+  } else if (isReadingAsset) {
+    event.respondWith(cachedFirst(req, ESSENTIALS));
+  } else if (url.searchParams.has('v') || /\/(?:tafsir|Assets)\//.test(url.pathname) || !/\.(?:m?js|css|html)$/i.test(url.pathname)) {
+    event.respondWith(cachedFirst(req, RUNTIME));
+  } else {
+    event.respondWith(fetch(req).catch(() => caches.match(req)));
   }
-
-  // بقية الملفات (خطوط، تفاسير، صور): الذاكرة أولاً مع تحديث في الخلفية
-  e.respondWith(
-    caches.match(req).then((hit) => {
-      const net = fetch(req).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(/\/(tafsir|Assets)\//.test(url.pathname) ? RUNTIME : SHELL).then((c) => c.put(req, copy));
-        }
-        return res;
-      }).catch(() => hit);
-      return hit || net;
-    })
-  );
 });

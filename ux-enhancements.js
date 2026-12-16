@@ -230,7 +230,7 @@
   /* ---------- 8) تسجيل Service Worker (يعمل على https أو localhost فقط) ---------- */
   safe('sw', () => {
     if (!('serviceWorker' in navigator)) return;
-    if (!(location.protocol === 'https:' || location.hostname === 'localhost')) return;
+    if (!window.isSecureContext || !/^https?:$/.test(location.protocol)) return;
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').catch((e) => console.warn('[sw]', e));
     });
