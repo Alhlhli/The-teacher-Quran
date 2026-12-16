@@ -94,7 +94,8 @@ function createLibrary(app) {
 
     // نلتقط موضع التشغيل والكلمة الحالية قبل تغيير القارئ
     const hasActiveAudio = state.currentSurahNumber !== null;
-    const wasPlaying = state.isPlaying;
+    // The media element changes synchronously, whereas play/pause events arrive later.
+    const wasPlaying = !dom.audio.paused && !dom.audio.ended;
     const oldTimeSec = hasActiveAudio ? (dom.audio.currentTime || 0) : 0;
     const target = hasActiveAudio ? app.sync.playbackTarget(oldTimeSec, dom.audio.duration) : null;
 
