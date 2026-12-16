@@ -86,7 +86,14 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
     height: auto;
     width: 100%;
   }
-  .surahs-content-column, .mushaf-side-panel { height: 100%; min-height: 0; }
+  .surahs-content-column, .mushaf-side-panel { height: 100%; min-height: 0; min-width: 0; }
+  #btnFocusPage { display: none; }
+  [data-mobile-view="mushaf"]:has(#contentMushafText.active) #btnFocusPage { display: inline-grid; place-content: center; }
+  #btnFocusPage[aria-pressed=true] { color: var(--accent-gold); background: var(--input-bg); }
+  [data-mobile-view="mushaf"]:has(#btnFocusPage[aria-pressed=true]):has(#contentMushafText.active)
+    :is(.mushaf-panel-header, #mushafSubBar, #mushafQuickNav, #mushafTasmiBar:not(:has(.is-listening))) {
+    display: none !important;
+  }
 
   /* --- 3.2 شريط التنقل العلوي: أهداف لمس مريحة --- */
   .mobile-nav-tab { min-height: 36px; padding: 6px 14px; font-size: 0.86rem; }
@@ -187,7 +194,6 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
     min-width: 0; width: 100%; text-align: center;
   }
   .player-info-box .now-playing-title { flex: 0 1 auto; font-size: 0.95rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .player-info-box .now-playing-reciter { font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .player-buttons-box { flex-wrap: nowrap; justify-content: space-between; gap: 4px; width: 100%; }
   .media-btn { width: 44px; height: 44px; flex: 0 0 auto; }
   .media-btn.play-pause-btn { width: 54px; height: 54px; border-radius: 50%; }
@@ -232,20 +238,22 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
     gap: 4px; padding: 4px 8px;
   }
   .mushaf-quicknav .quicknav-select {
-    flex: 1 1 115px; min-width: 95px; max-width: none;
+    flex: 1 1 82px; min-width: 72px; max-width: none;
     height: 32px; font-size: 0.82rem; padding: 0 6px; border-radius: 8px; order: 0;
   }
   .mushaf-quicknav .quicknav-select.quicknav-verse {
-    flex: 0 0 58px; min-width: 52px; max-width: 68px;
+    flex: 0 0 54px; min-width: 48px; max-width: 68px;
     height: 32px; font-size: 0.82rem; padding: 0 4px; order: 1;
   }
-  .mushaf-quicknav #btnQuickPrevVerse { order: 2; flex: 0 0 auto; }
-  .mushaf-quicknav #btnQuickSwitch    { order: 3; flex: 0 1 auto; }
-  .mushaf-quicknav #btnQuickNextVerse { order: 4; flex: 0 0 auto; }
+  #mushafQuickNav #btnQuickPrevVerse, #mushafQuickNav #btnQuickNextVerse {
+    order: 2; flex: 0 0 34px; font-size: 1.25rem; direction: ltr;
+  }
+  .mushaf-quicknav #btnQuickSwitch { order: 3; }
+  .mushaf-quicknav #btnQuickSyncMode { order: 4; }
   .mushaf-quicknav #btnQuickFollow    { order: 5; flex: 1 1 100%; height: 30px; }
   .mushaf-quicknav .page-nav-btn {
     min-height: 32px; height: 32px; min-width: 0;
-    padding: 0 8px; font-size: 0.76rem; border-radius: 8px;
+    padding: 0 5px; font-size: 0.76rem; border-radius: 8px;
     white-space: nowrap; justify-content: center;
   }
 
@@ -254,7 +262,15 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
   .surah-vocalized-title { font-size: 1.25rem; margin-bottom: 2px; }
   .basmala-text { font-size: 1.35rem; }
   .quran-verses-container { padding: 2px 2px; }
-  .mushaf-real-page { padding: 8px 8px; margin-bottom: 10px; }
+  .mushaf-real-page { padding: 8px 10px; margin-bottom: 10px; }
+  .view-scope-bar { padding: 4px; margin-bottom: 8px; gap: 4px; }
+  .scope-pills-group { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .scope-pills-group > button { flex-shrink: 0; white-space: nowrap; }
+  .reciter-tag { font-size: .7rem; }
+  #selPlayerReciter { max-width: 134px; height: 38px; }
+  #playerIsland .player-info-box { align-items: center; }
+  #playerIsland .player-buttons-box { gap: 2px; }
+  #playerIsland .media-btn:not(.play-pause-btn) { max-width: 12vw; }
   .mushaf-panel-body {
     padding: 6px 6px calc(10px + env(safe-area-inset-bottom, 0));
     overscroll-behavior: contain;
@@ -300,6 +316,11 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
   .modal-card input[type="text"], .modal-card input[type="search"], .modal-card select { font-size: 16px; min-height: 44px; }
   .modal-card input[type="radio"], .modal-card input[type="checkbox"] { width: 22px; height: 22px; }
   .modal-card label { min-height: 40px; }
+  #settingsModal :is(.settings-group,.setting-item,.settings-select) { min-width: 0; max-width: 100%; }
+  #settingsModal .settings-select { width: 100%; text-overflow: ellipsis; }
+  #settingsModal .setting-item { flex: 1 1 220px; }
+  #settingsModal .settings-nav-bar { padding-inline: 6px; gap: 2px; }
+  #settingsModal .settings-nav-btn { padding-inline: 8px; }
 }
 
 @keyframes mxSheetUp {
@@ -322,12 +343,16 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
   .player-island.mx-mini .player-seek-row { height: 20px; margin: 0; }
   .player-island.mx-mini .progress-container { height: 20px; }
   .player-island.mx-mini .progress-container > .slider-fill { top: 7px; }
-  .player-island.mx-mini .player-controls-row { min-height: 38px; gap: 4px; }
-  .player-island.mx-mini .player-info-box { display: none; }
+  .player-island.mx-mini .player-controls-row {
+    min-height: 42px; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 6px;
+  }
+  #playerIsland.mx-mini .player-info-box { display: flex; flex: 0 1 32%; min-width: 0; }
+  #playerIsland.mx-mini .now-playing-title { display: none; }
+  #playerIsland.mx-mini .player-buttons-box { width: auto; flex: 1; }
   .player-island.mx-mini .player-buttons-box > #btnStop,
   .player-island.mx-mini .player-buttons-box > #btnRepeat { display: none; }
   .player-island.mx-mini .player-buttons-box { justify-content: space-evenly; }
-  .player-island.mx-mini .media-btn { width: 36px; height: 34px; }
+  .player-island.mx-mini .media-btn { width: clamp(32px,10vw,44px); height: 38px; }
   .player-island.mx-mini .media-btn.play-pause-btn { width: 40px; height: 40px; }
 }
 
@@ -340,6 +365,10 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
 /* ---------- 4) هواتف صغيرة جداً (≤ 360px) ---------- */
 @media (max-width: 360px) {
   .mobile-nav-title { display: none; }
+  #mushafQuickNav { gap: 3px; padding-inline: 4px; }
+  #mushafQuickNav .quicknav-select { padding-inline: 2px; flex-basis: 78px; }
+  #mushafQuickNav .quicknav-verse { flex-basis: 48px; }
+  #mushafQuickNav .page-nav-btn { padding-inline: 3px; }
   .media-btn { width: 40px; height: 40px; }
   .media-btn.play-pause-btn { width: 50px; height: 50px; }
   .media-btn.speed-btn { width: 46px; }
@@ -369,7 +398,7 @@ button, [role="button"], .surah-card, .mobile-nav-tab, .mushaf-tab, .reciter-car
   .toolbar-content > .toolbar-group.tb-primary { flex: 1 1 45%; width: auto; }
   .search-group { flex: 1 1 45%; width: auto !important; }
   .selection-summary { display: none; }
-  .player-info-box { display: none; }
+  #playerIsland .now-playing-title { display: none; }
   .player-island { padding-top: 4px; padding-bottom: 4px; }
-  .mx-player-handle { display: none !important; }
+  .mx-player-handle { height: 12px; }
 }

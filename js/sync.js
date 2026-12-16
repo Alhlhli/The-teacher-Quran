@@ -68,11 +68,11 @@ function createSync(app) {
     const isAyah = (state.syncGranularity === 'ayah');
     dom.btnQuickSyncMode.classList.toggle('ayah-mode', isAyah);
     if (state.lang === 'en') {
-      dom.btnQuickSyncMode.textContent = isAyah ? '📖 By Ayah' : '🔤 By Word';
+      dom.btnQuickSyncMode.textContent = isAyah ? 'By Ayah' : 'By Word';
     } else if (state.lang === 'fr') {
-      dom.btnQuickSyncMode.textContent = isAyah ? '📖 Par verset' : '🔤 Par mot';
+      dom.btnQuickSyncMode.textContent = isAyah ? 'Par verset' : 'Par mot';
     } else {
-      dom.btnQuickSyncMode.textContent = isAyah ? '📖 بالآية' : '🔤 بالكلمة';
+      dom.btnQuickSyncMode.textContent = isAyah ? 'بالآية' : 'بالكلمة';
     }
   }
 
@@ -119,14 +119,35 @@ function createSync(app) {
     return !Number.isFinite(seconds) || seconds <= 0 || Math.abs(seconds*1000-timing.d) <= 1500;
   }
 
+  // Resolve from the audio clock even when the user is reading a different page.
+  function playbackTarget(seconds, duration) {
+    const timing = getTimingForSurah(state.currentSurahNumber, app.library.getCurrentReciter().folder);
+    if (!timing?.ts || !durationMatches(timing, duration)) return null;
+    const ms = playbackMs(timing, seconds);
+    const row = timing.ts.findLast(item => item.f <= ms);
+    if (!row) return null;
+    if (!row.s?.length) return { verseNum: Number(row.vk.split(':')[1]), wordPos: 1 };
+    const wordPos = row.s.findLast(word => word[1] <= ms)?.[0] || row.s[0]?.[0] || 1;
+    const occurrence = occurrences(timing, row.vk, wordPos).filter(word => word[1] <= ms).length;
+    return { verseNum: Number(row.vk.split(':')[1]), wordPos, occurrence };
+  }
+
+  function occurrences(timing, key, pos) {
+    return timing.ts.filter(row => row.vk === key).flatMap(row => row.s.filter(word => word[0] === pos));
+  }
+
   // موضع بداية كلمة (بالثواني) عند قارئ معين؛ null إن لم تتوفر بيانات التوقيت
-  function getWordStartSeconds(surahNum, verseNum, wordPos, reciter, audioDurationSec) {
+  function getWordStartSeconds(surahNum, verseNum, wordPos, reciter, audioDurationSec, occurrence = 1) {
     const timing = getTimingForSurah(surahNum, reciter.folder);
     if (!timing?.ts || !durationMatches(timing,audioDurationSec)) return null;
 
     const verseKey = `${surahNum}:${verseNum}`;
     if (timing.omissions?.some(([v,a,b])=>v===verseNum && wordPos>=a && wordPos<=b)) return null;
     if (wordPos > 1 && timing.source === 'teacher-ayah') wordPos = 1;
+    if (occurrence > 1) {
+      const matches = occurrences(timing, verseKey, wordPos);
+      if (matches.length) return matches[Math.min(matches.length, occurrence) - 1][1] / 1000;
+    }
     if (wordPos > 1) {
       for (const item of timing.ts) {
         if (item.vk !== verseKey) continue;
@@ -294,6 +315,6 @@ function createSync(app) {
   return {
     updateSyncStatusUI, seekToWord, seekToVerse, updateQuickSyncButtonLabel, getWordStartSeconds,
     handleWordClick, syncCurrentWordAndVerse, resolveTimingForCurrentPlayback,
-    getTimingForSurah, durationMatches, playbackMs, noteSeek, clearTimings: () => { lastSeek=0; ++syncResolveToken; resolvedTimings.clear(); }, runQudAlignmentForCurrentSurah
+    getTimingForSurah, durationMatches, playbackMs, playbackTarget, noteSeek, clearTimings: () => { lastSeek=0; ++syncResolveToken; resolvedTimings.clear(); }, runQudAlignmentForCurrentSurah
   };
 }

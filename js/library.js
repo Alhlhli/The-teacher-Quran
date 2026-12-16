@@ -18,6 +18,15 @@ function createLibrary(app) {
 
   function syncRecitersAvailabilityBadges() {
     const surahNum = state.viewSurahNumber;
+    const playing = state.currentSurahNumber || surahNum;
+    for (const option of dom.selPlayerReciter.options) {
+      option.disabled = Boolean(playing && !isReciterSurahAvailable(Number(option.value), playing));
+    }
+    if (dom.selPlayerReciter.dataset.current !== String(state.reciterId)) {
+      dom.selPlayerReciter.dataset.current = String(state.reciterId);
+      document.dispatchEvent(new Event('quran:reciter'));
+    }
+    dom.selPlayerReciter.value = String(state.reciterId);
     document.querySelectorAll('.reciter-card').forEach(c => {
       const rId = parseInt(c.getAttribute('data-id'), 10);
       c.classList.toggle('active', rId === state.reciterId);
@@ -35,7 +44,13 @@ function createLibrary(app) {
   }
 
   function renderRecitersBar() {
-    dom.recitersList.innerHTML = '';
+    dom.recitersList.replaceChildren();
+    const lang = state.lang === 'ar' ? 'Ar' : state.lang === 'fr' ? 'Fr' : 'En';
+    dom.selPlayerReciter.replaceChildren(...RECITERS.map(r => {
+      const option = new Option(r['name' + lang + 'Short'], r.id);
+      option.title = r['name' + lang + 'Full'] + ' · ' + formatReciterTag(r);
+      return option;
+    }));
 
     RECITERS.forEach(reciter => {
       const card = document.createElement('div');
@@ -71,6 +86,7 @@ function createLibrary(app) {
 
       dom.recitersList.appendChild(card);
     });
+    syncRecitersAvailabilityBadges();
   }
 
   function selectReciter(reciterId) {
@@ -80,7 +96,7 @@ function createLibrary(app) {
     const hasActiveAudio = state.currentSurahNumber !== null;
     const wasPlaying = state.isPlaying;
     const oldTimeSec = hasActiveAudio ? (dom.audio.currentTime || 0) : 0;
-    const keepWord = hasActiveAudio && state.viewSurahNumber === state.currentSurahNumber && state.activeVerse > 0;
+    const target = hasActiveAudio ? app.sync.playbackTarget(oldTimeSec, dom.audio.duration) : null;
 
     state.reciterId = reciterId;
     localStorage.setItem('quran_reciter_id', reciterId);
@@ -98,8 +114,7 @@ function createLibrary(app) {
     if (!hasActiveAudio) return;
 
     // نفس الكلمة عند القارئ الجديد، وإلا نفس الموضع الزمني
-    const target = keepWord ? {verseNum: state.activeVerse, wordPos: state.activeWord || 1} : null;
-    app.player.loadAudio(state.currentSurahNumber, oldTimeSec, wasPlaying || state.instantPlay, target);
+    app.player.loadAudio(state.currentSurahNumber, oldTimeSec, wasPlaying, target);
   }
 
   function getCurrentReciter() {
@@ -646,6 +661,7 @@ function createLibrary(app) {
     const count = state.selectedSurahNumbers.size;
     const scopedTotal = getScopedSurahsList().length || SURAHS.length;
 
+    dom.lblSelectionSummary.hidden = count === 0;
     if (count === 0) {
       dom.lblSelectionSummary.textContent = app.ui.t('noSelection');
       dom.lblPlayMain.textContent = app.ui.t('playAll');

@@ -1587,25 +1587,36 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   width: calc(min(100%, 760px) * var(--mushaf-scale, 1));
   container-type: inline-size;
   margin: 0 auto 20px auto;
-  padding: 16px 22px;
-  background-color: var(--island-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+  --rule: color-mix(in srgb, var(--accent-gold) 65%, var(--island-bg));
+  padding: 10px 18px 14px;
+  background: var(--island-bg);
+  border: 1px solid var(--rule);
+  outline: 1px solid var(--rule);
+  outline-offset: -5px;
+  box-shadow: 0 3px 10px #301f0810;
   box-sizing: border-box;
 }
 
 .mushaf-page-badge-header {
-  font-family: var(--font-family);
-  text-align: center;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--accent-gold);
-  border-bottom: 1px dashed var(--card-border);
-  padding-bottom: 6px;
-  margin-bottom: 10px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  font: 600 clamp(12px, 3.4cqw, 18px)/1.6 var(--font-family);
+  color: var(--text-primary);
+  margin: 0 3px 4px;
 }
-
+.mushaf-page-badge-header span { display: flex; align-items: center; gap: 8px; }
+.mushaf-page-badge-header span:last-child { flex-direction: row-reverse; }
+.mushaf-page-badge-header span::after {
+  content: ''; flex: 1; border-top: 1px solid var(--rule);
+}
+.mushaf-page-badge-header b {
+  min-width: 2.8em; text-align: center; border: 1px solid var(--rule); border-radius: 50%;
+  font-size: 1.08em; font-variant-numeric: tabular-nums;
+}
+#contentMushafText:has(.mushaf-real-page) .quran-text-header { display: none; }
+#contentMushafText .quran-verses-container:not(.continuous-flow) { padding: 0; }
 .mushaf-line {
   display: flex;
   flex-direction: row;
@@ -1618,7 +1629,7 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   flex-wrap: nowrap;
   line-height: 2.05;
   font-size: calc(100cqw / var(--page-divider, 17.65));
-  margin: 2px 0;
+  margin: 0;
 }
 
 .mushaf-line > span {
@@ -1668,16 +1679,24 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
 
 .mushaf-line.line-surah_header {
   justify-content: center;
-  margin: 12px 0 6px 0;
-  padding: 4px 0;
+  margin: 3px 0;
+  padding: 0;
+  border-block: 3px double var(--rule);
+  background-color: color-mix(in srgb, var(--rule) 10%, transparent);
+  background-image: linear-gradient(45deg, var(--rule) 1px, transparent 1px),
+    linear-gradient(-45deg, var(--rule) 1px, transparent 1px);
+  background-size: 9px 9px;
   line-height: 1.45;
   min-height: 1.9em;
+}
+.line-surah_header::before, .line-surah_header::after {
+  content: '✥'; color: var(--accent-gold); font: 1em/1 serif; flex: 1; text-align: center;
 }
 
 .mushaf-line.line-bismillah {
   justify-content: center;
-  margin: 4px 0 8px 0;
-  padding: 10px 0;
+  margin: 0;
+  padding: 5px 0;
   line-height: 1.35;
   overflow: hidden;
 }
@@ -2118,13 +2137,20 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   text-overflow: ellipsis;
 }
 
-.now-playing-reciter {
-  font-size: 0.78rem;
-  color: var(--accent-gold);
-  white-space: nowrap;
-  overflow: hidden;
+#selPlayerReciter {
+  font: 600 .85rem var(--font-family);
+  color: var(--text-primary);
+  background: var(--input-bg);
+  cursor: pointer;
+  border: 1px solid var(--card-border);
+  border-radius: 9px;
+  width: min(100%, 150px);
+  min-width: 0;
+  height: 34px;
+  padding-inline: 6px;
   text-overflow: ellipsis;
 }
+#selPlayerReciter:focus-visible { outline: 2px solid var(--accent-gold); }
 
 .player-buttons-box {
   display: flex;
@@ -3164,9 +3190,7 @@ kbd {
     font-size: 0.85rem;
   }
 
-  .player-info-box .now-playing-reciter {
-    font-size: 0.7rem;
-  }
+
 }
 
 /* ==========================================
@@ -3258,6 +3282,20 @@ kbd {
 }
 
 /* التنقل السريع بين السور والآيات والنص والتفسير */
+#maherSetup {
+  padding: 12px; line-height: 1.8; font-size: .9rem; border: 1px solid var(--card-border);
+  border-radius: var(--radius-md); background: var(--toolbar-bg);
+}
+#maherSetup output { font-weight: 600; }
+#maherFile::file-selector-button {
+  cursor: pointer; padding: 8px; font: inherit; background: var(--card-bg);
+  border: 1px solid var(--card-border); border-radius: 8px; color: var(--text-primary);
+}
+#maherSetup summary { cursor: pointer; font-weight: bold; }
+#maherSetup :is(label,output) { display: block; margin-top: 8px; }
+#maherFile { max-width: 100%; }
+#maherSetup a, .about-desc a { color: inherit; text-decoration: underline; }
+#btnQuickPrevVerse, #btnQuickNextVerse { direction: ltr; min-width: 30px; font-size: 1.15rem; }
 .mushaf-quicknav {
   display: flex;
   flex-wrap: wrap;
@@ -3995,6 +4033,10 @@ kbd {
    9. Welcome Quick-Start Banner, Instructions Modal & QCF4 Setup
    =================================================================== */
 
+.welcome-guide-banner > summary { font-weight: 600; cursor: pointer; padding: 4px; }
+.welcome-guide-banner:not([open]) {
+  padding: 5px 10px; margin-bottom: 8px; font-size: .84rem; box-shadow: none;
+}
 .welcome-guide-banner {
   background: linear-gradient(135deg, var(--card-selected), var(--toolbar-bg));
   border: 1px solid rgba(245, 197, 24, 0.45);

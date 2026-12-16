@@ -24,11 +24,11 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"></noscript>
   
-  <link rel="stylesheet" href="style.css?v=3.6.6">
+  <link rel="stylesheet" href="style.css?v=3.6.8">
   <link rel="stylesheet" href="qcf4-fonts.css?v=3.0.3">
   <link rel="stylesheet" href="tajweed-fonts.css?v=3.0.3">
-  <link rel="stylesheet" href="ux-enhancements.css?v=3.0.3">
-  <link rel="stylesheet" href="tasmi.css?v=3.6.6">
+  <link rel="stylesheet" href="ux-enhancements.css?v=3.6.8">
+  <link rel="stylesheet" href="tasmi.css?v=3.6.8">
 </head>
 <body>
   <div id="appContainer" class="app-container" data-mobile-view="surahs">
@@ -41,13 +41,16 @@
       </div>
       <div class="mobile-nav-tabs" role="tablist">
         <button type="button" class="mobile-nav-tab active" id="btnMobileTabSurahs" data-mobile-target="surahs" title="عرض قائمة السور">
-          <span aria-hidden="true">📋</span> <span id="lblMobileTabSurahs">السور</span>
+          <span id="lblMobileTabSurahs">السور</span>
         </button>
         <button type="button" class="mobile-nav-tab" id="btnMobileTabMushaf" data-mobile-target="mushaf" title="عرض المصحف والتفسير">
-          <span aria-hidden="true">🕌</span> <span id="lblMobileTabMushaf">المصحف</span>
+          <span id="lblMobileTabMushaf">المصحف</span>
         </button>
       </div>
       <div class="mobile-nav-quick-actions">
+        <button type="button" class="mobile-icon-btn" id="btnFocusPage" aria-pressed="false" aria-label="توسيع صفحة القراءة">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+        </button>
         <button type="button" class="mobile-icon-btn" id="btnMobileThemeToggle" title="تبديل المظهر" aria-label="تبديل المظهر">🎨</button>
         <button type="button" class="mobile-icon-btn" id="btnMobileSettingsToggle" title="الإعدادات" aria-label="الإعدادات">⚙️</button>
       </div>
@@ -247,7 +250,8 @@
 
 <main class="cards-viewport" id="cardsViewport">
         <!-- بطاقة الترحيب وتعليمات البدء وتجهيز خطوط QCF4 عند أول فتح -->
-        <section class="welcome-guide-banner" id="welcomeGuideBanner" aria-label="تعليمات البدء وتجهيز الملفات الأساسية" style="display: none;">
+        <details class="welcome-guide-banner" id="welcomeGuideBanner" aria-label="تعليمات البدء وتجهيز الملفات الأساسية" style="display: none;">
+          <summary id="welcomeSummary">دليل البدء والتثبيت والعمل دون اتصال</summary>
           <div class="welcome-guide-top">
             <h2 class="welcome-guide-title" id="lblWelcomeTitle">✨ مرحباً بك في المصحف المعلم — تعليمات البدء السريع وتجهيز QCF4</h2>
             <button type="button" class="welcome-close-btn" id="btnDismissWelcomeBanner" title="إخفاء بطاقة الترحيب عند البدء">✕ إخفاء عند البدء</button>
@@ -278,7 +282,7 @@
               <span class="qcf4-status-text" id="lblWelcomeQcf4Status">جاري فحص QCF4...</span>
             </div>
           </div>
-        </section>
+        </details>
 
         <!-- شريط اختيار نطاق العرض السريع: المصحف كامل / جزء محدد / أجزاء محددة / نطاق سور -->
         <div class="view-scope-bar" id="viewScopeBar">
@@ -319,7 +323,7 @@
               <!-- Now Playing Info Box -->
               <div class="player-info-box">
                 <div class="now-playing-title" id="lblNowPlayingSurah">اختر سورة للبدء</div>
-                <div class="now-playing-reciter" id="lblNowPlayingReciter">بصوت: محمد صديق المنشاوي</div>
+                <select id="selPlayerReciter" aria-label="تغيير القارئ"></select>
               </div>
 
               <!-- Playback Buttons Box -->
@@ -415,12 +419,12 @@
         <!-- Mushaf Panel Header with Tabs -->
         <div class="mushaf-panel-header">
           <div class="mushaf-tabs" role="tablist">
-            <button type="button" class="mushaf-tab" data-tab="image" id="tabMushafImage">🖼️ صفحة المصحف</button>
-            <button type="button" class="mushaf-tab active" data-tab="text" id="tabMushafText">📜 الرسم العثماني</button>
-            <button type="button" class="mushaf-tab" data-tab="tasmi" id="tabMushafTasmi">🎤 التسميع</button>
-            <button type="button" class="mushaf-tab" data-tab="info" id="tabMushafInfo">ℹ️ مقاصد السورة</button>
-            <button type="button" class="mushaf-tab" data-tab="tafsir" id="tabMushafTafsir">📚 التفاسير</button>
-            <button type="button" class="mushaf-tab" data-tab="mindmap" id="tabMushafMindmap">📚 الموسوعات</button>
+            <button type="button" class="mushaf-tab" data-tab="image" id="tabMushafImage">صورة</button>
+            <button type="button" class="mushaf-tab active" data-tab="text" id="tabMushafText">المصحف</button>
+            <button type="button" class="mushaf-tab" data-tab="tasmi" id="tabMushafTasmi">التسميع</button>
+            <button type="button" class="mushaf-tab" data-tab="info" id="tabMushafInfo">المقاصد</button>
+            <button type="button" class="mushaf-tab" data-tab="tafsir" id="tabMushafTafsir">التفاسير</button>
+            <button type="button" class="mushaf-tab" data-tab="mindmap" id="tabMushafMindmap">الموسوعات</button>
           </div>
           <!-- Maximize / Toggle full width button instead of close button (always visible) -->
           <button type="button" class="mushaf-panel-expand" id="btnMaximizeMushaf" title="تكبير / استعادة عرض نافذة المصحف">⛶</button>
@@ -482,8 +486,8 @@
         <div class="mushaf-quicknav" id="mushafQuickNav" style="display: none;">
           <select id="selQuickSurah" class="quicknav-select" title="الانتقال إلى سورة" aria-label="السورة"></select>
           <select id="selQuickVerse" class="quicknav-select quicknav-verse" title="الانتقال إلى آية" aria-label="الآية"></select>
-          <button type="button" class="page-nav-btn" id="btnQuickPrevVerse" title="الآية السابقة">◀ السابقة</button>
-          <button type="button" class="page-nav-btn" id="btnQuickNextVerse" title="الآية التالية">التالية ▶</button>
+          <button type="button" class="page-nav-btn" id="btnQuickPrevVerse" title="الآية السابقة">›</button>
+          <button type="button" class="page-nav-btn" id="btnQuickNextVerse" title="الآية التالية">‹</button>
           <button type="button" class="page-nav-btn quicknav-switch" id="btnQuickSwitch">📚 تفسير الآية</button>
           <button type="button" class="page-nav-btn quicknav-sync" id="btnQuickSyncMode" title="تبديل نمط المزامنة الصوتية (بالكلمة أو بالآية)">🔄 بالكلمة</button>
           <button type="button" class="page-nav-btn quicknav-follow" id="btnQuickFollow" title="العودة إلى موضع التلاوة الحالي" style="display: none;">🎯 تتبع التلاوة</button>
@@ -508,7 +512,9 @@
             <!-- شريط التسميع المباشر داخل المصحف -->
             <div class="mushaf-tasmi-bar" id="mushafTasmiBar">
               <div class="mtb-row mtb-main">
-                <div class="mtb-modes" role="group" aria-label="نمط التسميع في المصحف">
+                <button type="button" class="mtb-chip-btn" id="btnMaherQud" aria-label="توقيت المعيقلي من QUD" hidden>QUD</button>
+                <button type="button" id="btnPracticeOptions" class="mtb-chip-btn" aria-expanded="false" aria-controls="mtbModes mtbOptions">خيارات التسميع</button>
+                <div id="mtbModes" class="mtb-modes" role="group" aria-label="نمط التسميع في المصحف">
                   <button type="button" class="mtb-mode-btn active" id="btnMushafTasmiModeMem">📖 تسميع</button>
                   <button type="button" class="mtb-mode-btn" id="btnMushafTasmiModeFree">🎙️ تعرّف حر</button>
                 </div>
@@ -519,7 +525,7 @@
                 <span class="tasmi-state-pill mtb-pill" id="lblMushafTasmiState">جاهز</span>
                 <span class="tasmi-timer mtb-timer" id="lblMushafTasmiTimer">00:00</span>
               </div>
-              <div class="mtb-row mtb-options">
+              <div class="mtb-row mtb-options" id="mtbOptions">
                 <label class="tasmi-check-label mtb-check" id="wrapMushafTasmiHide">
                   <input type="checkbox" id="chkMushafTasmiHide" checked>
                   <span id="lblMushafTasmiHide">🙈 إخفاء النص</span>
@@ -1042,7 +1048,7 @@
       <div class="modal-header">
         <div class="about-header-titles">
           <h3 class="modal-title" id="aboutTitle">المصحف المعلم</h3>
-          <span class="about-version" id="aboutVersion">الإصدار 3.6.7</span>
+          <span class="about-version" id="aboutVersion">الإصدار 3.6.8</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
@@ -1050,6 +1056,7 @@
         <p class="about-desc" id="aboutDesc">
           برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة وعارض المصحف الشريف والتفاسير والتسميع الذكي، مع تسجيل صوت الطالب والتحميل للاستخدام دون اتصال.
         </p>
+        <p class="about-desc" dir="ltr"><a href="https://qud.dev/" target="_blank" rel="noopener">QUD Technologies - Qur'anic Universal Audio (https://qud.dev)</a> · <a href="https://github.com/QUD-Technologies/quranic-universal-audio/blob/main/LICENSE" target="_blank" rel="noopener">QUA Dataset License 1.0</a></p>
         
         <div class="about-credits-box">
           <div class="credits-header" id="creditsHeader">✨ تم التطوير والبرمجة بواسطة:</div>
@@ -1320,8 +1327,8 @@
               <div class="setting-item">
                 <label for="selMushafLineHeight" id="lblMushafLineHeight">تباعد الأسطر في القراءة النصية:</label>
                 <select id="selMushafLineHeight" class="settings-select">
-                  <option value="1.7">متقارب (1.7×)</option>
-                  <option value="2.05" selected>قياسي متوازن (2.05×)</option>
+                  <option value="1.7" selected>متقارب (1.7×)</option>
+                  <option value="2.05">قياسي متوازن (2.05×)</option>
                   <option value="2.4">مريح وواسع (2.4×)</option>
                 </select>
               </div>
@@ -1402,6 +1409,13 @@
 
         <!-- Tab 3: Recitation, Auto Sync & API Settings -->
         <div class="settings-tab-pane" id="paneSetAudio" style="display: none;">
+            <details id="maherSetup">
+              <summary>ماهر المعيقلي · توقيت QUD للمصحف المعلّم</summary>
+              <p>حفص عن عاصم مع الترديد من MP3Quran، الفاتحة وجزء عمّ (٣٨ سورة). نزّل الحزمة ثم اختر ملف ZIP كما هو. يُحفظ التوقيت على هذا الجهاز فقط.</p>
+              <a id="maherRelease" target="_blank" rel="noopener">١. تنزيل حزمة QUD الرسمية (ZIP)</a>
+              <label>٢. استيراد التوقيت<br> <input id="maherFile" type="file" accept=".zip,application/zip"></label>
+              <output id="maherResult" role="status"></output>
+            </details>
           <fieldset class="settings-group">
             <legend id="legendAudioOptions">خيارات الاستماع والتقديم التلقائي</legend>
             <div class="checkbox-list">
@@ -1788,19 +1802,20 @@
   <script src="js/teaching-sources.js?v=3.6.6"></script>
   <script src="js/midad.js?v=3.6.6"></script>
   <script src="js/ghamdi-golden.js?v=3.6.7"></script>
-  <script src="quran-sync-api.js?v=3.6.7"></script>
-  <script src="js/dom.js?v=3.6.7"></script>
+  <script src="js/maher-qud.js?v=3.6.8"></script>
+  <script src="quran-sync-api.js?v=3.6.8"></script>
+  <script src="js/dom.js?v=3.6.8"></script>
   <script src="js/downloads.js?v=3.6.6"></script>
-  <script src="js/events.js?v=3.6.7"></script>
-  <script src="js/library.js?v=3.6.6"></script>
-  <script src="js/model.js?v=3.6.7"></script>
-  <script src="js/mushaf.js?v=3.6.6"></script>
-  <script src="js/player.js?v=3.6.7"></script>
+  <script src="js/events.js?v=3.6.8"></script>
+  <script src="js/library.js?v=3.6.8"></script>
+  <script src="js/model.js?v=3.6.8"></script>
+  <script src="js/mushaf.js?v=3.6.8"></script>
+  <script src="js/player.js?v=3.6.8"></script>
   <script src="js/qcf4.js?v=3.6.6"></script>
   <script src="js/stats.js?v=3.6.6"></script>
   <script src="js/study.js?v=3.6.6"></script>
-  <script src="js/sync.js?v=3.6.7"></script>
-  <script src="js/ui.js?v=3.6.7"></script>
+  <script src="js/sync.js?v=3.6.8"></script>
+  <script src="js/ui.js?v=3.6.8"></script>
   <script src="app.js?v=3.6.6"></script>
   <script src="tasmi.js?v=3.6.6"></script>
   <script src="ux-enhancements.js?v=3.6.6"></script>

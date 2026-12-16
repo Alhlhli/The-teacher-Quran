@@ -784,6 +784,17 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
 
+#mushafTasmiBar:not(:has(.is-listening, [aria-expanded="true"])) {
+  position: static; padding: 2px; margin-bottom: 5px; border: none; background: none; box-shadow: none;
+}
+#mushafTasmiBar:not(:has(.is-listening, [aria-expanded="true"])) :is(.mtb-options,.mtb-modes,.mtb-timer,.mtb-pill),
+#mushafTasmiBar:has(.is-listening) #btnPracticeOptions { display: none; }
+#mushafTasmiBar .mtb-main { justify-content: center; }
+#btnMaherQud[hidden] { display: none; }
+#btnPracticeOptions::after { content: ' ⌄'; }
+#btnPracticeOptions[aria-expanded="true"]::after { content: ' ⌃'; }
+#btnPracticeOptions, #btnMushafTasmiStartStop { min-height: 34px; }
+
 .mushaf-tasmi-bar.mtb-pulse {
   box-shadow: 0 0 0 2px var(--accent-gold), 0 6px 18px rgba(245, 197, 24, 0.25);
 }

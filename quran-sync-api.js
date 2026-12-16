@@ -73,6 +73,7 @@
 
   async function idbClearStores(storeNames) {
     const targets = storeNames || STORES;
+    if (targets.includes('timings')) window.MaherQud?.clear();
     for (const k of Array.from(memStore.keys())) {
       const store = k.split(':')[0];
       if (targets.includes(store)) memStore.delete(k);
@@ -794,6 +795,10 @@
     if (url && url.startsWith('https://cdn.goldenquran.org/'))return null;
     if (url && teachingUrl(key) && !matchesTeachingSource(folder,number,url)) {
       return null;
+    }
+    if (folder === 'maher' && !options.qdcOnly && !options.forceRebuild) {
+      const qud = await window.MaherQud?.get(number, url, duration);
+      if (qud) return qud;
     }
     if (url && !options.forceRebuild) {
       const cached = await idbGet('timings',alignmentKey(folder,number,url));

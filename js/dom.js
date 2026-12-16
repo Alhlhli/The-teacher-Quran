@@ -19,7 +19,7 @@ function cacheDomElements(dom) {
     btnPageNext selMushafEdition btnZoomOut lblZoomPercent btnZoomIn btnZoomReset
     mushafFontControls selQuranFontFamily btnFontMinus lblFontSizePercent btnFontPlus
     btnToggleMushafLines mushafQuickNav selQuickSurah selQuickVerse btnQuickPrevVerse
-    btnQuickNextVerse btnQuickSwitch btnQuickFollow mushafSubBar mushafPanelBody
+    btnFocusPage btnPracticeOptions btnQuickNextVerse btnQuickSwitch btnQuickFollow mushafSubBar mushafPanelBody
     chkPreserveMushafLines chkEnableBrowserCache chkAutoCachePlayed contentMushafImage
     mushafImageWrapper imgMushafPage mushafLoadingSpinner contentMushafText contentMushafTasmi
     lblTextSurahTitle lblBasmala quranVersesContainer tajweedLegend btnTajweedDetails
@@ -27,7 +27,7 @@ function cacheDomElements(dom) {
     pillPage lblSurahOverview lblSurahTopics contentMushafTafsir lblTafsirSurahTitle
     tafsirVersesList contentMushafMindmap lblMindmapTitle mindmapTopicsFlow
     btnPrintSurahEncyclopedia encyclopediaPrintRoot playerIslandWrapper lblCurrentTime seekSlider
-    seekSliderFill lblTotalTime lblNowPlayingSurah lblNowPlayingReciter btnPrev btnPlayPause
+    seekSliderFill lblTotalTime lblNowPlayingSurah selPlayerReciter btnPrev btnPlayPause
     svgPlay svgPause btnStop btnNext btnRepeat repeatBadge btnSpeed lblSpeed btnMute
     selDefaultSpeed muteIcon volumeSlider volumeSliderFill lblVolumePercent lblStatus lblInfo
     statTotalMinutes statCompletedCount statTopSurah statTopReciter statsTableBody btnResetStats

@@ -634,7 +634,7 @@ function createPlayer(app) {
       dom.lblNowPlayingSurah.textContent = app.ui.t('surahDefaultTitle');
     }
 
-    dom.lblNowPlayingReciter.textContent = app.ui.t('reciterBy', app.ui.getReciterDisplayName(reciter));
+    dom.selPlayerReciter.value = String(reciter.id);
   }
 
   // timeupdate وحده قد يتخطى الكلمات القصيرة، خصوصًا مع تسريع التلاوة.
@@ -718,9 +718,9 @@ function createPlayer(app) {
           : 'Playing without highlighting. Try aligning this recording in sync settings.');
       }
       if (session.target) {
-        const {verseNum,wordPos} = session.target;
+        const {verseNum,wordPos,occurrence} = session.target;
         session.target = null;
-        const start = app.sync.getWordStartSeconds(number, verseNum, wordPos, reciter, duration);
+        const start = app.sync.getWordStartSeconds(number, verseNum, wordPos, reciter, duration, occurrence);
         if (start === null && !session.startPos) {
           app.ui.updateStatus(state.lang === 'ar' ? 'لم يتوفر توقيت للموضع المطلوب.' : 'Timing unavailable for this position.');
           return;

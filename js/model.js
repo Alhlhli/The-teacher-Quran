@@ -322,7 +322,7 @@ function createModel() {
     defaultMushafTab: pickAllowed(localStorage.getItem('quran_default_mushaf_tab'), ['remember', 'text', 'image', 'tasmi', 'info', 'tafsir', 'mindmap'], 'remember'),
     highlightStyle: pickAllowed(localStorage.getItem('quran_highlight_style'), ['gold', 'emerald', 'blue', 'underline'], 'gold'),
     mushafPaperBg: pickAllowed(localStorage.getItem('quran_mushaf_paper'), ['theme', 'parchment', 'cream', 'pure', 'oled'], 'theme'),
-    mushafLineHeight: pickAllowed(localStorage.getItem('quran_mushaf_line_height'), ['1.7', '2.05', '2.4'], '2.05'),
+    mushafLineHeight: pickAllowed(localStorage.getItem('quran_mushaf_line_height'), ['1.7', '2.05', '2.4'], '1.7'),
     keyboardShortcutsEnabled: localStorage.getItem('quran_keyboard_shortcuts') !== 'false',
     showWelcomeBanner: localStorage.getItem('quran_welcome_dismissed') !== 'true',
     isDownloadingQcf4: false,

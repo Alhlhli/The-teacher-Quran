@@ -112,6 +112,15 @@ function createEvents(app) {
     // التنقل السريع بين السور والآيات والنص والتفسير
     dom.selQuickSurah.addEventListener('change', (e) => app.mushaf.navigateToVerse(parseInt(e.target.value, 10), 1));
     dom.selQuickVerse.addEventListener('change', (e) => app.mushaf.navigateToVerse(state.viewSurahNumber, parseInt(e.target.value, 10)));
+    dom.selPlayerReciter.addEventListener('change', e => app.library.selectReciter(Number(e.target.value)));
+    dom.btnFocusPage.addEventListener('click', () => {
+      const focus = dom.btnFocusPage.getAttribute('aria-pressed') !== 'true';
+      dom.btnFocusPage.setAttribute('aria-pressed', String(focus));
+    });
+    dom.btnPracticeOptions.addEventListener('click', () => {
+      const open = dom.btnPracticeOptions.getAttribute('aria-expanded') !== 'true';
+      dom.btnPracticeOptions.setAttribute('aria-expanded', String(open));
+    });
     dom.btnQuickPrevVerse.addEventListener('click', () => app.mushaf.stepVerse(-1));
     dom.btnQuickNextVerse.addEventListener('click', () => app.mushaf.stepVerse(1));
     dom.btnQuickSwitch.addEventListener('click', () => {
@@ -719,6 +728,7 @@ function createEvents(app) {
         localStorage.setItem('quran_auto_fetch_metadata', String(state.autoFetchMetadataApi));
       });
     }
+    window.MaherQud.bind(app, () => openSettingsModalTab('audio'));
     if (dom.btnRunQudAlign) {
       dom.btnRunQudAlign.addEventListener('click', app.sync.runQudAlignmentForCurrentSurah);
     }

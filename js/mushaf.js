@@ -205,23 +205,38 @@ function createMushaf(app) {
     return el;
   }
 
+  function makePage(page, surahNumber) {
+    const box = document.createElement('div');
+    box.className = 'mushaf-real-page';
+    box.dataset.page = page;
+    const head = document.createElement('div');
+    head.className = 'mushaf-page-badge-header';
+    const juz = window.QURAN_JUZS?.find(j => j.startPage <= page && j.endPage >= page);
+    const surah = SURAHS.find(s => s.number === surahNumber);
+    const number = n => Number(n).toLocaleString('ar-EG');
+    const label = document.createElement('span');
+    label.textContent = surah ? 'سورة ' + surah.nameAr : '';
+    const folio = document.createElement('b');
+    folio.textContent = number(page);
+    folio.setAttribute('aria-label', 'صفحة ' + page);
+    const part = document.createElement('span');
+    part.textContent = juz ? 'الجزء ' + number(juz.number) : '';
+    head.append(label, folio, part);
+    box.append(head);
+    return box;
+  }
+
   function renderPages(pages) {
     dom.quranVersesContainer.classList.remove('continuous-flow');
     const frag = document.createDocumentFragment();
     const qcfRefSeq = {};
     pages.forEach(pData => {
       const pageNum = pData.page;
-      const pageBox = document.createElement('div');
-      pageBox.className = 'mushaf-real-page';
+      const first = pData.lines.find(l => l.words?.some(w => w.verse_key));
+      const ref = first?.words.find(w => w.verse_key)?.verse_key;
+      const pageBox = makePage(pageNum, Number(ref?.split(':')[0]));
       const divider = (window.TAJWEED_DIVIDERS && window.TAJWEED_DIVIDERS[pageNum]) || 17.65;
       pageBox.style.setProperty('--page-divider', String(divider));
-
-      if (pages.length > 1) {
-        const pageBadge = document.createElement('div');
-        pageBadge.className = 'mushaf-page-badge-header';
-        pageBadge.textContent = `صفحة ${pageNum}`;
-        pageBox.appendChild(pageBadge);
-      }
 
       (pData.lines || []).forEach((line) => {
         const words = line.words || [];
@@ -312,23 +327,16 @@ function createMushaf(app) {
     const tajweedRefSeq = {};
 
     pages.forEach(page => {
-      const pageBox = document.createElement('div');
-      pageBox.className = 'mushaf-real-page';
+      const surahsOnPage = Object.keys(window.TAJWEED_SURAHS)
+        .map(Number)
+        .filter(n => (window.TAJWEED_SURAHS[n].lines || []).some(l => l.page === page))
+        .sort((a, b) => a - b);
+      const pageBox = makePage(page, surahsOnPage[0]);
       // حجم خط التجويد محسوب لكل صفحة حتى لا يخرج النص عن حدوده
       const divider = (window.TAJWEED_DIVIDERS && window.TAJWEED_DIVIDERS[page]) || 18.4;
       pageBox.style.setProperty('--tj-divider', String(divider));
       // لوحة ألوان الوضع الغامق: تحويل الأسود (الفهرس 0) إلى أبيض
       pageBox.style.setProperty('--tj-page-palette', `--tj-dark-${page}`);
-
-      const badge = document.createElement('div');
-      badge.className = 'mushaf-page-badge-header';
-      badge.textContent = `صفحة ${page}`;
-      pageBox.appendChild(badge);
-
-      const surahsOnPage = Object.keys(window.TAJWEED_SURAHS)
-        .map(Number)
-        .filter(n => (window.TAJWEED_SURAHS[n].lines || []).some(l => l.page === page))
-        .sort((a, b) => a - b);
 
       surahsOnPage.forEach(sNum => {
         const sData = window.TAJWEED_SURAHS[sNum];
@@ -957,7 +965,7 @@ function createMushaf(app) {
     if (!visible) return;
 
     const toTafsir = (tab === 'text');
-    dom.btnQuickSwitch.textContent = toTafsir ? '📚 تفسير الآية' : '📜 نص الآية';
+    dom.btnQuickSwitch.textContent = toTafsir ? (state.lang === 'ar' ? 'تفسير' : 'Tafsir') : (state.lang === 'ar' ? 'النص' : 'Text');
     dom.btnQuickSwitch.title = toTafsir ? 'الانتقال إلى تفسير هذه الآية' : 'الانتقال إلى نص هذه الآية';
     dom.btnQuickFollow.style.display = (!state.followPlayback && state.currentSurahNumber !== null) ? '' : 'none';
     app.sync.updateQuickSyncButtonLabel();

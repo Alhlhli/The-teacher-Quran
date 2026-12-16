@@ -306,17 +306,20 @@ function createUi(app) {
     document.getElementById('optOpenMindmap').textContent = tr('📚 فتح موسوعات السورة', '📚 Open Surah Encyclopedia', '📚 Ouvrir l’encyclopédie de la sourate');
 
     // Mushaf Tabs & Quick Navigation
-    if (dom.tabMushafImage) dom.tabMushafImage.textContent = tr('🖼️ صفحة المصحف', '🖼️ Mushaf Page', '🖼️ Page du Mushaf');
-    if (dom.tabMushafText) dom.tabMushafText.textContent = tr('📜 الرسم العثماني', '📜 Uthmani Script', '📜 Texte Othmani');
-    if (dom.tabMushafTasmi) dom.tabMushafTasmi.textContent = tr('🎤 التسميع', '🎤 Tasmi\'', '🎤 Récitation');
-    if (dom.tabMushafInfo) dom.tabMushafInfo.textContent = tr('ℹ️ مقاصد السورة', 'ℹ️ Surah Info', 'ℹ️ Infos Sourate');
-    if (dom.tabMushafTafsir) dom.tabMushafTafsir.textContent = tr('📚 التفاسير', '📚 Tafsir', '📚 Tafsir');
-    if (dom.tabMushafMindmap) dom.tabMushafMindmap.textContent = tr('📚 الموسوعات', '📚 Encyclopedia', '📚 Encyclopédie');
+    if (dom.tabMushafImage) dom.tabMushafImage.textContent = tr('صورة', 'Mushaf Page', 'Page du Mushaf');
+    if (dom.tabMushafText) dom.tabMushafText.textContent = tr('المصحف', 'Uthmani Script', 'Texte Othmani');
+    if (dom.tabMushafTasmi) dom.tabMushafTasmi.textContent = tr('التسميع', 'Tasmi\'', 'Récitation');
+    if (dom.tabMushafInfo) dom.tabMushafInfo.textContent = tr('المقاصد', 'Surah Info', 'Infos Sourate');
+    if (dom.tabMushafTafsir) dom.tabMushafTafsir.textContent = tr('التفاسير', 'Tafsir', 'Tafsir');
+    if (dom.tabMushafMindmap) dom.tabMushafMindmap.textContent = tr('الموسوعات', 'Encyclopedia', 'Encyclopédie');
     if (dom.btnPrintSurahEncyclopedia) dom.btnPrintSurahEncyclopedia.textContent = tr('🖨️ طباعة الموسوعة PDF', '🖨️ Print Encyclopedia PDF', '🖨️ Imprimer l’encyclopédie PDF');
     if (dom.btnPagePrev) dom.btnPagePrev.textContent = tr('◀ السابقة', '◀ Prev', '◀ Préc.');
     if (dom.btnPageNext) dom.btnPageNext.textContent = tr('التالية ▶', 'Next ▶', 'Suiv. ▶');
-    if (dom.btnQuickPrevVerse) dom.btnQuickPrevVerse.textContent = tr('◀ السابقة', '◀ Prev', '◀ Préc.');
-    if (dom.btnQuickNextVerse) dom.btnQuickNextVerse.textContent = tr('التالية ▶', 'Next ▶', 'Suiv. ▶');
+    dom.btnQuickPrevVerse.setAttribute('aria-label', tr('الآية السابقة', 'Previous verse', 'Verset précédent'));
+    dom.btnQuickNextVerse.setAttribute('aria-label', tr('الآية التالية', 'Next verse', 'Verset suivant'));
+    dom.selPlayerReciter.setAttribute('aria-label', tr('تغيير القارئ', 'Change reciter', 'Changer de récitateur'));
+    dom.btnFocusPage.setAttribute('aria-label', tr('توسيع صفحة القراءة', 'Reading focus', 'Lecture immersive'));
+    dom.btnPracticeOptions.textContent = tr('خيارات التسميع', 'Practice options', 'Options de récitation');
     if (dom.btnQuickFollow) dom.btnQuickFollow.textContent = tr('🎯 تتبع التلاوة', '🎯 Follow Audio', '🎯 Suivre l’audio');
 
     // Modals & Settings Localization
@@ -340,7 +343,8 @@ function createUi(app) {
       scClose: ['إغلاق النوافذ المنبثقة وعارض المصحف', 'Close Modals / Mushaf Viewer', 'Fermer les fenêtres et le Mushaf'],
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
       aboutTitle: ['المصحف المعلم', 'Teacher Quran', 'Le Coran Enseignant'],
-      aboutVersion: ['الإصدار 3.6.7', 'Version 3.6.7', 'Version 3.6.7'],
+      welcomeSummary: ['دليل البدء والتثبيت والعمل دون اتصال', 'Start, install & use offline', 'Démarrage, installation et mode hors ligne'],
+      aboutVersion: ['الإصدار 3.6.8', 'Version 3.6.8', 'Version 3.6.8'],
       aboutDesc: [
         'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
         'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete QCF4 Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',
