@@ -1,7 +1,7 @@
 'use strict';
 
-const SHELL = 'quran-shell-v3.6.9';
-const RUNTIME = 'quran-runtime-v3.6.9';
+const SHELL = 'quran-shell-v3.7.0';
+const RUNTIME = 'quran-runtime-v3.7.0';
 const ESSENTIALS = 'quran-qcf4-core-v1';
 const scope = self.registration.scope;
 
@@ -85,6 +85,11 @@ self.addEventListener('fetch', event => {
   }
   if (req.url.startsWith('https://tilawa.dev/v1/runtime/ort/')) {
     event.respondWith(cachedFirst(req, 'tilawa-runtime-v1'));
+    return;
+  }
+  if (req.destination === 'font' && (req.url.startsWith('https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/woff2/')
+      || req.url.startsWith(scope + 'Assets/Fonts/tajweed/'))) {
+    event.respondWith(cachedFirst(req, ESSENTIALS));
     return;
   }
   if (!req.url.startsWith(scope)) return;

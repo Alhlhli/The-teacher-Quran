@@ -24,9 +24,9 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"></noscript>
   
-  <link rel="stylesheet" href="style.css?v=3.6.8">
+  <link rel="stylesheet" href="style.css?v=3.7.0">
   <link rel="stylesheet" href="qcf4-fonts.css?v=3.0.3">
-  <link rel="stylesheet" href="tajweed-fonts.css?v=3.0.3">
+  <link rel="stylesheet" href="tajweed-fonts.css?v=3.7.0">
   <link rel="stylesheet" href="ux-enhancements.css?v=3.6.8">
   <link rel="stylesheet" href="tasmi.css?v=3.6.8">
 </head>
@@ -478,7 +478,7 @@
             <button type="button" class="font-zoom-btn" id="btnFontMinus" title="تصغير خط المصحف وعرضه (Ctrl + عجلة الفأرة)">−</button>
             <span id="lblFontSizePercent" title="انقر لإعادة الحجم الأصلي">100%</span>
             <button type="button" class="font-zoom-btn" id="btnFontPlus" title="تكبير خط المصحف وعرضه (Ctrl + عجلة الفأرة)">+</button>
-            <button type="button" class="page-nav-btn line-mode-btn" id="btnToggleMushafLines" title="تبديل بين أسطر المصحف الحقيقي (15 سطراً) والقراءة المتصلة">📑 أسطر المصحف: مفعّل</button>
+            <button type="button" class="page-nav-btn" id="btnReadingDirection" aria-label="تغيير اتجاه التنقل بين الصفحات">↕ رأسي</button>
           </div>
         </div>
 
@@ -1048,7 +1048,7 @@
       <div class="modal-header">
         <div class="about-header-titles">
           <h3 class="modal-title" id="aboutTitle">المصحف المعلم</h3>
-          <span class="about-version" id="aboutVersion">الإصدار 3.6.9</span>
+          <span class="about-version" id="aboutVersion">الإصدار 3.7.0</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
@@ -1273,7 +1273,7 @@
           </fieldset>
 
           <fieldset class="settings-group">
-            <legend id="legendMushafLines">📖 خيارات خط وعرض المصحف (QCF4)</legend>
+            <legend id="legendMushafLines">📖 خيارات خط وعرض المصحف</legend>
             <div class="settings-row">
               <div class="setting-item">
                 <label for="selSettingQuranFont" id="lblSettingQuranFont">الخط الافتراضي للقرآن:</label>
@@ -1334,10 +1334,15 @@
               </div>
             </div>
             <div class="checkbox-list" style="margin-top: 10px;">
-              <label class="check-label">
-                <input type="checkbox" id="chkPreserveMushafLines" checked>
-                <span id="lblPreserveMushafLines">الحفاظ على صفحات المصحف في النص القرآني (QCF4) — 15 سطراً للصفحة كما في مصحف مجمع الملك فهد</span>
-              </label>
+              <div class="setting-item">
+                <label for="selPageDirection" id="lblPageDirection">التنقل بين الصفحات</label>
+                <select id="selPageDirection" class="settings-select">
+                  <option id="optPageVertical" value="vertical">رأسي • تمرير لأعلى وأسفل</option>
+                  <option id="optPageHorizontal" value="horizontal">أفقي • صفحة واحدة بالسحب يمينًا ويسارًا</option>
+                </select>
+              </div>
+              <label class="check-label"><input type="checkbox" id="chkPageFrame"><span id="lblPageFrame">إظهار إطار صفحة المصحف</span></label>
+              <label class="check-label"><input type="checkbox" id="chkPageTitle"><span id="lblPageTitle">إظهار اسم السورة والجزء أعلى الصفحة</span></label>
               <label class="check-label">
                 <input type="checkbox" id="chkAutoScrollMushaf" checked>
                 <span id="lblAutoScrollMushaf">التمرير التلقائي لإبقاء الكلمة والآية النشطة في منتصف المصحف أثناء التلاوة</span>
@@ -1473,6 +1478,13 @@
                 <input type="checkbox" id="chkAutoFetchMetadataApi" checked>
                 <span id="lblAutoFetchMetadataApi">إكمال التفاسير ومقاصد السور ومعلوماتها تلقائياً عبر واجهات API المفتوحة</span>
               </label>
+            </div>
+            <div class="timing-adjust">
+              <label for="timingOffset" id="timingOffsetLabel"></label>
+              <input id="timingOffset" type="range" min="-500" max="1000" step="20" dir="ltr">
+              <output id="timingValue" for="timingOffset" dir="ltr"></output>
+              <button type="button" class="btn" id="resetTiming">إعادة الضبط</button>
+              <small id="timingHelp">إذا سبق التظليل الصوت، زِد القيمة. يُحفظ الضبط لكل قارئ على هذا الجهاز.</small>
             </div>
             <div class="sync-status-actions-row">
               <span class="sync-source-pill" id="lblSyncSourceStatus">مصدر المزامنة: تلقائي ذكي</span>
@@ -1724,7 +1736,9 @@
             <h4 class="guide-card-title" id="lblGuideSec1Title">📖 1. القراءة وعرض المصحف الشريف (QCF4) والأجزاء</h4>
             <ul class="guide-card-list">
               <li>اختر نطاق العرض من الشريط أعلى البطاقات: <strong>المصحف كاملاً (114 سورة)</strong> أو <strong>جزء محدد (1–30)</strong> أو <strong>أجزاء محددة متعددة</strong> أو <strong>نطاق سور</strong>.</li>
-              <li>في لوحة المصحف استخدم قائمة الخطوط لاختيار <strong>مصحف مجمع الملك فهد (QCF4)</strong> بـ 15 سطراً للصفحة، أو مصحف <strong>التجويد الملون</strong>، كما يمكنك تغيير لون الورق وتباعد الأسطر من <em>الإعدادات ← النطاق والواجهة</em>.</li>
+              <li>تتبع جميع الخطوط أسطر مصحف المدينة، ١٥ سطرًا في الصفحة عدا صفحتي الافتتاح. من <em>الإعدادات ← النطاق والواجهة</em> اختر التنقل الرأسي أو الأفقي. في الوضع الأفقي اسحب إلى اليمين للصفحة التالية، أو استخدم السهمين أعلى الصفحة.</li>
+              <li>يحمّل مصحف التجويد خط كل صفحة عند الاقتراب منها ويحتفظ به للقراءة دون اتصال إن سمح المتصفح بالتخزين. عند تعذّر التحميل يبقى النص مقروءًا مع زر لإعادة المحاولة.</li>
+              <li>يمكنك تعديل وقت التظليل لكل قارئ من <em>الإعدادات ← التلاوة والصوت</em>. ارفع القيمة إذا سبق التظليل الصوت، وخفّضها إذا تأخر عنه.</li>
               <li>يمكنك تغيير وظيفة النقر على أي كلمة في المصحف (انتقال صوتي، أو نسخ الآية، أو فتح تفسيرها مباشرة).</li>
             </ul>
           </div>
@@ -1797,26 +1811,27 @@
   <script src="qcf4/index.js?v=3.6.6"></script>
   <script src="quran-timing.js?v=3.6.7"></script>
   <script src="js/teaching-index.js?v=3.6.7"></script>
-  <script src="tajweed-data.js?v=3.0.3"></script>
+  <script src="tajweed-data.js?v=3.7.0"></script>
   <script src="basmala-svg.js?v=3.0.3"></script>
   <script src="js/teaching-sources.js?v=3.6.6"></script>
   <script src="js/midad.js?v=3.6.6"></script>
   <script src="js/ghamdi-golden.js?v=3.6.7"></script>
   <script src="js/maher-qud.js?v=3.6.8"></script>
-  <script src="quran-sync-api.js?v=3.6.8"></script>
-  <script src="js/dom.js?v=3.6.8"></script>
-  <script src="js/downloads.js?v=3.6.6"></script>
-  <script src="js/events.js?v=3.6.8"></script>
+  <script src="quran-sync-api.js?v=3.7.0"></script>
+  <script src="js/dom.js?v=3.7.0"></script>
+  <script src="js/downloads.js?v=3.7.0"></script>
+  <script src="js/events.js?v=3.7.0"></script>
   <script src="js/library.js?v=3.6.9"></script>
-  <script src="js/model.js?v=3.6.8"></script>
-  <script src="js/mushaf.js?v=3.6.8"></script>
+  <script src="js/model.js?v=3.7.0"></script>
+  <script src="js/reading.js?v=3.7.0"></script>
+  <script src="js/mushaf.js?v=3.7.0"></script>
   <script src="js/player.js?v=3.6.8"></script>
   <script src="js/qcf4.js?v=3.6.6"></script>
   <script src="js/stats.js?v=3.6.6"></script>
-  <script src="js/study.js?v=3.6.6"></script>
-  <script src="js/sync.js?v=3.6.8"></script>
-  <script src="js/ui.js?v=3.6.9"></script>
-  <script src="app.js?v=3.6.6"></script>
+  <script src="js/study.js?v=3.7.0"></script>
+  <script src="js/sync.js?v=3.7.0"></script>
+  <script src="js/ui.js?v=3.7.0"></script>
+  <script src="app.js?v=3.7.0"></script>
   <script src="tasmi.js?v=3.6.6"></script>
   <script src="ux-enhancements.js?v=3.6.6"></script>
   <div id="tasmiEarlyAlert" role="status" aria-live="polite" hidden></div>

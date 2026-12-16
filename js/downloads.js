@@ -466,6 +466,7 @@ function createDownloads(app) {
   function getEssentialQcf4Urls() {
     const urls = new Set([
       ...app.qcf.urls,
+      ...[1, ...Array.from({length:23}, (_, i) => 582 + i)].map(p => './Assets/Fonts/tajweed/p' + p + '.woff2'),
       ...Object.keys(window.QURAN_TEACHING_INDEX || {}).map(window.QuranSyncApi.teachingUrl),
       ...app.study.studyUrls,
       ...SURAHS.map(s => app.library.titleImage(s.number)).filter(Boolean),

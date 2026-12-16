@@ -783,7 +783,7 @@
       }
     }
     if(ts[0].f<0 || ts.at(-1).t>d+100)return null;
-    return {...timing,d,ts,source:'golden-231',sourceLabel:'المصحف الذهبي · '+timing.sourceLabel};
+    return {...timing,d,ts,reviewed:timing.source==='teaching-ctc',source:'golden-231',sourceLabel:'المصحف الذهبي · '+timing.sourceLabel};
   }
 
   async function resolveTimingForSurah(number,folder,options={}) {

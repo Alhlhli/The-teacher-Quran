@@ -335,6 +335,7 @@ function createStudy(app) {
       printRoot.innerHTML = `
         <div class="print-cover-banner">
           <h1>${docTitle}</h1>
+          <p>المصحف المعلم • <a dir="ltr" href="https://alhlhli.github.io/The-teacher-Quran/">https://alhlhli.github.io/The-teacher-Quran/</a></p>
           <p>المقاصد • الخريطة الذهنية • اللطائف التدبرية • العمل بالسورة • علمتني السورة • الفضائل والخصائص</p>
         </div>
         ${bodyCards}

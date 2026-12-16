@@ -200,17 +200,7 @@ function createEvents(app) {
       });
     }
 
-    function setMushafLines(enabled) {
-      state.preserveMushafLines = enabled;
-      localStorage.setItem('quran_preserve_lines', String(enabled));
-      if (dom.chkPreserveMushafLines) dom.chkPreserveMushafLines.checked = enabled;
-      app.mushaf.ensureText();
-    }
-    dom.btnToggleMushafLines?.addEventListener('click', () => setMushafLines(!state.preserveMushafLines));
-    if (dom.chkPreserveMushafLines) {
-      dom.chkPreserveMushafLines.checked = state.preserveMushafLines;
-      dom.chkPreserveMushafLines.addEventListener('change', e => setMushafLines(e.target.checked));
-    }
+    app.sync.bindTimingOffset();
 
     if (dom.chkEnableBrowserCache) {
       dom.chkEnableBrowserCache.checked = state.enableBrowserCache;
@@ -889,9 +879,7 @@ function createEvents(app) {
       if (app.ui.isMobileView() && dom.mushafSidePanel.classList.contains('maximized')) {
         app.mushaf.toggleMushafMaximize(false);
       }
-      if (state.quranFont === 'tajweed') {
-        requestAnimationFrame(app.mushaf.fitTajweedPages);
-      }
+
     });
 
     window.addEventListener('keydown', handleGlobalKeydown);

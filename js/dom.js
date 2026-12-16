@@ -18,9 +18,9 @@ function cacheDomElements(dom) {
     tabMushafTafsir tabMushafMindmap mushafPageControls btnPagePrev lblMushafPageNumber
     btnPageNext selMushafEdition btnZoomOut lblZoomPercent btnZoomIn btnZoomReset
     mushafFontControls selQuranFontFamily btnFontMinus lblFontSizePercent btnFontPlus
-    btnToggleMushafLines mushafQuickNav selQuickSurah selQuickVerse btnQuickPrevVerse
+    btnReadingDirection selPageDirection chkPageFrame chkPageTitle mushafQuickNav selQuickSurah selQuickVerse btnQuickPrevVerse
     btnFocusPage btnPracticeOptions btnQuickNextVerse btnQuickSwitch btnQuickFollow mushafSubBar mushafPanelBody
-    chkPreserveMushafLines chkEnableBrowserCache chkAutoCachePlayed contentMushafImage
+    chkEnableBrowserCache chkAutoCachePlayed contentMushafImage
     mushafImageWrapper imgMushafPage mushafLoadingSpinner contentMushafText contentMushafTasmi
     lblTextSurahTitle lblBasmala quranVersesContainer tajweedLegend btnTajweedDetails
     tajweedLegendDetails contentMushafInfo infoSurahTitle pillRevelation pillOrder pillAyahs

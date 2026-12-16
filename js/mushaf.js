@@ -44,9 +44,6 @@ function createMushaf(app) {
     if (isText || tabName === 'tafsir') {
       scrollActiveVerseIntoView('center');
     }
-    if (isText && state.quranFont === 'tajweed') {
-      requestAnimationFrame(fitTajweedPages);
-    }
     if (tabName === 'info' && state.viewSurahNumber && state.autoFetchMetadataApi) {
       app.study.enrichSurahFromApi(state.viewSurahNumber, false);
     }
@@ -75,6 +72,7 @@ function createMushaf(app) {
   // تمرير عنصر داخل لوحة المصحف فقط (scrollIntoView كانت تحرّك الصفحة كلها)
   function scrollIntoPanel(el, block = 'nearest') {
     const panel = dom.mushafPanelBody;
+    app.reading.reveal(el.closest('.mushaf-real-page'));
     const elRect = el.getBoundingClientRect();
     const panelRect = panel.getBoundingClientRect();
 
@@ -105,6 +103,7 @@ function createMushaf(app) {
   let currentVerses = new Map();
 
   function syncMushafPageToVerse(surahNum, verseNum) {
+    if (!verseNum) return;
     const page = app.qcf.pageForVerse(surahNum, verseNum);
     if (page === state.currentMushafPage) return;
     if (state.currentMushafTab === 'image') loadMushafPageImage(page);
@@ -126,7 +125,7 @@ function createMushaf(app) {
     if (app.ui.isMobileView() && dom.appContainer.dataset.mobileView !== 'mushaf') return;
     const surah = SURAHS.find(s => s.number === state.viewSurahNumber);
     if (!surah) return;
-    const key = [surah.number, state.quranFont, state.preserveMushafLines].join('/');
+    const key = [surah.number, state.quranFont].join('/');
     if (key === textKey) return;
     if (textKey) invalidateText();
     const token = renderToken;
@@ -139,46 +138,36 @@ function createMushaf(app) {
       dom.tajweedLegend.style.display = (state.quranFont === 'tajweed') ? '' : 'none';
     }
 
-    // Update toggle button text if present
-    if (dom.btnToggleMushafLines) {
-      dom.btnToggleMushafLines.textContent = state.preserveMushafLines ? '📑 أسطر المصحف: مفعّل' : '📜 أسطر المصحف: متصل';
-      dom.btnToggleMushafLines.classList.toggle('active', state.preserveMushafLines);
+    container.style.fontFamily = QURAN_FONTS[state.quranFont];
+    container.setAttribute('aria-busy', 'true');
+    container.textContent = state.lang === 'ar' ? 'جارٍ تحميل السورة…' : 'Loading…';
+    let data;
+    let useGlyphs = state.quranFont === 'qcf4' || state.quranFont === 'tajweed';
+    let headerFont = true;
+    const page = state.currentMushafPage;
+    app.reading.prefetch(page >= surah.startPage && page <= surah.endPage ? page : surah.startPage);
+    try {
+      data = await app.qcf.loadSurah(surah.number);
+      if (token !== renderToken) return;
+      const fonts = new Set(useGlyphs ? data.pages.map(p => p.font) : []);
+      const tasks = [...fonts].map(font => document.fonts.load('16px "' + font + '"').catch(() => { useGlyphs = false; }));
+      tasks.push(document.fonts.load('16px "QCF4_QBSML"').catch(() => { headerFont = false; }));
+      if (!useGlyphs) tasks.push(document.fonts.load('16px ' + QURAN_FONTS[state.quranFont]).catch(() => {}));
+      await Promise.all(tasks);
+    } catch (error) {
+      if (token !== renderToken) return;
+      textKey = '';
+      console.warn(error);
+      app.ui.updateStatus(state.lang === 'ar' ? 'تعذّر تحميل رسم المصحف. يُعرض النص المحلي.' : 'Showing local text.');
     }
-
-    container.style.fontFamily = QURAN_FONTS[state.quranFont] || QURAN_FONTS.qcf4;
-
-    if (state.quranFont === 'tajweed' && window.TAJWEED_SURAHS?.[surah.number]) {
-      container.classList.remove('continuous-flow');
-      renderTajweedLines(surah);
-    } else {
-      let qcf;
-      if (state.quranFont === 'qcf4') {
-        container.setAttribute('aria-busy', 'true');
-        container.textContent = state.lang === 'ar' ? 'جارٍ تحميل السورة…' : state.lang === 'fr' ? 'Chargement…' : 'Loading…';
-        try {
-          const data = await app.qcf.loadSurah(surah.number);
-          if (token !== renderToken) return;
-          if (document.fonts) {
-            const fonts = new Set(data.pages.map(page => page.font));
-            if (state.preserveMushafLines) fonts.add('QCF4_QBSML');
-            await Promise.all(Array.from(fonts, font => document.fonts.load('16px "' + font + '"')));
-          }
-          qcf = data;
-        } catch (error) {
-          if (token !== renderToken) return;
-          textKey = ''; // يمكن إعادة المحاولة عند فتح التبويب مجدداً.
-          console.warn(error);
-          app.ui.updateStatus(state.lang === 'ar' ? 'تعذّر تحميل رسم المصحف. يُعرض النص المحلي.' :
-            state.lang === 'fr' ? 'QCF4 indisponible. Texte local affiché.' : 'QCF4 unavailable. Showing local text.');
-        }
-        if (token !== renderToken) return;
-        container.removeAttribute('aria-busy');
-        container.replaceChildren();
-        if (qcf) currentVerses = qcf.verses;
-      }
-      if (qcf && state.preserveMushafLines) renderPages(qcf.pages);
-      else renderContinuous(surah, qcf);
-    }
+    if (token !== renderToken) return;
+    container.removeAttribute('aria-busy');
+    container.replaceChildren();
+    if (data) {
+      currentVerses = data.verses;
+      renderPages(data.pages, useGlyphs, headerFont);
+    } else renderLocalText(surah);
+    app.reading.rendered();
     if (state.activeVerse > 0) {
       const { activeVerse, activeWord, activeSurah } = state;
       state.activeSurah = null;
@@ -222,14 +211,24 @@ function createMushaf(app) {
     const part = document.createElement('span');
     part.textContent = juz ? 'الجزء ' + number(juz.number) : '';
     head.append(label, folio, part);
+    app.reading.header(head, page);
     box.append(head);
     return box;
   }
 
-  function renderPages(pages) {
+  function verseWords(number, verse) {
+    const text = window.QURAN_DATA[number].verses[verse - 1].text.trim()
+      .replace(/^۞\s*/, '').replace(/\s+([\u06D6-\u06DC\u06E9])/g, '$1');
+    const words = text.split(/\s+/);
+    if ((number === 95 || number === 97) && verse === 1) words.splice(0, 4);
+    return words;
+  }
+
+  function renderPages(pages, useGlyphs, headerFont) {
     dom.quranVersesContainer.classList.remove('continuous-flow');
     const frag = document.createDocumentFragment();
     const qcfRefSeq = {};
+    const arabic = new Map();
     pages.forEach(pData => {
       const pageNum = pData.page;
       const first = pData.lines.find(l => l.words?.some(w => w.verse_key));
@@ -237,6 +236,8 @@ function createMushaf(app) {
       const pageBox = makePage(pageNum, Number(ref?.split(':')[0]));
       const divider = (window.TAJWEED_DIVIDERS && window.TAJWEED_DIVIDERS[pageNum]) || 17.65;
       pageBox.style.setProperty('--page-divider', String(divider));
+      pageBox.style.setProperty('--tj-page-palette', '--tj-dark-' + pageNum);
+      pageBox.classList.toggle('unicode-page', !useGlyphs);
 
       (pData.lines || []).forEach((line) => {
         const words = line.words || [];
@@ -250,8 +251,8 @@ function createMushaf(app) {
         words.forEach(w => {
           if (w.type === 'surah_header') {
             const hSpan = document.createElement('span');
-            hSpan.className = 'surah-header-glyph';
-            hSpan.textContent = w.char;
+            hSpan.className = headerFont ? 'surah-header-glyph' : 'surah-vocalized-title';
+            hSpan.textContent = headerFont ? w.char : 'سورة ' + window.QURAN_DATA[w.sura].nameAr;
             lineEl.appendChild(hSpan);
           } else if (w.type === 'bismillah') {
             const svg = (window.makeBismillahSvg && window.makeBismillahSvg(w.char.codePointAt(0))) || null;
@@ -271,7 +272,14 @@ function createMushaf(app) {
             if (position && w.text !== '#1969') {
               ref = qcfRefSeq[w.verse_key] = (qcfRefSeq[w.verse_key] || 0) + 1;
             }
-            lineEl.appendChild(createToken(s, v, position, ref, w.text, w));
+            if (!arabic.has(w.verse_key)) arabic.set(w.verse_key, verseWords(s, v));
+            const text = position ? arabic.get(w.verse_key)[ref - 1] : '﴿' + v.toLocaleString('ar-EG') + '﴾';
+            const el = createToken(s, v, position, ref, text || '۩', useGlyphs ? w : null);
+            if (w.text === '#1969') {
+              el.dataset.sajda = '';
+              el.hidden = !useGlyphs;
+            }
+            lineEl.appendChild(el);
           }
         });
 
@@ -284,173 +292,23 @@ function createMushaf(app) {
     dom.quranVersesContainer.dataset.qcfPages = pages.map(p => p.page).join(',');
   }
 
-  function renderContinuous(surah, qcf) {
-    if (!qcf && ['qcf4', 'tajweed'].includes(state.quranFont)) {
-      dom.quranVersesContainer.style.fontFamily = QURAN_FONTS.amiri;
-    }
+  // Last-resort readable text if a page data block is unavailable.
+  function renderLocalText(surah) {
+    const root = dom.quranVersesContainer;
+    root.style.fontFamily = QURAN_FONTS.amiri;
+    root.classList.add('continuous-flow');
     dom.lblTextSurahTitle.style.display = 'block';
-    dom.lblBasmala.style.display = (surah.number === 1 || surah.number === 9) ? 'none' : 'block';
-    dom.lblTextSurahTitle.textContent = surah.vocalized || `سُورَةُ ${surah.nameAr}`;
-    dom.quranVersesContainer.classList.add('continuous-flow');
-
-    const pauseMarkRe = /^[\u06D6-\u06DC\u06DE\u06E9]+$/;
-    (surah.verses || []).forEach(v => {
-      const verseSpan = document.createElement('span');
-      verseSpan.className = 'quran-verse-span';
-      verseSpan.setAttribute('data-verse', v.num);
-
-      const verse = qcf?.verses.get(surah.number + ':' + v.num);
-      const words = verse ? verse.words : v.text.trim().split(/\s+/);
-      const hasLeadingBasmala = !verse && (surah.number === 95 || surah.number === 97) && v.num === 1;
-      let ref = 0;
-      words.forEach((word, i) => {
-        const glyph = verse ? word : null;
-        const text = glyph ? glyph.text : word;
-        const skip = glyph ? text === '#1969' : pauseMarkRe.test(text.replace(/\uFEFF/g, '')) || (hasLeadingBasmala && i < 4);
-        if (skip && !glyph) {
-          verseSpan.append(' '+text+' ');
-          return;
-        }
-        if (!skip) ref++;
-        verseSpan.appendChild(createToken(surah.number, v.num, glyph ? glyph.position : ref,
-          skip ? 0 : ref, text, glyph));
-      });
-      verseSpan.appendChild(createToken(surah.number, v.num, 0, 0, ' ﴿' + v.num + '﴾ ', verse?.end));
-      dom.quranVersesContainer.appendChild(verseSpan);
-    });
-  }
-
-  // وضع مصحف التجويد: يعرض الصفحة كاملة (كل سورها) مع اسم السورة والبسملة — كفكرة QCF4
-  function renderTajweedLines(surah) {
-    const data = window.TAJWEED_SURAHS[surah.number];
-    const pages = [...new Set(data.lines.map(l => l.page))].sort((a, b) => a - b);
-    const tajweedRefSeq = {};
-
-    pages.forEach(page => {
-      const surahsOnPage = Object.keys(window.TAJWEED_SURAHS)
-        .map(Number)
-        .filter(n => (window.TAJWEED_SURAHS[n].lines || []).some(l => l.page === page))
-        .sort((a, b) => a - b);
-      const pageBox = makePage(page, surahsOnPage[0]);
-      // حجم خط التجويد محسوب لكل صفحة حتى لا يخرج النص عن حدوده
-      const divider = (window.TAJWEED_DIVIDERS && window.TAJWEED_DIVIDERS[page]) || 18.4;
-      pageBox.style.setProperty('--tj-divider', String(divider));
-      // لوحة ألوان الوضع الغامق: تحويل الأسود (الفهرس 0) إلى أبيض
-      pageBox.style.setProperty('--tj-page-palette', `--tj-dark-${page}`);
-
-      surahsOnPage.forEach(sNum => {
-        const sData = window.TAJWEED_SURAHS[sNum];
-        const pageLines = sData.lines.filter(l => l.page === page);
-        if (!pageLines.length) return;
-
-        const startsHere = sData.lines[0].page === page;
-
-        if (startsHere) {
-          // عنوان السورة (زخرفي كما في QCF4)
-          const headerEl = document.createElement('div');
-          headerEl.className = 'mushaf-line line-surah_header';
-          const glyph = app.qcf.headers[sNum];
-          if (glyph) {
-            const hs = document.createElement('span');
-            hs.className = 'surah-header-glyph';
-            hs.textContent = glyph;
-            headerEl.appendChild(hs);
-          } else {
-            const s = SURAHS.find(x => x.number === sNum);
-            const hs = document.createElement('span');
-            hs.className = 'surah-vocalized-title';
-            hs.textContent = s ? (s.vocalized || `سُورَةُ ${s.nameAr}`) : `سورة ${sNum}`;
-            headerEl.appendChild(hs);
-          }
-          pageBox.appendChild(headerEl);
-
-          // البسملة (عدا الفاتحة، والتوبة ليست ضمن جزء عم) — تُرسم كـ SVG مثل QCF4
-          if (sNum !== 1 && sNum !== 9) {
-            const basmalaEl = document.createElement('div');
-            basmalaEl.className = 'mushaf-line line-bismillah';
-            const svg = (window.makeBismillahSvg && window.makeBismillahSvg(0xF8D6)) || null;
-            if (svg) {
-              basmalaEl.appendChild(svg);
-            } else {
-              const bs = document.createElement('span');
-              bs.className = 'basmala-text';
-              bs.textContent = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
-              basmalaEl.appendChild(bs);
-            }
-            pageBox.appendChild(basmalaEl);
-          }
-        }
-
-        pageLines.forEach(line => {
-          const lineEl = document.createElement('div');
-          lineEl.className = 'mushaf-line line-tajweed' + ((line.short || (line.words && line.words.length <= 6)) ? ' line-short line-center' : '');
-          const fontFamily = `'tajweed_page_${line.page}', 'Amiri Quran', serif`;
-
-          line.words.forEach(w => {
-            const span = document.createElement('span');
-            span.style.fontFamily = fontFamily;
-            if (w.m) {
-              span.className = 'verse-sign';
-              span.setAttribute('data-surah', sNum);
-              span.setAttribute('data-verse', w.a);
-              span.textContent = w.c;
-              span.title = `انقر للاستماع للآية ${w.a}`;
-            } else {
-              const vk = `${sNum}:${w.a}`;
-              tajweedRefSeq[vk] = (tajweedRefSeq[vk] || 0) + 1;
-              span.className = 'quran-word';
-              span.setAttribute('data-surah', sNum);
-              span.setAttribute('data-verse', w.a);
-              span.setAttribute('data-word', w.p || 1);
-              span.setAttribute('data-ref-word', tajweedRefSeq[vk]);
-              span.textContent = w.c;
-            }
-            lineEl.appendChild(span);
-          });
-
-          pageBox.appendChild(lineEl);
-        });
-      });
-
-      dom.quranVersesContainer.appendChild(pageBox);
-    });
-
-    // بعد تحميل الخطوط: اضبط حجم كل صفحة حسب العرض الفعلي لمنع خروج النص
-    requestAnimationFrame(() => {
-      const apply = () => {
-        fitTajweedPages();
-        requestAnimationFrame(fitTajweedPages);
-      };
-      if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(apply).catch(apply);
-      } else {
-        apply();
-      }
-    });
-  }
-
-  // ضبط حجم أسطر التجويد حسب عرض الصفحة الفعلي (تصحيح تلقائي لأي تجاوز)
-  function fitTajweedPages() {
-    if (!dom.quranVersesContainer) return;
-    const boxes = dom.quranVersesContainer.querySelectorAll('.mushaf-real-page');
-    boxes.forEach(box => {
-      const lines = box.querySelectorAll('.line-tajweed');
-      if (!lines.length) return;
-      const avail = lines[0].clientWidth;
-      if (!avail) return;
-      let ratio = 1;
-      lines.forEach(line => {
-        let sum = 0;
-        line.querySelectorAll(':scope > span').forEach(el => {
-          sum += el.getBoundingClientRect().width;
-        });
-        if (sum > avail) ratio = Math.max(ratio, sum / avail);
-      });
-      if (ratio > 1.002) {
-        const cur = parseFloat(box.style.getPropertyValue('--tj-divider')) || 18.4;
-        box.style.setProperty('--tj-divider', (cur * ratio).toFixed(3));
-      }
-    });
+    dom.lblBasmala.style.display = surah.number === 1 || surah.number === 9 ? 'none' : 'block';
+    dom.lblTextSurahTitle.textContent = surah.vocalized || 'سورة ' + surah.nameAr;
+    for (const {num} of surah.verses) {
+      const span = document.createElement('span');
+      span.className = 'quran-verse-span';
+      span.dataset.verse = num;
+      verseWords(surah.number, num).forEach((text, i) =>
+        span.appendChild(createToken(surah.number, num, i + 1, i + 1, text)));
+      span.appendChild(createToken(surah.number, num, 0, 0, ' ﴿' + num + '﴾ '));
+      root.appendChild(span);
+    }
   }
 
   function loadSurahInMushaf(surahNumber) {
@@ -1025,6 +883,6 @@ function createMushaf(app) {
     getQcfEnd: key => currentVerses.get(key)?.end || null,
     highlightActiveVerseAndWord, setFollowPlayback, scrollIntoPanel, openVerseInTab,
     toggleMushafMaximize, changeMushafPage, loadMushafPageImage, adjustQuranFontScale,
-    stepVerse, resumeFollowPlayback, ensureText, updateQuickNav, fitTajweedPages
+    stepVerse, resumeFollowPlayback, ensureText, updateQuickNav
   };
 }

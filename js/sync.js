@@ -12,6 +12,39 @@ function createSync(app) {
   let syncResolveToken = 0;
   let lastSeek = 0;
 
+  const offsetKey = () => 'quran_highlight_ms_' + state.reciterId;
+  let offset = 0;
+  function bindTimingOffset() {
+    const range = document.getElementById('timingOffset');
+    const value = document.getElementById('timingValue');
+    const label = document.getElementById('timingOffsetLabel');
+    const reset = document.getElementById('resetTiming');
+    function display() {
+      offset = Number(range.value);
+      value.textContent = (offset > 0 ? '+' : '') + offset + ' ms';
+    }
+    function refresh() {
+      const reciter = app.library.getCurrentReciter();
+      label.textContent = (state.lang === 'ar' ? 'تأخير التظليل • ' : 'Highlight delay • ') + app.ui.getReciterDisplayName(reciter);
+      range.value = localStorage.getItem(offsetKey()) || '0';
+      display();
+    }
+    function apply() {
+      display();
+      syncCurrentWordAndVerse(dom.audio.currentTime, dom.audio.duration);
+    }
+    range.addEventListener('input', apply);
+    range.addEventListener('change', () => localStorage.setItem(offsetKey(), range.value));
+    reset.addEventListener('click', () => {
+      localStorage.removeItem(offsetKey());
+      range.value = '0';
+      apply();
+    });
+    document.addEventListener('quran:reciter', refresh);
+    document.getElementById('tabSetAudio').addEventListener('click', refresh);
+    refresh();
+  }
+
   function noteSeek(seconds) {
     lastSeek = Number.isFinite(seconds) ? seconds : 0;
   }
@@ -245,13 +278,21 @@ function createSync(app) {
     if (!state.wordSyncActive || !state.followPlayback) return;
     if (!state.currentSurahNumber || state.viewSurahNumber !== state.currentSurahNumber) return;
 
-    const timing = getTimingForSurah(state.currentSurahNumber, app.library.getCurrentReciter().folder);
+    const folder = app.library.getCurrentReciter().folder;
+    const timing = getTimingForSurah(state.currentSurahNumber, folder);
     if (!timing?.ts?.length || !durationMatches(timing,totalSec)) {
       if (state.activeVerse) app.mushaf.highlightActiveVerseAndWord(0,0,'nearest',state.currentSurahNumber);
       return;
     }
 
-    const currentMs = playbackMs(timing,currentSec);
+    // Abbad and Ghamdi's reviewed CTC tables lead isolated speech onsets by a median 40 ms.
+    // Only change the display clock, never the seek point or stored timestamps.
+    const reviewed = timing.source === 'teaching-ctc' || (timing.source === 'golden-231' && timing.reviewed);
+    const correction = reviewed && (folder === 'abbad' || folder === 'ghamdi') ? 40 : 0;
+    const clock = playbackMs(timing, currentSec);
+    const delay = correction + offset;
+    const seek = Math.round(lastSeek * 1000);
+    const currentMs = clock >= seek ? Math.max(seek, clock - delay) : clock - delay;
     let left = 0, right = timing.ts.length;
     while (left<right) {
       const mid = (left+right) >>> 1;
@@ -313,7 +354,7 @@ function createSync(app) {
   }
 
   return {
-    updateSyncStatusUI, seekToWord, seekToVerse, updateQuickSyncButtonLabel, getWordStartSeconds,
+    bindTimingOffset, updateSyncStatusUI, seekToWord, seekToVerse, updateQuickSyncButtonLabel, getWordStartSeconds,
     handleWordClick, syncCurrentWordAndVerse, resolveTimingForCurrentPlayback,
     getTimingForSurah, durationMatches, playbackMs, playbackTarget, noteSeek, clearTimings: () => { lastSeek=0; ++syncResolveToken; resolvedTimings.clear(); }, runQudAlignmentForCurrentSurah
   };

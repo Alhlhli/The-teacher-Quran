@@ -208,7 +208,7 @@ function createModel() {
     uthmanic: "'KFGQPC Uthmanic Script HAFS', 'Amiri Quran', 'Traditional Arabic', serif",
     naskh: "'Uthman Naskh', 'Noto Naskh Arabic', Tahoma, sans-serif",
     mequran: "'ME Quran', 'KFGQPC Uthmanic Script HAFS', 'Amiri Quran', serif",
-    tajweed: "'tajweed_page_1', 'Amiri Quran', serif"
+    tajweed: "'Amiri Quran', serif"
   };
 
   // قراءة آمنة من التخزين المحلي: أي قيمة تالفة تُستبدل بالقيمة الافتراضية
@@ -300,7 +300,9 @@ function createModel() {
     mushafPanelWidth: parseInt(localStorage.getItem('quran_mushaf_panel_width') || '650', 10),
     quranFont: pickAllowed(localStorage.getItem('quran_font_family'), Object.keys(QURAN_FONTS), 'qcf4'),
     quranFontScale: clampFontScale(localStorage.getItem('quran_font_scale')),
-    preserveMushafLines: localStorage.getItem('quran_preserve_lines') !== 'false',
+    pageDirection: pickAllowed(localStorage.getItem('quran_page_direction'), ['vertical', 'horizontal'], 'vertical'),
+    pageFrame: localStorage.getItem('quran_page_frame') !== 'false',
+    showPageTitle: localStorage.getItem('quran_page_title') !== 'false',
     enableBrowserCache: localStorage.getItem('quran_enable_browser_cache') !== 'false',
     autoCachePlayed: localStorage.getItem('quran_auto_cache_played') !== 'false',
     currentMushafTab: null,

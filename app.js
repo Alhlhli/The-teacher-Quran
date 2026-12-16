@@ -6,6 +6,7 @@
   app.qcf = createQcf4(QCF_INDEX);
   app.ui = createUi(app);
   app.library = createLibrary(app);
+  app.reading = createReading(app);
   app.mushaf = createMushaf(app);
   app.study = createStudy(app);
   app.sync = createSync(app);
@@ -20,6 +21,7 @@
 
   async function initApp() {
     cacheDomElements(dom);
+    app.reading.init();
     app.player.restoreMidadLinks();
     app.ui.applyTheme(state.theme);
     app.ui.applyUiSize(state.uiSize);
