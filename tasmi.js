@@ -520,7 +520,9 @@
     syncMushaf: loadBool('quran_tasmi_sync_mushaf', true),
     freeSyncMushaf: loadBool('quran_tasmi_free_sync', true),
     autoShowMushaf: loadBool('quran_tasmi_auto_show_mushaf', true),
-    tier: new URLSearchParams(location.search).has('quranlab-sample') ? 'v4' : localStorage.getItem('quran_tasmi_engine') || 'lite',
+    tier: new URLSearchParams(location.search).has('quranlab-sample') ? 'v4'
+      : localStorage.getItem('quran_tasmi_engine') ||
+        (location.protocol==='https:' && document.querySelector('meta[name="quranlab-web-key"]') ? 'v4' : 'lite'),
     checkedAyahs: [],
     checked: false,
     confirmMode: localStorage.getItem('quran_tasmi_confirm') || 'next-word',
@@ -1072,7 +1074,7 @@
 
   const isV4=()=>tasmiState.tier==='v4';
   const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
-  const v4=()=>import('./js/tasmi-v4.js?v=3.6.4');
+  const v4=()=>import('./js/tasmi-v4.js?v=3.6.5');
   function showHeard(decoded) {
     const box=el.tasmiHeard;
     const tokens=decoded.tokens;
@@ -1155,7 +1157,25 @@
       warsh:bridge()?.getState().reciterId===9,onEnded,experimentalQalqalah:el.chkQalqalah.checked});
     const policy=buildSessionPolicy();
     const session=passage?engine.startMemorization(passage,policy):engine.startFreeRecitation(policy);
-    session.subscribe(handleEngineEvent);
+    // Tilawa can reacquire a similar phrase in a distant surah. Keep that
+    // candidate out of the display, alerts and session summary.
+    let surah=passage?.surah, atEnd=false;
+    const accepted=new Set(surah?[surah]:[]);
+    session.subscribe(event=>{
+      const word=event.observed?.[0]?.word;
+      if(event.type==='position' && event.state==='locked' && word) {
+        if(surah && word.surah!==surah) {
+          if(!atEnd || word.surah!==surah+1 || word.ayah!==1 ||
+             (passage && word.surah>passage.toSurah)) return;
+        }
+        surah=word.surah;
+        accepted.add(surah);
+        atEnd=word.ayah===getSurahAyahCount(surah) && word.word>=getAyahWords(surah,word.ayah).length;
+      }
+      if(event.type==='checker' && !accepted.has(event.location?.surah))return;
+      handleEngineEvent(event);
+    });
+    tasmiState.acceptedSurahs=accepted;
     return session;
   }
 
@@ -1165,7 +1185,10 @@
     tasmiState.checkedAyahs=session.checkedAyahs || [];
     tasmiState.mistakes.clear();
     const errors=tr('err');
-    for(const m of session.mistakes()) if(m.errorClass in errors) tasmiState.mistakes.set(m.id,m);
+    for(const m of session.mistakes()) {
+      if(!isV4() && !tasmiState.acceptedSurahs.has(m.location?.surah))continue;
+      if(m.errorClass in errors) tasmiState.mistakes.set(m.id,m);
+    }
   }
 
   function clearSessionVisuals() {

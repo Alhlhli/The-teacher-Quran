@@ -9,13 +9,13 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="المصحف المعلم">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
-  <title>المصحف المعلم - القرآن الكريم كاملاً</title>
+  <link rel="apple-touch-icon" href="icons/icon-192.png?v=3.6.5">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png?v=3.6.5">
+  <title>المصحف المعلم</title>
   <meta name="description" content="المصحف المعلم للقرآن الكريم كاملاً (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة وعارض المصحف الشريف والتفسير والتسميع الذكي.">
-  <link rel="icon" type="image/x-icon" href="3ama.ico">
-  <script src="js/install.js?v=3.6.4" defer></script>
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="icons/mushaf.svg">
+  <script src="js/install.js?v=3.6.5" defer></script>
+  <link rel="manifest" href="manifest.webmanifest?v=3.6.5">
   
   <!-- Google Fonts: Amiri & Noto Naskh Arabic -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,11 +23,11 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"></noscript>
   
-  <link rel="stylesheet" href="style.css?v=3.6.4">
+  <link rel="stylesheet" href="style.css?v=3.6.5">
   <link rel="stylesheet" href="qcf4-fonts.css?v=3.0.3">
   <link rel="stylesheet" href="tajweed-fonts.css?v=3.0.3">
   <link rel="stylesheet" href="ux-enhancements.css?v=3.0.3">
-  <link rel="stylesheet" href="tasmi.css?v=3.6.4">
+  <link rel="stylesheet" href="tasmi.css?v=3.6.5">
 </head>
 <body>
   <div id="appContainer" class="app-container" data-mobile-view="surahs">
@@ -35,7 +35,7 @@
     <!-- Mobile Top Navigation Bar (Visible only on mobile <= 860px) -->
     <header class="mobile-nav-bar" id="mobileNavBar">
       <div class="mobile-nav-branding">
-        <img src="3ama.ico" alt="" class="mobile-nav-icon" onerror="this.style.display='none'">
+        <img src="icons/mushaf.svg" alt="" class="mobile-nav-icon" onerror="this.style.display='none'">
         <span class="mobile-nav-title" id="lblMobileTitle">المصحف المعلم</span>
       </div>
       <div class="mobile-nav-tabs" role="tablist">
@@ -62,9 +62,9 @@
       <div class="header-content">
         <!-- Logo & Title -->
         <div class="header-branding">
-          <img src="3ama.ico" alt="Icon" class="app-icon" onerror="this.style.display='none'">
+          <img src="icons/mushaf.svg" alt="" class="app-icon" onerror="this.style.display='none'">
           <div class="header-titles">
-            <h1 class="app-title" id="appTitle">المصحف المعلم - القرآن الكريم</h1>
+            <h1 class="app-title" id="appTitle">المصحف المعلم</h1>
             <p class="app-subtitle" id="appSubtitle">تلاوات تعليمية لترسيخ الحفظ والتدبر | جميع السور (114 سورة) وفق المتاح لكل قارئ</p>
           </div>
         </div>
@@ -1040,8 +1040,8 @@
     <div class="modal-card">
       <div class="modal-header">
         <div class="about-header-titles">
-          <h3 class="modal-title" id="aboutTitle">المصحف المعلم - القرآن الكريم</h3>
-          <span class="about-version" id="aboutVersion">الإصدار 3.6.4</span>
+          <h3 class="modal-title" id="aboutTitle">المصحف المعلم</h3>
+          <span class="about-version" id="aboutVersion">الإصدار 3.6.5</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
@@ -1771,29 +1771,29 @@
     <form method="dialog"><button class="btn download-btn" id="installClose">إغلاق</button></form>
   </dialog>
   <script src="quran-data.js?v=3.0.3"></script>
-  <script src="qcf4/index.js?v=3.6.4"></script>
-  <script src="quran-timing.js?v=3.6.4"></script>
+  <script src="qcf4/index.js?v=3.6.5"></script>
+  <script src="quran-timing.js?v=3.6.5"></script>
   <script src="js/teaching-index.js?v=3.4.2.1"></script>
   <script src="tajweed-data.js?v=3.0.3"></script>
   <script src="basmala-svg.js?v=3.0.3"></script>
-  <script src="js/teaching-sources.js?v=3.6.4"></script>
-  <script src="js/midad.js?v=3.6.4"></script>
-  <script src="quran-sync-api.js?v=3.6.4"></script>
-  <script src="js/dom.js?v=3.6.4"></script>
-  <script src="js/downloads.js?v=3.6.4"></script>
-  <script src="js/events.js?v=3.6.4"></script>
-  <script src="js/library.js?v=3.6.4"></script>
-  <script src="js/model.js?v=3.6.4"></script>
-  <script src="js/mushaf.js?v=3.6.4"></script>
-  <script src="js/player.js?v=3.6.4"></script>
-  <script src="js/qcf4.js?v=3.6.4"></script>
-  <script src="js/stats.js?v=3.6.4"></script>
-  <script src="js/study.js?v=3.6.4"></script>
-  <script src="js/sync.js?v=3.6.4"></script>
-  <script src="js/ui.js?v=3.6.4"></script>
-  <script src="app.js?v=3.6.4"></script>
-  <script src="tasmi.js?v=3.6.4"></script>
-  <script src="ux-enhancements.js?v=3.6.4"></script>
+  <script src="js/teaching-sources.js?v=3.6.5"></script>
+  <script src="js/midad.js?v=3.6.5"></script>
+  <script src="quran-sync-api.js?v=3.6.5"></script>
+  <script src="js/dom.js?v=3.6.5"></script>
+  <script src="js/downloads.js?v=3.6.5"></script>
+  <script src="js/events.js?v=3.6.5"></script>
+  <script src="js/library.js?v=3.6.5"></script>
+  <script src="js/model.js?v=3.6.5"></script>
+  <script src="js/mushaf.js?v=3.6.5"></script>
+  <script src="js/player.js?v=3.6.5"></script>
+  <script src="js/qcf4.js?v=3.6.5"></script>
+  <script src="js/stats.js?v=3.6.5"></script>
+  <script src="js/study.js?v=3.6.5"></script>
+  <script src="js/sync.js?v=3.6.5"></script>
+  <script src="js/ui.js?v=3.6.5"></script>
+  <script src="app.js?v=3.6.5"></script>
+  <script src="tasmi.js?v=3.6.5"></script>
+  <script src="ux-enhancements.js?v=3.6.5"></script>
   <div id="tasmiEarlyAlert" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="jade" x2=".25" y2="1">
+      <stop stop-color="#10766a"/>
+      <stop offset="1" stop-color="#073b3b"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#ffe6a6"/>
+      <stop offset="1" stop-color="#ecb95d"/>
+    </linearGradient>
+    <g id="leaf">
+      <path fill="url(#gold)" d="M256 424Q186 373 63 369V184L83 188V347Q196 354 256 402Z"/>
+      <path fill="#fff9e7" d="M100 151Q192 157 247 212V377Q191 336 100 330Z"/>
+      <path fill="none" stroke="#137467" stroke-width="13" stroke-linecap="round" d="M132 205Q184 214 217 239M132 243Q184 252 217 277M132 281Q164 286 185 298"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#jade)"/>
+  <g id="mark">
+    <path fill="url(#gold)" d="M256 53Q264 109 316 118Q264 127 256 181Q248 127 196 118Q248 109 256 53"/>
+    <path fill="#90d7b7" d="M171 84l12 14-12 14-12-14zm170 0 12 14-12 14-12-14z"/>
+    <use href="#leaf"/>
+    <use href="#leaf" transform="translate(512 0) scale(-1 1)"/>
+  </g>
+</svg>

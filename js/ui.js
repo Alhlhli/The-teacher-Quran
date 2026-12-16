@@ -10,7 +10,7 @@ function createUi(app) {
   // ==========================================
   const I18N = {
     ar: {
-      appTitle: 'المصحف المعلم - القرآن الكريم',
+      appTitle: 'المصحف المعلم',
       appSubtitle: 'تلاوات تعليمية لترسيخ الحفظ والتدبر | جميع السور (114 سورة) وفق المتاح لكل قارئ',
       langBtn: 'العربية ▾',
       shortcuts: 'الاختصارات',
@@ -60,7 +60,7 @@ function createUi(app) {
       mobileTabMushaf: 'المصحف'
     },
     en: {
-      appTitle: 'Teacher Quran - Full Quran',
+      appTitle: 'Teacher Quran',
       appSubtitle: 'Educational recitations for memorization | All 114 Surahs by reciter availability',
       langBtn: 'English ▾',
       shortcuts: 'Shortcuts',
@@ -110,7 +110,7 @@ function createUi(app) {
       mobileTabMushaf: 'Mushaf'
     },
     fr: {
-      appTitle: 'Le Coran Enseignant - Coran Complet',
+      appTitle: 'Le Coran Enseignant',
       appSubtitle: 'Récitations éducatives pour la mémorisation | 114 Sourates selon disponibilité',
       langBtn: 'Français ▾',
       shortcuts: 'Raccourcis',
@@ -339,8 +339,8 @@ function createUi(app) {
       scHelp: ['عرض نافذة الاختصارات', 'Show Shortcuts Dialog', 'Afficher les raccourcis'],
       scClose: ['إغلاق النوافذ المنبثقة وعارض المصحف', 'Close Modals / Mushaf Viewer', 'Fermer les fenêtres et le Mushaf'],
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
-      aboutTitle: ['المصحف المعلم - القرآن الكريم', 'Teacher Quran - Full Quran', 'Le Coran Enseignant - Coran Complet'],
-      aboutVersion: ['الإصدار 3.6.4', 'Version 3.6.4', 'Version 3.6.4'],
+      aboutTitle: ['المصحف المعلم', 'Teacher Quran', 'Le Coran Enseignant'],
+      aboutVersion: ['الإصدار 3.6.5', 'Version 3.6.5', 'Version 3.6.5'],
       aboutDesc: [
         'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
         'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete QCF4 Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',

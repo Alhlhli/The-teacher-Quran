@@ -796,7 +796,7 @@ function createPlayer(app) {
       title: app.ui.getSurahName(surah),
       artist: app.ui.getReciterDisplayName(app.library.getCurrentReciter()),
       album: app.ui.t('appTitle'),
-      artwork: [{ src: '3ama.ico', sizes: '128x128', type: 'image/x-icon' }]
+      artwork: [{ src: 'icons/icon-512.png?v=3.6.5', sizes: '512x512', type: 'image/png' }]
     });
 
     navigator.mediaSession.setActionHandler('play', () => togglePlayPause());

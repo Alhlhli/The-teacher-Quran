@@ -74,7 +74,8 @@ export async function indexReference(model, counts, signal, progress) {
     if (start == null || start >= end || p.toAyah > counts[last-1]) throw failure('reference_missing');
     return [start, end];
   }
-  return {text, words, at, range, tokens};
+  const surahStart = s => offsets.get(s + ':1') ?? length;
+  return {text, words, at, range, surahStart, tokens};
 }
 
 // A short edit-distance search around the last reliable position handles
@@ -121,6 +122,7 @@ function locate(index, heard, start, end, cursor) {
 export function track(index, passage, emit, mark) {
   const [start, end] = index.range(passage);
   let cursor = passage ? start : null;
+  let surah = passage?.surah;
   let lastState, lastWord = -1, lastTail;
   let processed=0, retreat=0, previousWord;
   return decoded => {
@@ -137,7 +139,17 @@ export function track(index, passage, emit, mark) {
     const tail = decoded.tokens.slice(Math.max(0, n-45), n).map(t => phone(t.id, index.tokens)).join('');
     if (tail === lastTail && !decoded.isFinal) return;
     lastTail = tail;
-    const hit = locate(index, tail, start, end, cursor);
+    // Reacquire within the same surah even after a pause. Only open the
+    // first ayah of the next one once the final sound was actually reached.
+    let lo=start, hi=end;
+    if(surah) {
+      lo=Math.max(start,index.surahStart(surah));
+      const boundary=index.surahStart(surah+1);
+      if(boundary<end) {
+        hi=cursor===boundary ? index.range({surah:surah+1,fromAyah:1,toAyah:1})[1] : boundary;
+      }
+    }
+    const hit = locate(index, tail, lo, hi, cursor);
     const state = hit === -2 ? 'ambiguous' : hit < 0 ? (cursor == null || tail.length < 9 ? 'acquiring' : 'lost') : 'locked';
     const current = hit > 0 ? index.at(hit-1) : -1;
     // Ignore a short-lived backwards step at an ayah boundary. A sustained
@@ -149,7 +161,10 @@ export function track(index, passage, emit, mark) {
     if(candidate && previousWord && candidate.word===1 &&
         (candidate.ayah!==previousWord.ayah || candidate.surah!==previousWord.surah) &&
         hit-candidate.start<Math.min(2,candidate.end-candidate.start)) return false;
-    if(candidate)previousWord=candidate;
+    if(candidate) {
+      previousWord=candidate;
+      surah=candidate.surah;
+    }
     if (hit > 0) {
       cursor = hit;
       mark?.(index.words[current],hit,n);
@@ -169,7 +184,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.6.4'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.6.5'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;
@@ -366,7 +381,7 @@ async function evaluate(heads, context, input, {from,to}, optIn) {
     const values=head.values.slice(first*classes,last*classes);
     return [name,{values,frames:last-first,classes}];
   }));
-  const worker=new Worker(new URL('./tasmi-feedback.js?v=3.6.4',import.meta.url),{type:'module'});
+  const worker=new Worker(new URL('./tasmi-feedback.js?v=3.6.5',import.meta.url),{type:'module'});
   try {
     return await new Promise((resolve,reject)=>{
       worker.onmessage=({data})=>data.error?reject(failure(data.error)):resolve(data);
@@ -422,7 +437,7 @@ export function take({passage,emit,heard,warsh,onEnded,experimentalQalqalah}) {
     if(warsh || !model.calibration || !finalDecode) return;
     const segments=splitTake(index,passage,finalDecode,meter.quiet);
     if(!segments.length)return;
-    const {default:table}=await import('./tasmi-rules.js?v=3.6.4');
+    const {default:table}=await import('./tasmi-rules.js?v=3.6.5');
     const ctx=model.calibration.context(context);
     if(!ctx || !Object.values(ctx.sites).some(rule=>rule.status==='validated'))return;
     const optIn=experimentalQalqalah ? ['qalqalah'] : [];
