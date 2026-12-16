@@ -46,7 +46,7 @@ function cacheDomElements(dom) {
     selSettingQuranFontScale selSettingMushafEdition selWordClickAction selMushafPaperBg
     selMushafLineHeight chkAutoScrollMushaf chkShowQuickNavBar chkWheelPageFlip
     chkHideUnavailableSurahs chkShowCardNumbers chkShowCardAyahs chkShowCardRevelation
-    chkShowCardPages selSyncGranularity selSyncSourceMode chkPreferQdcAudio
+    chkShowCardPages selSyncGranularity selGhamdiSource selSyncSourceMode chkPreferQdcAudio
     chkAutoFetchMetadataApi lblSyncSourceStatus btnRunQudAlign
     selUnavailableSurahBehavior selSeekStepSec selSleepTimer lblSleepTimerStatus selDownloadScope
     selDownloadReciters dlSingleJuzWrap selDlSingleJuz dlMultiJuzWrap btnDlCopyViewJuzs

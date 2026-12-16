@@ -339,6 +339,7 @@ function createModel() {
 
     // إعدادات المزامنة الآلية والـ API
     syncGranularity: pickAllowed(localStorage.getItem('quran_sync_granularity'), ['word', 'ayah'], 'word'),
+    ghamdiSource: pickAllowed(localStorage.getItem('quran_ghamdi_source'), ['auto', 'golden', 'midad'], 'auto'),
     syncSourceMode: pickAllowed(localStorage.getItem('quran_sync_source_mode'), ['auto', 'local_only'], 'auto'),
     preferQdcAudio: localStorage.getItem('quran_prefer_qdc_audio') !== 'false',
     autoFetchMetadataApi: localStorage.getItem('quran_auto_fetch_metadata') !== 'false',

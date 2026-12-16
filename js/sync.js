@@ -81,7 +81,9 @@ function createSync(app) {
     const token = ++syncResolveToken;
     const key = `${reciter.folder}_${String(surahNumber).padStart(3, '0')}`;
     const local = window.QURAN_TIMINGS?.[key];
-    if (local && !durationMatches(local,durationSec) && !window.QURAN_TEACHING_INDEX?.[key]) {
+    const golden = audioUrl && audioUrl === window.QuranSyncApi.goldenUrl?.(reciter.folder,surahNumber);
+    if (golden) resolvedTimings.set(key,null);
+    if (!golden && local && !durationMatches(local,durationSec) && !window.QURAN_TEACHING_INDEX?.[key]) {
       resolvedTimings.set(key,null);
       updateSyncStatusUI();
       return null;

@@ -760,11 +760,38 @@
     return {...timing,d:timing.byteDuration,ts};
   }
 
+  function goldenUrl(folder,number) {
+    if(folder!=='ghamdi' || !Number.isInteger(number) || !window.GHAMDI_GOLDEN?.[number])return '';
+    return 'https://cdn.goldenquran.org/recitations/231-'+number+'.mp3';
+  }
+
+  async function goldenTiming(number,key,local,duration) {
+    const [d,clock]=window.GHAMDI_GOLDEN[number];
+    if(duration && Math.abs(d-duration)>350)return null;
+    const timing=teachingUrl(key)?await loadTeachingTrack(key,number):local;
+    if(!timing)return null;
+    let ts=timing.ts;
+    if(clock){
+      ts=[];
+      const spans=Array.isArray(clock)?clock:[[0,null,clock]];
+      for(const [from,to,offset] of spans)for(const row of timing.ts){
+        if(row.t<=from || (to!=null && row.f>=to))continue;
+        const s=row.s.filter(([,a])=>a>=from && (to==null || a<to))
+          .map(([w,a,b])=>[w,a+offset,b+offset]);
+        if(s.length)ts.push({vk:row.vk,f:s[0][1],t:s.at(-1)[2],s});
+      }
+    }
+    if(ts[0].f<0 || ts.at(-1).t>d+100)return null;
+    return {...timing,d,ts,source:'golden-231',sourceLabel:'المصحف الذهبي · '+timing.sourceLabel};
+  }
+
   async function resolveTimingForSurah(number,folder,options={}) {
     const key = getSyncKey(folder,number);
     const local = window.QURAN_TIMINGS?.[key];
     const url = options.audioUrl || '';
     const duration = options.audioDurationMs || 0;
+    if (url && url===goldenUrl(folder,number))return goldenTiming(number,key,local,duration);
+    if (url && url.startsWith('https://cdn.goldenquran.org/'))return null;
     if (url && teachingUrl(key) && !matchesTeachingSource(folder,number,url)) {
       return null;
     }
@@ -806,6 +833,6 @@
   window.QuranSyncApi = {
     TAFSIR_API_MAP, QDC_RECITERS, resolveTafsirSurah, fetchSurahEnrichment,
     resolveTimingForSurah, fetchQdcWordTiming, runQudAiAlignment, hasRepeats, teachingUrl,
-    idbGet, idbSet, idbClearStores, cleanPuaText
+    idbGet, idbSet, idbClearStores, cleanPuaText, goldenUrl
   };
 })();

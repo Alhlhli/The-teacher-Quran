@@ -21,7 +21,11 @@ function createPlayer(app) {
     dom.audio.addEventListener('loadedmetadata', onAudioLoadedMetadata);
     dom.audio.addEventListener('ended', onAudioEnded);
     dom.audio.addEventListener('play', () => setPlaybackState(true));
-    dom.audio.addEventListener('playing', startSyncClock);
+    dom.audio.addEventListener('playing', () => {
+      clearTimeout(audioSession?.startupTimer);
+      if (audioSession) audioSession.started = true;
+      startSyncClock();
+    });
     dom.audio.addEventListener('waiting', stopSyncClock);
     dom.audio.addEventListener('pause', stopSyncClock);
     dom.audio.addEventListener('ended', stopSyncClock);
@@ -186,8 +190,58 @@ function createPlayer(app) {
   let audioSession = null; // { fallback, startPos, autoplay } للملف الجاري تحميله
   let audioBlobUrl = null;
   let audioLoadToken = 0;
+  const startupLimit = 3500;
+
+  // Keep the current pass when a source changes. A removed passage resumes
+  // at the following common cue instead of applying a global time ratio.
+  function convertGhamdiTime(number, seconds, toGolden) {
+    const clock = window.GHAMDI_GOLDEN?.[number]?.[1];
+    if (!seconds || !clock) return seconds;
+    const ms = seconds*1000;
+    if (!Array.isArray(clock)) return Math.max(0, ms + (toGolden ? clock : -clock))/1000;
+    for (const [start,end,offset] of clock) {
+      const original = toGolden ? ms : ms-offset;
+      if (original < start) return (toGolden ? start+offset : start)/1000;
+      if (end === null || original < end) return (toGolden ? ms+offset : original)/1000;
+    }
+    return seconds;
+  }
+
+  function watchStartup(session) {
+    if (!session || session.started || !session.golden || !session.fallback?.length) return;
+    clearTimeout(session.startupTimer);
+    session.startupTimer = setTimeout(() => {
+      if (session === audioSession && session.autoplay && !session.started &&
+          (!dom.audio.paused || session.startPos || session.target)) tryNextSource(session);
+    }, session.startupWait);
+  }
+
+  function tryNextSource(session) {
+    if (!session.fallback?.length) return false;
+    const nextUrl = session.fallback.shift();
+    clearTimeout(session.startupTimer);
+    if (dom.audio.currentTime > 0) session.startPos = dom.audio.currentTime;
+    if (session.golden) {
+      session.startPos = convertGhamdiTime(state.currentSurahNumber, session.startPos, nextUrl===session.golden);
+    }
+    app.sync.clearTimings();
+    session.qdcAlignedUrl = '';
+    session.primaryRemote = nextUrl;
+    session.started = false;
+    if (session.golden) {
+      app.ui.updateStatus(nextUrl === session.golden
+        ? (state.lang === 'ar' ? 'جارٍ تشغيل الغامدي من المصحف الذهبي' : 'Saad Al-Ghamdi · Golden Quran')
+        : (state.lang === 'ar' ? 'جارٍ تشغيل الغامدي من مداد' : 'Saad Al-Ghamdi · Midad'));
+    }
+    dom.audio.src = nextUrl;
+    dom.audio.playbackRate = state.playbackSpeed;
+    if (session.autoplay && !session.target && !session.startPos) playAudio();
+    return true;
+  }
 
   function playAudio() {
+    if (audioSession) audioSession.autoplay = true;
+    watchStartup(audioSession);
     dom.audio.play().catch(err => {
       if (err.name === 'NotAllowedError') {
         app.ui.updateStatus('منع المتصفح التشغيل التلقائي، اضغط زر التشغيل للبدء.');
@@ -262,11 +316,14 @@ function createPlayer(app) {
   }
 
   // تحميل تلاوة السورة: النسخة المحفوظة أولاً، ثم QDC المتزامن (إن وجد)، ثم السحابي
-  async function loadAudio(surahNumber, startPos = 0, autoplay = true, target = null) {
+  async function loadAudio(surahNumber, startPos = 0, autoplay = true, target = null, changingSource = false) {
     const surah = SURAHS.find(s => s.number === surahNumber);
     if (!surah) return;
 
     const token = ++audioLoadToken;
+    const wasGolden = changingSource && audioSession?.golden && audioSession.primaryRemote === audioSession.golden;
+    const startTime = performance.now();
+    clearTimeout(audioSession?.startupTimer);
     app.sync.clearTimings();
     if (state.currentSurahNumber) app.mushaf.highlightActiveVerseAndWord(0, 0, 'nearest', state.currentSurahNumber);
     dom.audio.pause();
@@ -302,10 +359,20 @@ function createPlayer(app) {
       } catch (e) {}
     }
 
-    if (urls.available && !qdcAlignedUrl && MIDAD_COLLECTIONS[reciter.folder] && !app.downloads.isSurahCached(surahNumber)) {
-      await refreshMidadLinks(reciter.folder);
+    const golden = state.ghamdiSource !== 'midad' && navigator.onLine &&
+      window.QuranSyncApi?.goldenUrl?.(reciter.folder, surahNumber);
+    const preferGolden = golden && state.ghamdiSource === 'golden';
+    if (urls.available && !qdcAlignedUrl && MIDAD_COLLECTIONS[reciter.folder] && !app.downloads.isSurahCached(surahNumber) && !preferGolden) {
+      const refresh = refreshMidadLinks(reciter.folder);
+      if (golden && !localAudio) {
+        let deadline;
+        try {
+          await Promise.race([refresh, new Promise(resolve => { deadline = setTimeout(resolve, startupLimit); })]);
+        } finally { clearTimeout(deadline); }
+      } else await refresh;
       if (token !== audioLoadToken) return;
       urls = getAudioUrls(surahNumber, reciter.id);
+      if (golden && !localAudio && !isSignedUrlFresh(urls.remote)) urls.remote = '';
     }
 
     const searchUrls = [urls.local, urls.remote].filter(Boolean);
@@ -356,13 +423,22 @@ function createPlayer(app) {
     }
 
     const remoteChain = [qdcAlignedUrl, urls.remote].filter(Boolean);
+    if (golden && !cachedUrl) {
+      if (preferGolden) remoteChain.unshift(golden);
+      else remoteChain.push(golden);
+    }
     if (bundled) remoteChain.unshift(urls.local);
     const primarySrc = cachedUrl || (remoteChain.length > 0 ? remoteChain.shift() : urls.local);
     const fallbackChain = cachedUrl ? null : remoteChain;
+    if (changingSource && Boolean(wasGolden) !== (primarySrc===golden)) {
+      startPos = convertGhamdiTime(surahNumber, startPos, primarySrc===golden);
+    }
 
     state.currentSurahNumber = surahNumber;
     app.mushaf.setFollowPlayback(true);
-    audioSession = { fallback: fallbackChain, startPos, autoplay, target, qdcAlignedUrl, primaryRemote: qdcAlignedUrl || urls.remote };
+    audioSession = { fallback: fallbackChain, startPos, autoplay, target, qdcAlignedUrl,
+      golden, startupWait: Math.max(0, startupLimit-(performance.now()-startTime)),
+      primaryRemote: primarySrc === golden ? golden : qdcAlignedUrl || urls.remote };
     app.stats.resetListenTick();
 
     dom.audio.preload = 'metadata';
@@ -371,6 +447,7 @@ function createPlayer(app) {
 
     if (autoplay) {
       if (!target && !startPos) playAudio();
+      else watchStartup(audioSession);
       app.stats.recordSurahPlayStats(surahNumber, reciter.id);
       const name = app.ui.getSurahName(surah);
       const reader = app.ui.getReciterDisplayName(reciter);
@@ -445,6 +522,7 @@ function createPlayer(app) {
 
   function stopAudio() {
     ++audioLoadToken;
+    clearTimeout(audioSession?.startupTimer);
     if (audioSession) {
       audioSession.target = null;
       audioSession.startPos = 0;
@@ -532,6 +610,9 @@ function createPlayer(app) {
   }
 
   function onAudioPause() {
+    if (dom.audio.paused && !audioSession?.target && !audioSession?.startPos) {
+      clearTimeout(audioSession?.startupTimer);
+    }
     setPlaybackState(false);
     app.stats.persistProgress();
   }
@@ -610,14 +691,17 @@ function createPlayer(app) {
         session.startPos = 0;
         if (session.autoplay) playAudio();
       }
-      app.downloads.autoCacheSurahAudio(number, reciter.id, session.qdcAlignedUrl);
+      const remote = session.primaryRemote;
+      if (!session.golden || remote !== session.golden) {
+        app.downloads.autoCacheSurahAudio(number, reciter.id, session.qdcAlignedUrl);
+      }
       if (session.qdcAlignedUrl && !app.sync.durationMatches(app.sync.getTimingForSurah(number,reciter.folder),duration)) {
         app.sync.clearTimings();
         app.sync.updateSyncStatusUI();
       }
       if (!session.qdcAlignedUrl) {
         await app.sync.resolveTimingForCurrentPlayback(number, reciter, duration, session.primaryRemote);
-        if (audioSession !== session) return;
+        if (audioSession !== session || remote !== session.primaryRemote) return;
       }
       const omissions = app.sync.getTimingForSurah(number,reciter.folder)?.omissions;
       if (omissions && !session.target) {
@@ -744,15 +828,7 @@ function createPlayer(app) {
     if (!audioSession) return;
 
     // الملف المحلي غير موجود: نجرّب المصادر السحابية بالترتيب
-    if (Array.isArray(audioSession.fallback) && audioSession.fallback.length > 0) {
-      const nextUrl = audioSession.fallback.shift();
-      app.sync.clearTimings();
-      audioSession.qdcAlignedUrl = '';
-      audioSession.primaryRemote = nextUrl;
-      dom.audio.src = nextUrl;
-      if (audioSession.autoplay && !audioSession.target) playAudio();
-      return;
-    }
+    if (tryNextSource(audioSession)) return;
 
     // إذا كان القارئ من مصادر مداد وتعذر التشغيل (انتهاء صلاحية الرابط الموقع)، نجدد الرابط مباشرة من الإنترنت ونعيد المحاولة تلقائياً
     const reciter = app.library.getCurrentReciter();
@@ -767,9 +843,8 @@ function createPlayer(app) {
       if (token !== audioLoadToken) return;
       const freshUrls = getAudioUrls(surahNum, reciter.id);
       if (freshUrls.remote) {
-        audioSession.primaryRemote = freshUrls.remote;
-        dom.audio.src = freshUrls.remote;
-        if (audioSession.autoplay && !audioSession.target) playAudio();
+        audioSession.fallback = [freshUrls.remote];
+        tryNextSource(audioSession);
         return;
       }
     }

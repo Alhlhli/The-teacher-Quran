@@ -686,6 +686,16 @@ function createEvents(app) {
         app.player.loadAudio(state.currentSurahNumber, dom.audio.currentTime, !dom.audio.paused, target);
       } else app.sync.updateSyncStatusUI();
     }
+    if (dom.selGhamdiSource) {
+      dom.selGhamdiSource.value = state.ghamdiSource;
+      dom.selGhamdiSource.addEventListener('change', (e) => {
+        state.ghamdiSource = pickAllowed(e.target.value, ['auto','golden','midad'], 'auto');
+        localStorage.setItem('quran_ghamdi_source', state.ghamdiSource);
+        if (app.library.getCurrentReciter().folder === 'ghamdi' && state.currentSurahNumber) {
+          app.player.loadAudio(state.currentSurahNumber, dom.audio.currentTime, !dom.audio.paused, null, true);
+        }
+      });
+    }
     if (dom.selSyncSourceMode) {
       dom.selSyncSourceMode.value = state.syncSourceMode;
       dom.selSyncSourceMode.addEventListener('change', (e) => {

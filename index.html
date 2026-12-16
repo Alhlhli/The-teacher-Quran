@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="calmBeige">
 <head>
   <meta charset="UTF-8">
+  <meta name="referrer" content="same-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0c1119">
   <meta name="color-scheme" content="light dark">
@@ -1041,7 +1042,7 @@
       <div class="modal-header">
         <div class="about-header-titles">
           <h3 class="modal-title" id="aboutTitle">المصحف المعلم</h3>
-          <span class="about-version" id="aboutVersion">الإصدار 3.6.6</span>
+          <span class="about-version" id="aboutVersion">الإصدار 3.6.7</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
@@ -1434,6 +1435,14 @@
                 </select>
               </div>
               <div class="setting-item">
+                <label for="selGhamdiSource" id="lblGhamdiSource">مصدر تشغيل سعد الغامدي</label>
+                <select id="selGhamdiSource" class="settings-select">
+                  <option id="optGhamdiAuto" value="auto">تلقائي · مداد ثم المصحف الذهبي عند التأخر</option>
+                  <option id="optGhamdiGolden" value="golden">المصحف الذهبي أولًا</option>
+                  <option id="optGhamdiMidad" value="midad">مداد فقط</option>
+                </select>
+              </div>
+              <div class="setting-item">
                 <label for="selSyncSourceMode" id="lblSyncSourceMode">مصدر مزامنة بقية السور (2–77):</label>
                 <select id="selSyncSourceMode" class="settings-select">
                   <option value="auto" selected>تلقائي · جداول المعلّم ومحاذاة التسجيل عبر QUD</option>
@@ -1772,25 +1781,26 @@
   </dialog>
   <script src="quran-data.js?v=3.0.3"></script>
   <script src="qcf4/index.js?v=3.6.6"></script>
-  <script src="quran-timing.js?v=3.6.6"></script>
-  <script src="js/teaching-index.js?v=3.4.2.1"></script>
+  <script src="quran-timing.js?v=3.6.7"></script>
+  <script src="js/teaching-index.js?v=3.6.7"></script>
   <script src="tajweed-data.js?v=3.0.3"></script>
   <script src="basmala-svg.js?v=3.0.3"></script>
   <script src="js/teaching-sources.js?v=3.6.6"></script>
   <script src="js/midad.js?v=3.6.6"></script>
-  <script src="quran-sync-api.js?v=3.6.6"></script>
-  <script src="js/dom.js?v=3.6.6"></script>
+  <script src="js/ghamdi-golden.js?v=3.6.7"></script>
+  <script src="quran-sync-api.js?v=3.6.7"></script>
+  <script src="js/dom.js?v=3.6.7"></script>
   <script src="js/downloads.js?v=3.6.6"></script>
-  <script src="js/events.js?v=3.6.6"></script>
+  <script src="js/events.js?v=3.6.7"></script>
   <script src="js/library.js?v=3.6.6"></script>
-  <script src="js/model.js?v=3.6.6"></script>
+  <script src="js/model.js?v=3.6.7"></script>
   <script src="js/mushaf.js?v=3.6.6"></script>
-  <script src="js/player.js?v=3.6.6"></script>
+  <script src="js/player.js?v=3.6.7"></script>
   <script src="js/qcf4.js?v=3.6.6"></script>
   <script src="js/stats.js?v=3.6.6"></script>
   <script src="js/study.js?v=3.6.6"></script>
-  <script src="js/sync.js?v=3.6.6"></script>
-  <script src="js/ui.js?v=3.6.6"></script>
+  <script src="js/sync.js?v=3.6.7"></script>
+  <script src="js/ui.js?v=3.6.7"></script>
   <script src="app.js?v=3.6.6"></script>
   <script src="tasmi.js?v=3.6.6"></script>
   <script src="ux-enhancements.js?v=3.6.6"></script>
