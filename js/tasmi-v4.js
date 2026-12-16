@@ -47,10 +47,12 @@ export async function indexReference(model, counts, signal, progress) {
       const [surah, ayah] = batch[j];
       if (!row.length) throw failure('reference_missing');
       offsets.set(surah + ':' + ayah, length);
+      const verse=globalThis.QURAN_DATA?.[surah]?.verses?.[ayah-1];
+      const wasl=verse?.num===ayah && /^\s*ٱ/u.test(verse.text) && tokens.name?.(row[0].units[0])==='ء';
       row.forEach(({ units }, k) => {
         const text = units.map(id => phone(id, tokens)).join('');
         parts.push(text);
-        words.push({ surah, ayah, word:k+1, start:length, end:length+text.length });
+        words.push({ surah, ayah, word:k+1, start:length, end:length+text.length, wasl:k===0 && wasl });
         length += text.length;
       });
     });
@@ -74,108 +76,71 @@ export async function indexReference(model, counts, signal, progress) {
     if (start == null || start >= end || p.toAyah > counts[last-1]) throw failure('reference_missing');
     return [start, end];
   }
-  const surahStart = s => offsets.get(s + ':1') ?? length;
-  return {text, words, at, range, surahStart, tokens};
+  return {text, words, at, range, tokens};
 }
 
-// A short edit-distance search around the last reliable position handles
-// waqf, repetitions and small recognition differences. Never align outside
-// the selected passage. Searching the whole book requires a unique anchor.
-function locate(index, heard, start, end, cursor) {
-  const { text, at } = index;
-  if (cursor != null && heard.length >= 3) {
-    const sample = heard.slice(-24);
-    const lo = Math.max(start, cursor - sample.length - 20);
-    const hi = Math.min(end, cursor + 45);
-    let prev = new Uint16Array(hi - lo + 1), next = prev.slice();
-    for (let i = 1; i <= sample.length; i++) {
-      next[0] = i;
-      for (let j = 1; j < next.length; j++) {
-        next[j] = Math.min(next[j-1]+1, prev[j]+1, prev[j-1]+Number(sample[i-1] !== text[lo+j-1]));
-      }
-      [prev, next] = [next, prev];
-    }
-    let best = -1, cost = Infinity;
-    for (let j = 1; j < prev.length; j++) {
-      const distance = Math.abs(lo + j - cursor);
-      const score = prev[j] + Math.min(distance / 60, 0.9);
-      if (score < cost) { best = lo + j; cost = score; }
-    }
-    if (Math.floor(cost) <= Math.floor(sample.length * 0.23) &&
-        (sample.length >= 7 || best - cursor <= sample.length + 2)) return best;
-  }
-  // Drop an uncertain trailing sound when reacquiring after a long pause.
-  for (let trim = 0; trim <= 2; trim++) {
-    const tail = heard.slice(0, heard.length - trim);
-    for (let size = Math.min(tail.length, 30); size >= 9; size--) {
-      const needle = tail.slice(-size);
-      const hit = text.indexOf(needle, start);
-      if (hit < 0 || hit + size > end) continue;
-      const other = text.indexOf(needle, hit+1);
-      if (other >= 0 && other + size <= end && at(other+size-1) !== at(hit+size-1)) return -2;
-      return hit + size;
-    }
+// Free recitation needs one unambiguous starting point. Once found, never
+// search the page or the book again during this take.
+function findStart(index, tail) {
+  for (let size = tail.length; size >= 9; size--) {
+    const needle = tail.slice(-size);
+    const hit = index.text.indexOf(needle);
+    if (hit < 0) continue;
+    const other = index.text.indexOf(needle, hit + 1);
+    const word = index.at(hit + size - 1);
+    if (other >= 0 && index.at(other + size - 1) !== word) return -2;
+    return index.words[word].end === hit + size ? word : -1;
   }
   return -1;
 }
 
+// Navigation only. A mismatch holds the last position; it is never an
+// error verdict. Retrying the pending word needs no microphone restart.
 export function track(index, passage, emit, mark) {
   const [start, end] = index.range(passage);
-  let cursor = passage ? start : null;
-  let surah = passage?.surah;
-  let lastState, lastWord = -1, lastTail;
-  let processed=0, retreat=0, previousWord;
-  return decoded => {
-    const n=decoded.isFinal ? decoded.tokens.length : decoded.settled;
-    if(!n || n<processed) return;
-    while(processed+1 < n) {
-      processed++;
-      advance(decoded,processed);
-    }
-    processed=n;
-    return advance(decoded,n);
-  };
-  function advance(decoded,n) {
-    const tail = decoded.tokens.slice(Math.max(0, n-45), n).map(t => phone(t.id, index.tokens)).join('');
-    if (tail === lastTail && !decoded.isFinal) return;
-    lastTail = tail;
-    // Reacquire within the same surah even after a pause. Only open the
-    // first ayah of the next one once the final sound was actually reached.
-    let lo=start, hi=end;
-    if(surah) {
-      lo=Math.max(start,index.surahStart(surah));
-      const boundary=index.surahStart(surah+1);
-      if(boundary<end) {
-        hi=cursor===boundary ? index.range({surah:surah+1,fromAyah:1,toAyah:1})[1] : boundary;
-      }
-    }
-    const hit = locate(index, tail, lo, hi, cursor);
-    const state = hit === -2 ? 'ambiguous' : hit < 0 ? (cursor == null || tail.length < 9 ? 'acquiring' : 'lost') : 'locked';
-    const current = hit > 0 ? index.at(hit-1) : -1;
-    // Ignore a short-lived backwards step at an ayah boundary. A sustained
-    // restart can still move backwards after two more settled sounds.
-    if(hit>0 && cursor>hit && cursor-hit<=8 && ++retreat<3) return false;
-    if(hit>0)retreat=0;
-    // A single extra sound after a stop is not enough to switch ayahs.
-    const candidate=index.words[current];
-    if(candidate && previousWord && candidate.word===1 &&
-        (candidate.ayah!==previousWord.ayah || candidate.surah!==previousWord.surah) &&
-        hit-candidate.start<Math.min(2,candidate.end-candidate.start)) return false;
-    if(candidate) {
-      previousWord=candidate;
-      surah=candidate.surah;
-    }
-    if (hit > 0) {
-      cursor = hit;
-      mark?.(index.words[current],hit,n);
-    }
-    if (state !== lastState || current !== lastWord) {
-      emit({ type:'position', state, observed:current < 0 ? [] : [{word:index.words[current]}] });
-      lastWord = current;
-      lastState = state;
-    }
-    return current>=0 && hit===index.words[current].end;
+  let next = passage ? index.at(start) : null;
+  let pending = '', processed = 0, lastState, matched = false;
+  function wait(state) {
+    if (state !== lastState) emit({type:'position',state,observed:[],expected:index.words[next]});
+    lastState = state;
   }
+  return decoded => {
+    const n = decoded.isFinal ? decoded.tokens.length : decoded.settled;
+    if (!n || n < processed) return false;
+    while (processed < n) {
+      const sound = phone(decoded.tokens[processed++].id, index.tokens);
+      if (!sound) continue;
+      matched = false;
+      if (next == null) {
+        pending = (pending + sound).slice(-30);
+        const first = findStart(index, pending);
+        if (first < 0) {
+          wait(first === -2 ? 'ambiguous' : 'acquiring');
+          continue;
+        }
+        next = first;
+      } else {
+        const word = index.words[next];
+        if (!word || word.end > end) return false;
+        const target = index.text.slice(word.start, word.end);
+        pending = (pending + sound).slice(-target.length);
+        // At a joined verse boundary the decoder can omit the glottal
+        // onset of alif wasl. Still require the rest of this exact word.
+        const joined=word.wasl && word.start>start && pending.endsWith(target.slice(1));
+        if (pending !== target && !joined) {
+          if (!target.startsWith(pending)) wait('lost');
+          continue;
+        }
+      }
+      const word = index.words[next++];
+      pending = '';
+      matched = true;
+      lastState = 'locked';
+      mark?.(word,word.end,processed);
+      emit({type:'position',state:'locked',observed:[{word}]});
+    }
+    return matched;
+  };
 }
 
 const key = globalThis.document?.querySelector('meta[name="quranlab-web-key"]')?.content;
@@ -184,7 +149,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.6.5'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.6.6'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;
@@ -286,7 +251,6 @@ export function flags(result,ref,ctx) {
 export function splitTake(index,passage,decoded,quiet) {
   if(!decoded?.isFinal || !index) return [];
   const runs=[];
-  let offset=0;
   const tokens=decoded.tokens;
   const advance=track(index,passage,()=>{},(w,hit,n)=>{
     const token=tokens[n-1];
@@ -299,8 +263,6 @@ export function splitTake(index,passage,decoded,quiet) {
       runs.push(run);
     }
     if(hit===run.bounds[1]) {run.end=n;run.complete=true;}
-    else if(run.complete && hit<run.bounds[1]-2) run.complete=false;
-    offset=n;
   });
   advance(decoded);
   const segments=[];
@@ -324,7 +286,7 @@ export function splitTake(index,passage,decoded,quiet) {
           break;
         }
       }
-    } else if(!next && run.end===offset && run.end && tokens.slice(run.end).every(t=>t.id===index.tokens.wordBar)) {
+    } else if(!next && run.end && tokens.slice(run.end).every(t=>t.id===index.tokens.wordBar)) {
       to=Infinity;
     }
     const previous=runs[i-1];
@@ -381,7 +343,7 @@ async function evaluate(heads, context, input, {from,to}, optIn) {
     const values=head.values.slice(first*classes,last*classes);
     return [name,{values,frames:last-first,classes}];
   }));
-  const worker=new Worker(new URL('./tasmi-feedback.js?v=3.6.5',import.meta.url),{type:'module'});
+  const worker=new Worker(new URL('./tasmi-feedback.js?v=3.6.6',import.meta.url),{type:'module'});
   try {
     return await new Promise((resolve,reject)=>{
       worker.onmessage=({data})=>data.error?reject(failure(data.error)):resolve(data);
@@ -437,7 +399,7 @@ export function take({passage,emit,heard,warsh,onEnded,experimentalQalqalah}) {
     if(warsh || !model.calibration || !finalDecode) return;
     const segments=splitTake(index,passage,finalDecode,meter.quiet);
     if(!segments.length)return;
-    const {default:table}=await import('./tasmi-rules.js?v=3.6.5');
+    const {default:table}=await import('./tasmi-rules.js?v=3.6.6');
     const ctx=model.calibration.context(context);
     if(!ctx || !Object.values(ctx.sites).some(rule=>rule.status==='validated'))return;
     const optIn=experimentalQalqalah ? ['qalqalah'] : [];

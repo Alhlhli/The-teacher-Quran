@@ -410,7 +410,7 @@ function createDownloads(app) {
   }
 
   function exportSettingsBackup() {
-    const payload = { version: '3.6.5', exportedAt: new Date().toISOString(), data: {} };
+    const payload = { version: '3.6.6', exportedAt: new Date().toISOString(), data: {} };
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (k && k.startsWith('quran_')) payload.data[k] = localStorage.getItem(k);
@@ -470,16 +470,16 @@ function createDownloads(app) {
       ...app.study.studyUrls,
       ...SURAHS.map(s => app.library.titleImage(s.number)).filter(Boolean),
       './index.html',
-      './manifest.webmanifest?v=3.6.5',
+      './manifest.webmanifest?v=3.6.6',
       './icons/mushaf.svg',
       './Assets/Fonts/QCF4_QBSML.woff2',
       './Assets/Fonts/AmiriQuran.ttf',
       './Assets/Fonts/UthmanNaskh.woff2',
       './Assets/Fonts/MeQuran.ttf',
-      './icons/icon-32.png?v=3.6.5',
-      './icons/icon-192.png?v=3.6.5',
-      './icons/icon-512.png?v=3.6.5',
-      './icons/icon-maskable-512.png?v=3.6.5'
+      './icons/icon-32.png?v=3.6.6',
+      './icons/icon-192.png?v=3.6.6',
+      './icons/icon-512.png?v=3.6.6',
+      './icons/icon-maskable-512.png?v=3.6.6'
     ]);
     for (let i = 1; i <= 47; i++) {
       urls.add(`./Assets/Fonts/QCF4_Hafs_${String(i).padStart(2, '0')}_W.woff2`);

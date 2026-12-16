@@ -340,7 +340,7 @@ function createUi(app) {
       scClose: ['إغلاق النوافذ المنبثقة وعارض المصحف', 'Close Modals / Mushaf Viewer', 'Fermer les fenêtres et le Mushaf'],
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
       aboutTitle: ['المصحف المعلم', 'Teacher Quran', 'Le Coran Enseignant'],
-      aboutVersion: ['الإصدار 3.6.5', 'Version 3.6.5', 'Version 3.6.5'],
+      aboutVersion: ['الإصدار 3.6.6', 'Version 3.6.6', 'Version 3.6.6'],
       aboutDesc: [
         'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
         'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete QCF4 Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',

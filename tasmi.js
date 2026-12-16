@@ -145,7 +145,7 @@
       stateAcquiring: 'جاري التعرّف…',
       stateLocked: 'متصل ومُتتبع ✓',
       stateAmbiguous: 'موضع محتمل…',
-      stateLost: 'فُقد التتبع',
+      stateLost: 'بانتظار الكلمة',
       stateEnded: 'اكتملت الجلسة',
       loadingFromCache: 'جاري التحميل من ذاكرة الجهاز…',
       loadingModel: 'جاري تحميل نموذج الذكاء الاصطناعي لمرة واحدة ({0})…',
@@ -157,7 +157,8 @@
       stageListeningMemorize: 'ابدأ بقراءة المقطع المحدد…',
       stageListeningFree: 'اقرأ بضع كلمات من أي سورة؛ سيتعرّف المحرك على موضعك تلقائياً…',
       stageAmbiguousHint: 'تتشابه هذه الكلمات مع أكثر من موضع، استمر في التلاوة…',
-      stageLostHint: 'لم تتضح الكلمات الأخيرة، استمر في القراءة للعودة للتتبع…',
+      stageLostHint: 'توقّف المؤشر. أعد قراءة الكلمة المنتظرة لمتابعة التسميع.',
+      retryPlace: 'أعد الكلمة {1} من الآية {0}',
       summaryTitle: '📊 ملخص جلسة التسميع',
       restartBtn: '🔁 تسميع مرة أخرى',
       ayahsCountLbl: 'آيات مقروءة',
@@ -294,7 +295,8 @@
       stageListeningMemorize: 'Begin reciting the selected passage…',
       stageListeningFree: 'Recite a few words from any surah to locate your place…',
       stageAmbiguousHint: 'A few verses match; keep reciting…',
-      stageLostHint: 'Lost place; keep reciting to re-acquire…',
+      stageLostHint: 'Tracking paused. Repeat the expected word to continue.',
+      retryPlace: 'Repeat word {1} of verse {0}',
       summaryTitle: '📊 Recitation Summary',
       restartBtn: '🔁 Recite Again',
       ayahsCountLbl: 'Ayahs Recited',
@@ -431,7 +433,8 @@
       stageListeningMemorize: 'Commencez la récitation du passage choisi…',
       stageListeningFree: 'Récitez quelques mots pour localiser le verset…',
       stageAmbiguousHint: 'Plusieurs versets correspondent ; continuez…',
-      stageLostHint: 'Position perdue ; continuez à réciter…',
+      stageLostHint: 'Suivi en pause. Répétez le mot attendu pour continuer.',
+      retryPlace: 'Répétez le mot {1} du verset {0}',
       summaryTitle: '📊 Résumé de récitation',
       restartBtn: '🔁 Recommencer',
       ayahsCountLbl: 'Versets récités',
@@ -962,7 +965,8 @@
   }
 
   function updateLiveBanner() {
-    const placeText = tasmiState.activePos
+    const pending=tasmiState.isListening && tasmiState.pendingWord;
+    const placeText = pending ? tr('retryPlace',pending.ayah,pending.word) : tasmiState.activePos
       ? `${getSurahTitle(tasmiState.activePos.surah)} • ${tasmiState.activePos.ayah}`
       : tr('bannerListening');
     const count = tasmiState.mistakes.size;
@@ -1074,7 +1078,7 @@
 
   const isV4=()=>tasmiState.tier==='v4';
   const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
-  const v4=()=>import('./js/tasmi-v4.js?v=3.6.5');
+  const v4=()=>import('./js/tasmi-v4.js?v=3.6.6');
   function showHeard(decoded) {
     const box=el.tasmiHeard;
     const tokens=decoded.tokens;
@@ -1131,7 +1135,8 @@
         await engine.prepare(SURAH_AYAH_COUNTS,signal,onProgress);
         return engine;
       }
-      const web=await import(TILAWA_WEB_PATH);
+      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.6.6')]);
+      tasmiState.followTilawa=tracker.followTilawa;
       const instance=await web.createTilawa({tier:requestedTier,providers:['wasm'],signal,onProgress});
       tasmiState.tilawa=instance;
       tasmiState.tilawaTier=requestedTier;
@@ -1157,25 +1162,9 @@
       warsh:bridge()?.getState().reciterId===9,onEnded,experimentalQalqalah:el.chkQalqalah.checked});
     const policy=buildSessionPolicy();
     const session=passage?engine.startMemorization(passage,policy):engine.startFreeRecitation(policy);
-    // Tilawa can reacquire a similar phrase in a distant surah. Keep that
-    // candidate out of the display, alerts and session summary.
-    let surah=passage?.surah, atEnd=false;
-    const accepted=new Set(surah?[surah]:[]);
-    session.subscribe(event=>{
-      const word=event.observed?.[0]?.word;
-      if(event.type==='position' && event.state==='locked' && word) {
-        if(surah && word.surah!==surah) {
-          if(!atEnd || word.surah!==surah+1 || word.ayah!==1 ||
-             (passage && word.surah>passage.toSurah)) return;
-        }
-        surah=word.surah;
-        accepted.add(surah);
-        atEnd=word.ayah===getSurahAyahCount(surah) && word.word>=getAyahWords(surah,word.ayah).length;
-      }
-      if(event.type==='checker' && !accepted.has(event.location?.surah))return;
-      handleEngineEvent(event);
-    });
-    tasmiState.acceptedSurahs=accepted;
+    const follow=tasmiState.follow=tasmiState.followTilawa(passage,
+      (s,a)=>getAyahWords(s,a).length,getSurahAyahCount,handleEngineEvent);
+    session.subscribe(follow.receive);
     return session;
   }
 
@@ -1186,7 +1175,7 @@
     tasmiState.mistakes.clear();
     const errors=tr('err');
     for(const m of session.mistakes()) {
-      if(!isV4() && !tasmiState.acceptedSurahs.has(m.location?.surah))continue;
+      if(!isV4() && !tasmiState.follow.relevant(m.location))continue;
       if(m.errorClass in errors) tasmiState.mistakes.set(m.id,m);
     }
   }
@@ -1198,6 +1187,8 @@
     tasmiState.completedAyahs=null;
     el.tasmiEarlyAlert.hidden=true;
     tasmiState.events = [];
+    tasmiState.follow=null;
+    tasmiState.pendingWord=null;
     tasmiState.mistakes.clear();
     tasmiState.activePos = null;
     tasmiState.maxReachedWord.clear();
@@ -1512,6 +1503,8 @@
     if (e.type === 'position') {
       if (e.state === 'lost') {
         setTrackerPill('lost');
+        tasmiState.pendingWord=e.expected;
+        updateLiveBanner();
         el.lblTasmiStageHint.textContent = tr('stageLostHint');
       } else if (e.state === 'ambiguous') {
         setTrackerPill('ambiguous');
@@ -1520,6 +1513,7 @@
         setTrackerPill('acquiring');
       } else if (e.state === 'locked') {
         setTrackerPill('locked');
+        tasmiState.pendingWord=null;
         el.lblTasmiStageHint.textContent = '';
         const top = e.observed && e.observed[0];
         if (top && top.word) {
