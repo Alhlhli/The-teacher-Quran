@@ -172,7 +172,7 @@ function createUi(app) {
   }
 
   function isMobileView() {
-    return window.innerWidth <= MOBILE_BREAKPOINT;
+    return window.innerWidth <= MOBILE_BREAKPOINT || matchMedia('(max-width: 960px) and (max-height: 480px) and (orientation: landscape)').matches;
   }
 
   function t(key, ...args) {
@@ -344,11 +344,11 @@ function createUi(app) {
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
       aboutTitle: ['المصحف المعلم', 'Teacher Quran', 'Le Coran Enseignant'],
       welcomeSummary: ['دليل البدء والتثبيت والعمل دون اتصال', 'Start, install & use offline', 'Démarrage, installation et mode hors ligne'],
-      aboutVersion: ['الإصدار 3.7.1', 'Version 3.7.1', 'Version 3.7.1'],
+      aboutVersion: ['الإصدار 3.7.2', 'Version 3.7.2', 'Version 3.7.2'],
       aboutDesc: [
-        'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط QCF4 الكاملة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
-        'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete QCF4 Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',
-        'Application éducative interactive du Coran pour les 114 sourates avec 9 récitateurs enseignants, polices QCF4 complètes, synchronisation automatique mot/verset, Tafsir et Maqasid via API, filtrage par Juz et récitation IA.'
+        'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط مصحف المدينة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
+        'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete Madinah Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',
+        'Application éducative interactive du Coran pour les 114 sourates avec 9 récitateurs enseignants, polices Madinah Mushaf complètes, synchronisation automatique mot/verset, Tafsir et Maqasid via API, filtrage par Juz et récitation IA.'
       ],
       creditsHeader: ['✨ تم التطوير والبرمجة بواسطة:', '✨ Developed & Programmed by:', '✨ Développé et programmé par :'],
       aboutRecitersTitle: ['🎙 القراء المعلمون (9 قراء معلمين):', '🎙 Teacher Reciters (9 Reciters):', '🎙 Récitateurs enseignants (9 récitateurs) :'],
@@ -388,12 +388,12 @@ function createUi(app) {
       lblCardSizeSelect: ['حجم بطاقات السور:', 'Surah card size:', 'Taille des cartes :'],
       lblMushafPaperBg: ['خلفية صفحات المصحف الورقية:', 'Mushaf page background:', 'Fond des pages du Mushaf :'],
       lblMushafLineHeight: ['تباعد الأسطر في القراءة النصية:', 'Mushaf line spacing:', 'Interligne du Mushaf :'],
-      legendMushafLines: ['📖 خيارات خط وعرض المصحف', '📖 Mushaf Layout & Font Options (QCF4)', '📖 Options d’affichage du Mushaf (QCF4)'],
+      legendMushafLines: ['📖 خيارات خط وعرض المصحف', '📖 Mushaf Layout & Font Options', '📖 Options d’affichage du Mushaf'],
       lblPageFrame: ['إظهار إطار صفحة المصحف', 'Show page border', 'Afficher le cadre'],
       lblPageTitle: ['إظهار اسم السورة والجزء أعلى الصفحة', 'Show surah and juz', 'Afficher la sourate et le juz'],
       lblPageDirection: ['التنقل بين الصفحات', 'Page navigation', 'Navigation des pages'],
       optPageVertical: ['رأسي • تمرير لأعلى وأسفل', 'Vertical scrolling', 'Défilement vertical'],
-      optPageHorizontal: ['أفقي • صفحة واحدة بالسحب يمينًا ويسارًا', 'Horizontal swiping', 'Balayage horizontal'],
+      optPageHorizontal: ['أفقي • التنقل بالسحب يمينًا ويسارًا', 'Horizontal swiping', 'Balayage horizontal'],
       legendCardSize: ['🃏 إعدادات عرض بطاقات السور في القائمة', '🃏 Surah Cards Display Options', '🃏 Affichage des cartes de sourates'],
       legendUiImprovements: ['🖥️ تحسينات العرض والقراءة', '🖥️ Display & Reading Enhancements', '🖥️ Améliorations d’affichage'],
       lblUiSize: ['حجم خط البرنامج بشكل عام:', 'Overall UI Font Size:', 'Taille globale de la police :'],
@@ -426,24 +426,24 @@ function createUi(app) {
       lblDownloadReciters: ['القراء المشمولون بالتحميل:', 'Reciters to download:', 'Récitateurs à télécharger :'],
       lblBackupDataLegend: ['💾 النسخ الاحتياطي للإعدادات والمفضلة والإحصائيات', '💾 Settings, Favorites & Stats Backup', '💾 Sauvegarde et restauration'],
       btnSettingsClose: ['إغلاق', 'Close', 'Fermer'],
-      guideBtnText: ['التعليمات وQCF4', 'Guide & QCF4', 'Guide & QCF4'],
-      lblWelcomeTitle: ['✨ مرحباً بك في المصحف المعلم — تعليمات البدء السريع وتجهيز QCF4', '✨ Welcome to The Teacher Quran — Quick-Start & QCF4 Setup', '✨ Bienvenue dans le Coran — Guide rapide & QCF4'],
+      guideBtnText: ['التعليمات ومصحف المدينة', 'Guide & Madinah Mushaf', 'Guide & Madinah Mushaf'],
+      lblWelcomeTitle: ['✨ مرحباً بك في المصحف المعلم — تعليمات البدء السريع وتجهيز مصحف المدينة', '✨ Welcome to The Teacher Quran — Quick-Start & Madinah Mushaf Setup', '✨ Bienvenue dans le Coran — Guide rapide & Madinah Mushaf'],
       btnDismissWelcomeBanner: ['✕ إخفاء عند البدء', '✕ Hide on startup', '✕ Masquer au démarrage'],
-      lblWelcomeDownloadQcf4Btn: ['تحميل الملفات الأساسية QCF4', 'Download Essential QCF4 Files', 'Télécharger les fichiers QCF4'],
+      lblWelcomeDownloadQcf4Btn: ['تحميل ملفات مصحف المدينة', 'Download Essential Madinah Mushaf Files', 'Télécharger les fichiers Madinah Mushaf'],
       lblWelcomeOpenGuideBtn: ['التعليمات الكاملة', 'Full Instructions', 'Instructions complètes'],
       lblWelcomeOpenSettingsBtn: ['الإعدادات', 'Settings', 'Paramètres'],
-      lblShowWelcomeBanner: ['إظهار بطاقة الترحيب وتعليمات البدء وتجهيز QCF4 عند فتح الصفحة', 'Show welcome card, instructions & QCF4 setup on page load', 'Afficher la carte de bienvenue et QCF4 au démarrage'],
-      lblSettingsOpenGuide: ['فتح دليل التعليمات الشامل وتجهيز QCF4', 'Open Full Instructions & QCF4 Setup Guide', 'Ouvrir le guide complet et QCF4'],
-      lblQcf4EssentialsLegend: ['📐 تجهيز الملفات الأساسية وخطوط مصحف المدينة (QCF4 الكاملة)', '📐 Essential App Files & Madinah QCF4 Fonts Setup', '📐 Fichiers essentiels et polices QCF4'],
-      lblQcf4EssentialsDesc: ['تثبيت خطوط QCF4 (48 خطاً لكل صفحات المصحف الـ 604) مع ملفات النواة والخطوط النصية لتشغيل المصحف بسرعة فائقة وأوفلاين.', 'Install all 48 QCF4 glyph fonts (604 pages) plus core app & text fonts for fast offline reading.', 'Installer les 48 polices QCF4 (604 pages) et fichiers de base hors-ligne.'],
-      lblDownloadQcf4EssentialsBtn: ['تحميل الملفات الأساسية + خطوط QCF4 الكاملة', 'Download Essential Files + All 48 QCF4 Fonts', 'Télécharger les fichiers + 48 polices QCF4'],
+      lblShowWelcomeBanner: ['إظهار بطاقة الترحيب وتعليمات البدء وتجهيز مصحف المدينة عند فتح الصفحة', 'Show welcome card, instructions & Madinah Mushaf setup on page load', 'Afficher la carte de bienvenue et Madinah Mushaf au démarrage'],
+      lblSettingsOpenGuide: ['فتح دليل التعليمات الشامل وتجهيز مصحف المدينة', 'Open Full Instructions & Madinah Mushaf Setup Guide', 'Ouvrir le guide complet et Madinah Mushaf'],
+      lblQcf4EssentialsLegend: ['📐 تجهيز الملفات الأساسية وخطوط مصحف المدينة', '📐 Essential App Files & Madinah Mushaf Fonts Setup', '📐 Fichiers essentiels et polices Madinah Mushaf'],
+      lblQcf4EssentialsDesc: ['تثبيت خطوط مصحف المدينة (48 خطاً لكل صفحات المصحف الـ 604) مع ملفات النواة والخطوط النصية لتشغيل المصحف بسرعة فائقة وأوفلاين.', 'Install all 48 Madinah Mushaf glyph fonts (604 pages) plus core app & text fonts for fast offline reading.', 'Installer les 48 polices Madinah Mushaf (604 pages) et fichiers de base hors-ligne.'],
+      lblDownloadQcf4EssentialsBtn: ['تحميل الملفات الأساسية + خطوط مصحف المدينة', 'Download Essential Files + All 48 Madinah Mushaf Fonts', 'Télécharger les fichiers + 48 polices Madinah Mushaf'],
       lblDlOpenGuideBtn: ['التعليمات ودليل البدء', 'Instructions & Setup Guide', 'Instructions et guide'],
-      guideTitle: ['📘 دليل التعليمات وتجهيز الملفات الأساسية (QCF4)', '📘 Instructions Guide & Essential QCF4 Files Setup', '📘 Guide d’instructions et fichiers QCF4'],
-      lblGuideSec1Title: ['📖 1. القراءة وعرض المصحف الشريف (QCF4) والأجزاء', '📖 1. Reading, Madinah Mushaf (QCF4) & Juz Scopes', '📖 1. Lecture, Mushaf (QCF4) et plages Juz'],
+      guideTitle: ['📘 دليل التعليمات وتجهيز ملفات مصحف المدينة', '📘 Instructions Guide & Essential Madinah Mushaf Files Setup', '📘 Guide d’instructions et fichiers Madinah Mushaf'],
+      lblGuideSec1Title: ['📖 1. القراءة وعرض مصحف المدينة والأجزاء', '📖 1. Reading, Madinah Mushaf & Juz Scopes', '📖 1. Lecture, Mushaf et plages Juz'],
       lblGuideSec2Title: ['🎙️ 2. الاستماع والمزامنة الآلية (بالكلمة أو بالآية) ومؤقت النوم', '🎙️ 2. Audio, Auto-Sync (Word/Ayah) & Sleep Timer', '🎙️ 2. Audio, synchro auto (Mot/Verset) et minuteur'],
       lblGuideSec3Title: ['📚 3. التفاسير، مقاصد السور، والتسميع الذكي (TajweedFormer V4)', '📚 3. Tafsirs, Surah Maqasid & Smart Tasmi’ (TajweedFormer V4)', '📚 3. Tafsirs, Maqasid et récitation (TajweedFormer V4)'],
-      lblGuideSec4Title: ['📥 4. تحميل الملفات الأساسية (QCF4) للعمل السريع وبدون إنترنت', '📥 4. Download Essential QCF4 Files for Fast Offline Use', '📥 4. Télécharger les fichiers QCF4 hors-ligne'],
-      lblGuideDownloadQcf4Btn: ['تحميل الملفات الأساسية QCF4 كاملة الآن', 'Download All Essential QCF4 Files Now', 'Télécharger tout le pack QCF4'],
+      lblGuideSec4Title: ['📥 4. تحميل ملفات مصحف المدينة للعمل السريع وبدون إنترنت', '📥 4. Download Essential Madinah Mushaf Files for Fast Offline Use', '📥 4. Télécharger les fichiers Madinah Mushaf hors-ligne'],
+      lblGuideDownloadQcf4Btn: ['تحميل ملفات مصحف المدينة كاملة الآن', 'Download All Essential Madinah Mushaf Files Now', 'Télécharger tout le pack Madinah Mushaf'],
       lblGuideOpenDownloadsBtn: ['فتح مدير التحميل الشامل', 'Open Offline Download Manager', 'Ouvrir le gestionnaire de téléchargement'],
       lblGuideShowOnStartup: ['إظهار بطاقة الترحيب وتعليمات البدء عند فتح الصفحة', 'Show welcome card & startup instructions on page load', 'Afficher les instructions au démarrage'],
       btnGuideClose: ['إغلاق', 'Close', 'Fermer']

@@ -79,15 +79,21 @@ function createQcf4({ blocks, ranges, headers }) {
     };
   }
 
-  async function loadSurah(number) {
+  async function loadSurah(number, spread = false) {
     const range = ranges[number];
     const first = range[0];
     const last = first + range.length - 2;
+    // Pair consecutive pages from right to left. A missing neighbouring
+    // block offline must not prevent reading the requested surah.
+    const lo = spread && first % 2 === 0 ? first - 1 : first;
+    const hi = spread && last % 2 === 1 ? last + 1 : last;
     const tasks = [];
     blocks.forEach(([start, end], index) => {
-      if (end >= first && start <= last) tasks.push(loadBlock(index));
+      if (end < lo || start > hi) return;
+      const fetchPages = loadBlock(index);
+      tasks.push(end < first || start > last ? fetchPages.catch(() => []) : fetchPages);
     });
-    const pages = (await Promise.all(tasks)).flat();
+    const pages = (await Promise.all(tasks)).flat().filter(p => p.page >= lo && p.page <= hi);
     const verses = new Map();
     for (const page of pages) {
       for (const line of page.lines) {

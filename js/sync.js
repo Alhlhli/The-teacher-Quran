@@ -300,7 +300,7 @@ function createSync(app) {
       else right=mid;
     }
     const matchedItem = timing.ts[left-1];
-    if (!matchedItem || currentMs>=matchedItem.t) {
+    if (!matchedItem) {
       app.mushaf.highlightActiveVerseAndWord(0, 0, 'nearest', state.currentSurahNumber);
       return;
     }
@@ -310,7 +310,8 @@ function createSync(app) {
     if (state.syncGranularity !== 'ayah') {
       for (const seg of (matchedItem.s || [])) {
         if (seg[1] > currentMs) break;
-        if (currentMs < seg[2]) wordPos = seg[0];
+        // A pause holds the last spoken word until the next onset.
+        wordPos = seg[0];
       }
     }
 

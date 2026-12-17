@@ -111,6 +111,7 @@ function createMushaf(app) {
   }
 
   function invalidateText() {
+    activeLines.disconnect();
     renderToken++;
     textKey = '';
     currentVerses.clear();
@@ -125,7 +126,8 @@ function createMushaf(app) {
     if (app.ui.isMobileView() && dom.appContainer.dataset.mobileView !== 'mushaf') return;
     const surah = SURAHS.find(s => s.number === state.viewSurahNumber);
     if (!surah) return;
-    const key = [surah.number, state.quranFont].join('/');
+    const spread = app.reading.spread();
+    const key = [surah.number, state.quranFont, spread].join('/');
     if (key === textKey) return;
     if (textKey) invalidateText();
     const token = renderToken;
@@ -147,7 +149,7 @@ function createMushaf(app) {
     const page = state.currentMushafPage;
     app.reading.prefetch(page >= surah.startPage && page <= surah.endPage ? page : surah.startPage);
     try {
-      data = await app.qcf.loadSurah(surah.number);
+      data = await app.qcf.loadSurah(surah.number, spread);
       if (token !== renderToken) return;
       const fonts = new Set(useGlyphs ? data.pages.map(p => p.font) : []);
       const tasks = [...fonts].map(font => document.fonts.load('16px "' + font + '"').catch(() => { useGlyphs = false; }));
@@ -171,7 +173,9 @@ function createMushaf(app) {
     if (state.activeVerse > 0) {
       const { activeVerse, activeWord, activeSurah } = state;
       state.activeSurah = null;
-      highlightActiveVerseAndWord(activeVerse, activeWord, 'center', activeSurah || surah.number, activeByRef);
+      const activePage = app.qcf.pageForVerse(activeSurah || surah.number, activeVerse);
+      const restore = activePage === state.currentMushafPage || (state.followPlayback && state.currentSurahNumber === activeSurah);
+      highlightActiveVerseAndWord(activeVerse, activeWord, restore ? 'nearest' : false, activeSurah || surah.number, activeByRef);
     }
     document.dispatchEvent(new CustomEvent('quran:textrendered', { detail: { surahNumber: surah.number } }));
   }
@@ -708,6 +712,7 @@ function createMushaf(app) {
 
     dom.mushafSidePanel.classList.toggle('maximized', makeMax);
     dom.btnReadingMode.classList.toggle('active-mode', makeMax);
+    app.reading.updateFullButton();
     if (dom.surahsContentColumn) {
       dom.surahsContentColumn.classList.toggle('hidden-by-mushaf', makeMax);
     }
@@ -730,9 +735,23 @@ function createMushaf(app) {
     }
   }
 
+  // A single band per printed line spans the variable gaps between glyphs.
+  function paintLine(line) {
+    const words = line.querySelectorAll('.verse-active:not([hidden])');
+    if (!words.length || !line.clientWidth) return;
+    const bounds = line.getBoundingClientRect();
+    const first = words[0].getBoundingClientRect();
+    const last = words[words.length - 1].getBoundingClientRect();
+    line.style.setProperty('--verse-right', Math.max(0, bounds.right - first.right) + 'px');
+    line.style.setProperty('--verse-left', Math.max(0, last.left - bounds.left) + 'px');
+  }
+  const activeLines = new ResizeObserver(entries => {
+    for (const {target} of entries) paintLine(target);
+  });
+
   function highlightActiveVerseAndWord(verseNum, wordPos, scrollBlock = 'nearest', surahNum = state.viewSurahNumber, byRefWord = false) {
     const surahChanged = (state.activeSurah !== surahNum);
-    if (!surahChanged && state.activeVerse === verseNum && state.activeWord === wordPos && activeByRef === byRefWord) return;
+    if (scrollBlock !== 'center' && !surahChanged && state.activeVerse === verseNum && state.activeWord === wordPos && activeByRef === byRefWord) return;
     const verseChanged = (state.activeVerse !== verseNum) || surahChanged;
     activeByRef = byRefWord;
     state.activeSurah = surahNum;
@@ -741,15 +760,24 @@ function createMushaf(app) {
 
     const container = dom.quranVersesContainer;
     if (verseChanged) {
+      activeLines.disconnect();
+      const lines = new Set();
       container.querySelectorAll('.verse-active').forEach(el => el.classList.remove('verse-active'));
       container.querySelectorAll(
         `.quran-word[data-surah="${surahNum}"][data-verse="${verseNum}"], .verse-sign[data-surah="${surahNum}"][data-verse="${verseNum}"]`
-      ).forEach(el => el.classList.add('verse-active'));
+      ).forEach(el => {
+        el.classList.add('verse-active');
+        if (el.parentElement.classList.contains('mushaf-line')) lines.add(el.parentElement);
+      });
+      for (const line of lines) {
+        paintLine(line);
+        activeLines.observe(line);
+      }
     }
 
     const prevWord = container.querySelector('.quran-word.word-active');
     if (prevWord) prevWord.classList.remove('word-active');
-    const shouldScroll = state.autoScrollMushaf || (scrollBlock === 'center');
+    const shouldScroll = scrollBlock !== false && (state.autoScrollMushaf || scrollBlock === 'center');
     const wordEl = (wordPos > 0)
       ? ((byRefWord
         ? container.querySelector(`.quran-word[data-surah="${surahNum}"][data-verse="${verseNum}"][data-ref-word="${wordPos}"]`)
@@ -772,7 +800,7 @@ function createMushaf(app) {
     if (!verseChanged) return;
 
     app.study.syncTafsirHighlight(verseNum, shouldScroll ? scrollBlock : false);
-    syncMushafPageToVerse(surahNum, verseNum);
+    if (scrollBlock !== false) syncMushafPageToVerse(surahNum, verseNum);
     syncQuickNavSelection();
 
     const mindmapBlocks = dom.mindmapTopicsFlow.querySelectorAll('.mindmap-block');

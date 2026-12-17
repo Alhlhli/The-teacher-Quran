@@ -513,27 +513,27 @@ function createDownloads(app) {
 
     let statusText;
     if (isDownloadingNow) {
-      statusText = isAr ? `جاري تحميل QCF4 والنواة: ${cachedCount} / ${totalCount} (${pct}%)`
-        : (isFr ? `Téléchargement QCF4 : ${cachedCount} / ${totalCount} (${pct}%)`
-          : `Downloading QCF4 & Core: ${cachedCount} / ${totalCount} (${pct}%)`);
+      statusText = isAr ? `جاري تحميل مصحف المدينة والنواة: ${cachedCount} / ${totalCount} (${pct}%)`
+        : (isFr ? `Téléchargement Madinah Mushaf : ${cachedCount} / ${totalCount} (${pct}%)`
+          : `Downloading Madinah Mushaf & Core: ${cachedCount} / ${totalCount} (${pct}%)`);
     } else if (isComplete) {
-      statusText = isAr ? `✅ تم تجهيز جميع الملفات الأساسية وQCF4 (${cachedCount}/${totalCount}) أوفلاين`
-        : (isFr ? `✅ Fichiers essentiels & QCF4 prêts (${cachedCount}/${totalCount})`
-          : `✅ All QCF4 & core assets cached (${cachedCount}/${totalCount})`);
+      statusText = isAr ? `✅ تم تجهيز جميع الملفات الأساسية ومصحف المدينة (${cachedCount}/${totalCount}) أوفلاين`
+        : (isFr ? `✅ Fichiers essentiels & Madinah Mushaf prêts (${cachedCount}/${totalCount})`
+          : `✅ All Madinah Mushaf & core assets cached (${cachedCount}/${totalCount})`);
     } else if (failedCount > 0) {
       statusText = isAr ? `تم تخزين ${cachedCount} من ${totalCount} ملفاً (تعذر ${failedCount})`
         : `Cached ${cachedCount}/${totalCount} (${failedCount} failed)`;
     } else {
-      statusText = isAr ? `تم تخزين ${cachedCount} من ${totalCount} ملفاً أساسياً وخط QCF4 (${pct}%)`
-        : (isFr ? `${cachedCount} / ${totalCount} fichiers QCF4 en cache (${pct}%)`
-          : `Cached ${cachedCount} of ${totalCount} QCF4 & core files (${pct}%)`);
+      statusText = isAr ? `تم تخزين ${cachedCount} من ${totalCount} ملفاً أساسياً وخط مصحف المدينة (${pct}%)`
+        : (isFr ? `${cachedCount} / ${totalCount} fichiers Madinah Mushaf en cache (${pct}%)`
+          : `Cached ${cachedCount} of ${totalCount} Madinah Mushaf & core files (${pct}%)`);
     }
 
     const btnText = isDownloadingNow
       ? (isAr ? `⏳ جاري التحميل (${pct}%)...` : `⏳ Downloading (${pct}%)...`)
       : (isComplete
-        ? (isAr ? '✅ الملفات الأساسية QCF4 جاهزة (تحديث)' : '✅ QCF4 Essentials Ready (Verify)')
-        : (isAr ? '📥 تحميل الملفات الأساسية + QCF4 كاملة' : '📥 Download QCF4 & Core Essentials'));
+        ? (isAr ? '✅ ملفات مصحف المدينة جاهزة (تحديث)' : '✅ Madinah Mushaf Essentials Ready (Verify)')
+        : (isAr ? '📥 تحميل ملفات مصحف المدينة كاملة' : '📥 Download Madinah Mushaf & Core Essentials'));
 
     if (dom.lblWelcomeQcf4Status) {
       dom.lblWelcomeQcf4Status.textContent = statusText;
@@ -601,8 +601,8 @@ function createDownloads(app) {
     let cachedCount = urls.length - missing.length;
     updateQcf4DownloadUI(cachedCount, urls.length, missing.length > 0, missing.length ? 'جاري بدء التنزيل...' : 'مكتمل بالفعل ✓');
     if (missing.length === 0) {
-      updateQcf4DownloadUI(cachedCount, urls.length, false, 'جميع الملفات الأساسية وخطوط QCF4 محملة ✓');
-      app.ui.updateStatus('✅ جميع خطوط QCF4 (48 خطاً) والملفات الأساسية مخزنة مسبقاً للعمل بدون إنترنت.');
+      updateQcf4DownloadUI(cachedCount, urls.length, false, 'جميع الملفات الأساسية وخطوط مصحف المدينة محملة ✓');
+      app.ui.updateStatus('✅ جميع خطوط مصحف المدينة (48 خطاً) والملفات الأساسية مخزنة مسبقاً للعمل بدون إنترنت.');
       return;
     }
 
@@ -627,11 +627,11 @@ function createDownloads(app) {
     };
 
     await Promise.all(Array.from({ length: Math.min(4, missing.length) }, () => worker()));
-    const endLabel = failed > 0 ? `انتهى مع تعذر ${failed} ملف` : 'اكتمل تثبيت الملفات الأساسية QCF4 بنجاح ✓';
+    const endLabel = failed > 0 ? `انتهى مع تعذر ${failed} ملف` : 'اكتمل تثبيت ملفات مصحف المدينة بنجاح ✓';
     updateQcf4DownloadUI(cachedCount, urls.length, false, endLabel, failed);
     await checkOfflineCacheStatus();
     await updateDownloadEstimateUI();
-    app.ui.updateStatus(failed === 0 ? '✅ تم تثبيت جميع خطوط QCF4 والملفات الأساسية للعمل أوفلاين.' : `تم تخزين ${cachedCount}/${urls.length} مع تعذر ${failed} ملف.`);
+    app.ui.updateStatus(failed === 0 ? '✅ تم تثبيت جميع خطوط مصحف المدينة والملفات الأساسية للعمل أوفلاين.' : `تم تخزين ${cachedCount}/${urls.length} مع تعذر ${failed} ملف.`);
   }
 
   async function clearOfflineCache() {
@@ -640,7 +640,7 @@ function createDownloads(app) {
       app.ui.updateStatus(state.lang === 'ar' ? 'انتظر انتهاء التنزيل قبل مسح الملفات.' : 'Wait for the download to finish before clearing storage.');
       return;
     }
-    if (confirm('هل أنت متأكد من رغبتك في حذف جميع التلاوات وملفات QCF4 المحملة لتفريغ المساحة؟')) {
+    if (confirm('هل أنت متأكد من رغبتك في حذف جميع التلاوات وملفات مصحف المدينة المحملة لتفريغ المساحة؟')) {
       await caches.delete(CACHE_NAME);
       await caches.delete(CORE_ASSETS_CACHE_NAME);
       state.cachedUrls.clear();

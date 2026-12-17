@@ -120,7 +120,7 @@
       hideText: '🙈 إخفاء وتظليل الآيات أثناء التسميع والتعرّف التلقائي',
       continueNext: '🔁 استمرار التسميع تلقائياً للسورة التالية',
       syncMushaf: '🔄 تتبع ومزامنة صفحة المصحف تلقائياً',
-      autoShowMushaf: '📜 إظهار الكلمة مباشرة على مصحف QCF4 أثناء التسميع',
+      autoShowMushaf: '📜 إظهار الكلمة مباشرة على مصحف المدينة أثناء التسميع',
       maskLabel: 'نسبة التظليل:',
       mtbMask: 'التظليل',
       islandModeMem: 'تسميع مباشر • إخفاء وتظليل النص',
@@ -258,7 +258,7 @@
       hideText: '🙈 Shade & hide verses while reciting',
       continueNext: '🔁 Continue automatically to next Surah',
       syncMushaf: '🔄 Auto-follow in Mushaf viewer',
-      autoShowMushaf: '📜 Show live word directly on QCF4 Mushaf',
+      autoShowMushaf: '📜 Show live word directly on the Madinah Mushaf',
       maskLabel: 'Shading:',
       mtbMask: 'Shade',
       islandModeMem: 'Live Tasmi\' • Memorization Shading',
@@ -396,7 +396,7 @@
       hideText: '🙈 Masquer le texte pendant la récitation',
       continueNext: '🔁 Continuer vers la sourate suivante',
       syncMushaf: '🔄 Suivre dans le Mushaf',
-      autoShowMushaf: '📜 Afficher le mot en direct sur le Mushaf QCF4',
+      autoShowMushaf: '📜 Afficher le mot en direct sur le Mushaf de Médine',
       maskLabel: 'Opacité :',
       mtbMask: 'Voile',
       islandModeMem: 'Test en direct • Texte voilé',
@@ -819,7 +819,7 @@
     el.selTasmiSurah.innerHTML = '';
     for (let num = 1; num <= 114; num++) {
       const ayahs = getSurahAyahCount(num);
-      const tag = isAppSurah(num) ? ' • QCF4' : '';
+      const tag = isAppSurah(num) ? (currentLang() === 'ar' ? ' • مصحف المدينة' : ' • Madinah Mushaf') : '';
       const label = `${num}. ${getSurahTitle(num)} (${ayahs})${tag}`;
       el.selTasmiSurah.appendChild(new Option(label, String(num)));
     }

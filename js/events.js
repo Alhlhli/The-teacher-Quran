@@ -116,6 +116,7 @@ function createEvents(app) {
     dom.btnFocusPage.addEventListener('click', () => {
       const focus = dom.btnFocusPage.getAttribute('aria-pressed') !== 'true';
       dom.btnFocusPage.setAttribute('aria-pressed', String(focus));
+      app.reading.updateFullButton();
     });
     dom.btnPracticeOptions.addEventListener('click', () => {
       const open = dom.btnPracticeOptions.getAttribute('aria-expanded') !== 'true';
@@ -654,10 +655,7 @@ function createEvents(app) {
         state.wordSyncActive = e.target.checked;
         localStorage.setItem('quran_word_sync', String(state.wordSyncActive));
         if (!state.wordSyncActive) {
-          dom.quranVersesContainer.querySelectorAll('.word-active, .verse-active')
-            .forEach(el => el.classList.remove('word-active', 'verse-active'));
-          state.activeVerse = 0;
-          state.activeWord = 0;
+          app.mushaf.highlightActiveVerseAndWord(0, 0);
         }
       });
     }
@@ -718,7 +716,7 @@ function createEvents(app) {
         localStorage.setItem('quran_auto_fetch_metadata', String(state.autoFetchMetadataApi));
       });
     }
-    window.MaherQud.bind(app, () => openSettingsModalTab('audio'));
+    window.MaherQud.bind(app);
     if (dom.btnRunQudAlign) {
       dom.btnRunQudAlign.addEventListener('click', app.sync.runQudAlignmentForCurrentSurah);
     }

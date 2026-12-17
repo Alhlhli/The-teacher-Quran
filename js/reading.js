@@ -6,6 +6,57 @@ function createReading(app) {
   const fonts = new Map();
   let observer, targetPage, current;
 
+  let root, panel;
+  const modes = ['one', 'two', 'auto'];
+  const savedMode = localStorage.getItem('quran_page_layout');
+  let mode = modes.includes(savedMode) ? savedMode : 'auto';
+  const landscape = matchMedia('(orientation: landscape)');
+  const spread = () => root.classList.contains('two-pages');
+  const firstOfPair = page => page % 2 ? page : page - 1;
+  const step = (page, delta) => spread() ? firstOfPair(page) + delta * 2 : page + delta;
+
+  function updateFullButton() {
+    const full = app.ui.isMobileView() ? dom.btnFocusPage.getAttribute('aria-pressed') === 'true'
+      : dom.mushafSidePanel.classList.contains('maximized');
+    dom.btnReadingFull.setAttribute('aria-pressed', String(full));
+    dom.btnReadingFull.textContent = full ? (state.lang === 'ar' ? 'استعادة' : '↙')
+      : state.lang === 'ar' ? '⛶ كامل' : state.lang === 'fr' ? 'Plein' : 'Full';
+  }
+
+  function visiblePage() {
+    if (horizontal() || !current?.isConnected || !panel.clientHeight) return current;
+    const top = panel.getBoundingClientRect().top + 36;
+    const active = root.querySelector('.word-active');
+    if (active && active.getBoundingClientRect().bottom > top &&
+        active.getBoundingClientRect().top < top + panel.clientHeight) return active.closest('.mushaf-real-page');
+    return [...root.children].find(box => box.dataset.page && box.getBoundingClientRect().bottom > top) || current;
+  }
+
+  function updateLayout() {
+    updateFullButton();
+    for (const button of dom.mushafFontControls.querySelectorAll('[data-pages]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.pages === mode));
+      button.textContent = (state.lang === 'ar' ? ['صفحة','صفحتان','تلقائي']
+        : state.lang === 'fr' ? ['1 page','2 pages','Auto'] : ['1 page','2 pages','Auto'])[modes.indexOf(button.dataset.pages)];
+    }
+    const width = panel.clientWidth;
+    if (!width) return;
+    const next = mode === 'two' || (mode === 'auto' && landscape.matches && width >= (app.ui.isMobileView() ? 610 : 920));
+    if (next === spread()) return;
+    const anchor = visiblePage();
+    if (anchor?.isConnected) {
+      state.currentMushafPage = Number(anchor.dataset.page);
+      if (state.currentMushafTab === 'text') targetPage = state.currentMushafPage;
+    }
+    root.classList.toggle('two-pages', next);
+    if (state.currentMushafTab === 'text' && state.viewSurahNumber) {
+      const surah = SURAHS.find(s => s.number === state.viewSurahNumber);
+      if (!next && targetPage && surah && (targetPage < surah.startPage || targetPage > surah.endPage)) {
+        goToSurah(targetPage);
+      } else app.mushaf.ensureText();
+    }
+  }
+
   function loadTajweedFont(page) {
     if (fonts.has(page)) return fonts.get(page);
     const file = 'p' + page + '.woff2';
@@ -97,34 +148,38 @@ function createReading(app) {
 
   function reveal(box) {
     if (!box || box === current) return;
+    const page = Number(box.dataset.page);
+    const sameSpread = spread() && current && firstOfPair(Number(current.dataset.page)) === firstOfPair(page);
     current?.classList.remove('current-page');
+    root.querySelector('.facing-page')?.classList.remove('facing-page');
     current = box;
     box.classList.add('current-page');
-    state.currentMushafPage = Number(box.dataset.page);
-    if (horizontal()) {
-      dom.mushafPanelBody.scrollTop = 0;
+    state.currentMushafPage = page;
+    const other = spread() && root.querySelector('[data-page="' + (page % 2 ? page + 1 : page - 1) + '"]');
+    if (other) other.classList.add('facing-page');
+    if (horizontal() && !sameSpread) {
+      panel.scrollTop = 0;
       dom.contentMushafText.scrollLeft = 0;
       prepare(box);
-      if (!navigator.connection?.saveData) prefetch(state.currentMushafPage + 1);
+      if (other) prepare(other);
+      if (!navigator.connection?.saveData) prefetch(step(page, 1));
     }
+  }
+
+  function goToSurah(page) {
+    const surah = SURAHS.find(s => s.startPage <= page && s.endPage >= page);
+    if (!surah) return;
+    targetPage = page;
+    app.mushaf.loadSurahInMushaf(surah.number);
   }
 
   function goTo(page, manual = true) {
     if (page < 1 || page > 604) return;
-    const root = dom.quranVersesContainer;
     const box = root.querySelector('[data-page="' + page + '"]');
-    if (manual && state.currentSurahNumber) app.mushaf.setFollowPlayback(false);
-    if (!box) {
-      const surah = SURAHS.find(s => s.startPage <= page && s.endPage >= page);
-      if (surah) {
-        targetPage = page;
-        app.mushaf.loadSurahInMushaf(surah.number);
-      }
-      return;
-    }
+    if (manual) app.mushaf.setFollowPlayback(false);
+    if (!box) return goToSurah(page);
     reveal(box);
     if (!horizontal()) {
-      const panel = dom.mushafPanelBody;
       panel.scrollBy({top: box.getBoundingClientRect().top - panel.getBoundingClientRect().top - 4});
     }
   }
@@ -133,17 +188,16 @@ function createReading(app) {
     for (const delta of [-1, 1]) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.disabled = page + delta < 1 || page + delta > 604;
+      button.disabled = step(page, delta) < 1 || step(page, delta) > 604;
       button.setAttribute('aria-label', delta < 0 ? 'الصفحة السابقة' : 'الصفحة التالية');
       button.textContent = delta < 0 ? '›' : '‹';
-      button.addEventListener('click', () => goTo(page + delta));
+      button.addEventListener('click', () => goTo(step(page, delta)));
       if (delta < 0) head.prepend(button);
       else head.append(button);
     }
   }
 
   function rendered() {
-    const root = dom.quranVersesContainer;
     const boxes = root.querySelectorAll('.mushaf-real-page');
     observer.disconnect();
     current = null;
@@ -151,7 +205,7 @@ function createReading(app) {
     const page = targetPage || state.currentMushafPage;
     const chosen = root.querySelector('[data-page="' + page + '"]') || boxes[0];
     reveal(chosen);
-    if (targetPage && !horizontal()) goTo(Number(chosen.dataset.page), false);
+    if (!horizontal() && (targetPage || chosen !== boxes[0])) goTo(Number(chosen.dataset.page), false);
     targetPage = null;
     for (const box of boxes) observer.observe(box);
     if (!horizontal()) {
@@ -161,16 +215,11 @@ function createReading(app) {
   }
 
   function layout() {
-    const root = dom.quranVersesContainer;
     const single = horizontal();
-    if (single && !root.classList.contains('single-page') && !root.querySelector('.word-active')) {
-      const top = dom.mushafPanelBody.getBoundingClientRect().top;
-      const visible = [...root.querySelectorAll('.mushaf-real-page')].find(box => box.getBoundingClientRect().bottom > top + 40);
-      if (visible) reveal(visible);
-    }
     root.classList.toggle('single-page', single);
     root.classList.toggle('no-frame', !state.pageFrame);
     root.classList.toggle('no-title', !state.showPageTitle);
+    updateLayout();
     dom.selPageDirection.value = state.pageDirection;
     dom.chkPageTitle.checked = state.showPageTitle;
     dom.chkPageFrame.checked = state.pageFrame;
@@ -179,12 +228,33 @@ function createReading(app) {
   }
 
   function init() {
+    root = dom.quranVersesContainer;
+    panel = dom.mushafPanelBody;
     observer = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting && entry.target.isConnected) prepare(entry.target);
     }, {root: dom.mushafPanelBody, rootMargin: '320px 0px'});
     layout();
+    const watcher = new ResizeObserver(() => {
+      updateLayout();
+      for (const page of root.querySelectorAll('.current-page,.facing-page')) fit(page);
+    });
+    watcher.observe(panel);
+    landscape.addEventListener('change', updateLayout);
+    dom.btnReadingFull.addEventListener('click', () => {
+      if (app.ui.isMobileView()) dom.btnFocusPage.click();
+      else app.mushaf.toggleMushafMaximize();
+    });
+    for (const button of dom.mushafFontControls.querySelectorAll('[data-pages]')) {
+      button.addEventListener('click', () => {
+        mode = button.dataset.pages;
+        localStorage.setItem('quran_page_layout', mode);
+        updateLayout();
+      });
+    }
     document.addEventListener('quran:langchange', layout);
     function setDirection(direction) {
+      const anchor = visiblePage();
+      if (anchor?.isConnected) reveal(anchor);
       state.pageDirection = direction;
       localStorage.setItem('quran_page_direction', direction);
       layout();
@@ -192,6 +262,8 @@ function createReading(app) {
         if (horizontal()) {
           dom.mushafPanelBody.scrollTop = 0;
           prepare(current);
+          const other = root.querySelector('.facing-page');
+          if (other) prepare(other);
         } else goTo(Number(current.dataset.page), false);
       }
     }
@@ -206,7 +278,6 @@ function createReading(app) {
       });
     }
     let start, atTop, atBottom;
-    const panel = dom.mushafPanelBody;
     panel.addEventListener('touchstart', event => {
       atTop = panel.scrollTop <= 1;
       atBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight <= 2;
@@ -224,10 +295,10 @@ function createReading(app) {
         app.mushaf.changeMushafPage(Math.sign(delta));
       } else if (state.currentMushafTab === 'text' && current?.isConnected) {
         if (horizontal()) {
-          if (state.quranFontScale <= 100) goTo(Number(current.dataset.page) + Math.sign(delta));
+          if (state.quranFontScale <= 100) goTo(step(Number(current.dataset.page), Math.sign(delta)));
         } else if (delta > 0 ? atBottom : atTop) {
           const edge = delta > 0 ? dom.quranVersesContainer.lastElementChild : dom.quranVersesContainer.firstElementChild;
-          if (edge?.dataset.page) goTo(Number(edge.dataset.page) + Math.sign(delta));
+          if (edge?.dataset.page) goTo(step(Number(edge.dataset.page), Math.sign(delta)));
         }
       }
     }, {passive:true});
@@ -235,5 +306,5 @@ function createReading(app) {
       for (const retry of dom.quranVersesContainer.querySelectorAll('.font-retry')) colorPage(retry.parentElement);
     });
   }
-  return { init, rendered, header, reveal, prefetch };
+  return { init, rendered, header, reveal, prefetch, spread, updateFullButton };
 }

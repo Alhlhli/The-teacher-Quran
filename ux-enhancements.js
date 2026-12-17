@@ -8,7 +8,7 @@
   const $ = (id) => document.getElementById(id);
   const root = document.documentElement;
   const safe = (name, fn) => { try { fn(); } catch (e) { console.warn('[ux]', name, e); } };
-  const mq = window.matchMedia('(max-width: 860px)');
+  const mq = window.matchMedia('(max-width: 860px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape)');
   const lang = () => root.getAttribute('lang') || 'ar';
   const L = (ar, en, fr) => ({ ar, en, fr: fr || en }[lang()] || ar);
 
@@ -223,7 +223,7 @@
     const set = () => root.style.setProperty('--mx-vh', window.innerHeight * 0.01 + 'px');
     set(); window.addEventListener('resize', set); window.addEventListener('orientationchange', set);
     const st = document.createElement('style');
-    st.textContent = '@media (max-width:860px){.app-container{height:calc(var(--mx-vh,1vh)*100)!important}}';
+    st.textContent = '@media (max-width: 860px), (max-width: 960px) and (max-height: 480px) and (orientation: landscape){.app-container{height:calc(var(--mx-vh,1vh)*100)!important}}';
     document.head.appendChild(st);
   });
 

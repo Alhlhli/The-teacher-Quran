@@ -56,13 +56,6 @@
   let loaded;
   let pending;
 
-  async function install(bytes) {
-    const tracks = await parse(bytes);
-    const saved = await window.QuranSyncApi.idbSet('timings', key, bytes);
-    loaded = tracks;
-    return saved;
-  }
-
   async function restore() {
     const bytes = await window.QuranSyncApi.idbGet('timings', key);
     if (bytes) loaded = await parse(bytes);
@@ -76,65 +69,32 @@
     return track && (!duration || Math.abs(track.d - duration) <= 1500) ? track : null;
   }
 
-  function bind(app, openAudioSettings) {
-    const button = document.getElementById('btnMaherQud');
-    const file = document.getElementById('maherFile');
-    const result = document.getElementById('maherResult');
-    const setup = document.getElementById('maherSetup');
-    document.getElementById('maherRelease').href = release;
-    button.addEventListener('click', () => {
-      openAudioSettings();
-      setup.open = true;
-      setup.querySelector('summary').focus();
-      setup.scrollIntoView({block: 'center'});
-    });
-    const ready = 'توقيت QUD جاهز للسور الـ٣٨.';
-    const local = document.querySelector('meta[name="quran-audio"][content="local"]');
-    async function apply(bytes) {
-      const saved = await install(bytes);
-      result.textContent = saved ? ready : 'التوقيت جاهز لهذه الجلسة فقط. تعذّر حفظه على الجهاز.';
-      const {state, dom} = app.model;
-      const reciter = app.library.getCurrentReciter();
-      if (reciter.folder !== 'maher') return;
-      const n = state.currentSurahNumber || state.viewSurahNumber;
-      if (n) await app.sync.resolveTimingForCurrentPlayback(n, reciter, dom.audio.duration, app.player.primaryRemote);
-    }
-    file.addEventListener('change', async () => {
-      const archive = file.files[0];
-      if (!archive) return;
-      file.disabled = true;
-      try {
-        if (archive.size !== 75797) throw Error('Unexpected archive size');
-        await apply(await archive.arrayBuffer());
-      } catch {
-        result.textContent = 'تعذّر استيراد الحزمة. اختر ملف ZIP الأصلي من الرابط أعلاه بمتصفح حديث.';
-      } finally {
-        file.disabled = false;
-        file.value = '';
-      }
-    });
-    setup.addEventListener('toggle', async () => {
-      if (!setup.open || result.textContent) return;
-      if (await get(1)) result.textContent = ready;
-    });
-    let attempted = false;
+  function bind(app) {
+    if (!document.querySelector('meta[name="quran-audio"][content="local"]')) return;
     const prepare = async () => {
-      button.hidden = app.library.getCurrentReciter().folder !== 'maher';
-      if (local && !attempted && !button.hidden) {
-        attempted = true;
-        if (await get(1)) return;
-        try {
-          const response = await fetch('api/maher-qud', {signal: AbortSignal.timeout(15000)});
-          if (response.ok) await apply(await response.arrayBuffer());
-        } catch { /* Local word timing remains available offline. */ }
-      }
+      if (app.library.getCurrentReciter().folder !== 'maher') return;
+      document.removeEventListener('quran:reciter', prepare);
+      if (await get(1)) return;
+      try {
+        const response = await fetch('api/maher-qud', {signal: AbortSignal.timeout(15000)});
+        if (!response.ok) return;
+        const bytes = await response.arrayBuffer();
+        loaded = await parse(bytes);
+        await window.QuranSyncApi.idbSet('timings', key, bytes);
+        const {state, dom} = app.model;
+        const reciter = app.library.getCurrentReciter();
+        const n = state.currentSurahNumber || state.viewSurahNumber;
+        if (n && reciter.folder === 'maher') {
+          await app.sync.resolveTimingForCurrentPlayback(n, reciter, dom.audio.duration, app.player.primaryRemote);
+        }
+      } catch { /* Bundled word timing remains available offline. */ }
     };
     document.addEventListener('quran:reciter', prepare);
     prepare();
   }
+
   function clear() {
     loaded = pending = null;
-    document.getElementById('maherResult').textContent = '';
   }
   window.MaherQud = { bind, get, clear };
 })();
