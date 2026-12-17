@@ -24,7 +24,7 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"></noscript>
   
-  <link rel="stylesheet" href="style.css?v=3.7.2">
+  <link rel="stylesheet" href="style.css?v=3.7.3">
   <link rel="stylesheet" href="qcf4-fonts.css?v=3.0.3">
   <link rel="stylesheet" href="tajweed-fonts.css?v=3.7.0">
   <link rel="stylesheet" href="ux-enhancements.css?v=3.7.2">
@@ -481,6 +481,7 @@
             <div class="reading-options" role="group" aria-label="عرض المصحف">
               <button type="button" id="btnReadingDirection" aria-label="تغيير اتجاه التنقل بين الصفحات">↕ رأسي</button>
               <button type="button" id="btnReadingFull" aria-pressed="false">⛶ كامل</button>
+              <button type="button" id="btnFitHeight" aria-pressed="false">↕ ملاءمة</button>
               <button type="button" data-pages="one">صفحة</button>
               <button type="button" data-pages="two">صفحتان</button>
               <button type="button" data-pages="auto">تلقائي</button>
@@ -1053,7 +1054,7 @@
       <div class="modal-header">
         <div class="about-header-titles">
           <h3 class="modal-title" id="aboutTitle">المصحف المعلم</h3>
-          <span class="about-version" id="aboutVersion">الإصدار 3.7.2</span>
+          <span class="about-version" id="aboutVersion">الإصدار 3.7.3</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
@@ -1811,7 +1812,8 @@
   <script src="quran-data.js?v=3.0.3"></script>
   <script src="qcf4/index.js?v=3.6.6"></script>
   <script src="quran-timing.js?v=3.7.1"></script>
-  <script src="js/teaching-index.js?v=3.7.1"></script>
+  <script defer src="js/teaching-seeks.js?v=3.7.3"></script>
+  <script src="js/teaching-index.js?v=3.7.3"></script>
   <script src="tajweed-data.js?v=3.7.0"></script>
   <script src="basmala-svg.js?v=3.0.3"></script>
   <script src="js/teaching-sources.js?v=3.6.6"></script>
@@ -1821,17 +1823,17 @@
   <script src="quran-sync-api.js?v=3.7.0"></script>
   <script src="js/dom.js?v=3.7.2"></script>
   <script src="js/downloads.js?v=3.7.2"></script>
-  <script src="js/events.js?v=3.7.2"></script>
+  <script src="js/events.js?v=3.7.3"></script>
   <script src="js/library.js?v=3.6.9"></script>
   <script src="js/model.js?v=3.7.0"></script>
-  <script src="js/reading.js?v=3.7.2"></script>
-  <script src="js/mushaf.js?v=3.7.2"></script>
-  <script src="js/player.js?v=3.6.8"></script>
+  <script src="js/reading.js?v=3.7.3"></script>
+  <script src="js/mushaf.js?v=3.7.3"></script>
+  <script src="js/player.js?v=3.7.3"></script>
   <script src="js/qcf4.js?v=3.7.2"></script>
   <script src="js/stats.js?v=3.6.6"></script>
   <script src="js/study.js?v=3.7.0"></script>
-  <script src="js/sync.js?v=3.7.2"></script>
-  <script src="js/ui.js?v=3.7.2"></script>
+  <script src="js/sync.js?v=3.7.3"></script>
+  <script src="js/ui.js?v=3.7.3"></script>
   <script src="app.js?v=3.7.0"></script>
   <script src="tasmi.js?v=3.7.2"></script>
   <script src="ux-enhancements.js?v=3.7.2"></script>

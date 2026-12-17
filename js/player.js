@@ -32,7 +32,7 @@ function createPlayer(app) {
     dom.audio.addEventListener('emptied', stopSyncClock);
     dom.audio.addEventListener('seeked', () => {
       app.sync.noteSeek(dom.audio.currentTime);
-      syncAudioPosition();
+      onAudioTimeUpdate();
     });
     dom.audio.addEventListener('pause', onAudioPause);
     dom.audio.addEventListener('seeking', () => { app.stats.resetListenTick(); });
@@ -220,7 +220,7 @@ function createPlayer(app) {
     if (!session.fallback?.length) return false;
     const nextUrl = session.fallback.shift();
     clearTimeout(session.startupTimer);
-    if (dom.audio.currentTime > 0) session.startPos = dom.audio.currentTime;
+    if (dom.audio.currentTime > 0) session.startPos = app.sync.position();
     if (session.golden) {
       session.startPos = convertGhamdiTime(state.currentSurahNumber, session.startPos, nextUrl===session.golden);
     }
@@ -640,7 +640,7 @@ function createPlayer(app) {
   // timeupdate وحده قد يتخطى الكلمات القصيرة، خصوصًا مع تسريع التلاوة.
   let syncFrame = 0;
   function syncAudioPosition() {
-    if (state.wordSyncActive && state.currentSurahNumber && audioSession) {
+    if (!dom.audio.seeking && state.wordSyncActive && state.currentSurahNumber && audioSession) {
       app.sync.syncCurrentWordAndVerse(dom.audio.currentTime, dom.audio.duration);
     }
   }
@@ -660,7 +660,7 @@ function createPlayer(app) {
   }
 
   function onAudioTimeUpdate() {
-    const current = dom.audio.currentTime || 0;
+    const current = app.sync.position() || 0;
     const duration = dom.audio.duration || 0;
 
     app.stats.trackListening(current);
@@ -686,11 +686,6 @@ function createPlayer(app) {
     if (state.currentSurahNumber !== null) {
       const reciter = app.library.getCurrentReciter();
       const number = state.currentSurahNumber;
-      if (!session.target && session.startPos > 0) {
-        dom.audio.currentTime = Math.min(session.startPos, duration || session.startPos);
-        session.startPos = 0;
-        if (session.autoplay) playAudio();
-      }
       const remote = session.primaryRemote;
       if (!session.golden || remote !== session.golden) {
         app.downloads.autoCacheSurahAudio(number, reciter.id, session.qdcAlignedUrl);
@@ -702,6 +697,11 @@ function createPlayer(app) {
       if (!session.qdcAlignedUrl) {
         await app.sync.resolveTimingForCurrentPlayback(number, reciter, duration, session.primaryRemote);
         if (audioSession !== session || remote !== session.primaryRemote) return;
+      }
+      if (!session.target && session.startPos > 0) {
+        app.sync.seekTo(session.startPos);
+        session.startPos = 0;
+        if (session.autoplay) playAudio();
       }
       const omissions = app.sync.getTimingForSurah(number,reciter.folder)?.omissions;
       if (omissions && !session.target) {
@@ -725,7 +725,7 @@ function createPlayer(app) {
           app.ui.updateStatus(state.lang === 'ar' ? 'لم يتوفر توقيت للموضع المطلوب.' : 'Timing unavailable for this position.');
           return;
         }
-        dom.audio.currentTime = start ?? Math.min(session.startPos, duration || session.startPos);
+        app.sync.seekTo(start ?? session.startPos);
         session.startPos = 0;
         if (session.autoplay) playAudio();
         return;
@@ -748,7 +748,7 @@ function createPlayer(app) {
     dom.seekSlider.dataset.dragging = 'false';
     const duration = dom.audio.duration || 0;
     if (duration > 0) {
-      dom.audio.currentTime = (dom.seekSlider.value / 1000) * duration;
+      app.sync.seekTo((dom.seekSlider.value / 1000) * duration);
     }
   }
 

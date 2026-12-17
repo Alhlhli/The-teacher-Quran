@@ -680,7 +680,7 @@ function createEvents(app) {
       if (state.currentSurahNumber) {
         const target = state.activeVerse > 0 && state.viewSurahNumber === state.currentSurahNumber
           ? {verseNum: state.activeVerse, wordPos: state.activeWord || 1} : null;
-        app.player.loadAudio(state.currentSurahNumber, dom.audio.currentTime, !dom.audio.paused, target);
+        app.player.loadAudio(state.currentSurahNumber, app.sync.position(), !dom.audio.paused, target);
       } else app.sync.updateSyncStatusUI();
     }
     if (dom.selGhamdiSource) {
@@ -689,7 +689,7 @@ function createEvents(app) {
         state.ghamdiSource = pickAllowed(e.target.value, ['auto','golden','midad'], 'auto');
         localStorage.setItem('quran_ghamdi_source', state.ghamdiSource);
         if (app.library.getCurrentReciter().folder === 'ghamdi' && state.currentSurahNumber) {
-          app.player.loadAudio(state.currentSurahNumber, dom.audio.currentTime, !dom.audio.paused, null, true);
+          app.player.loadAudio(state.currentSurahNumber, app.sync.position(), !dom.audio.paused, null, true);
         }
       });
     }
@@ -979,7 +979,7 @@ function createEvents(app) {
       e.preventDefault();
       if (e.shiftKey && dom.audio && dom.audio.duration > 0) {
         const delta = (state.lang === 'ar') ? -state.seekStepSec : state.seekStepSec;
-        dom.audio.currentTime = Math.max(0, Math.min(dom.audio.duration, dom.audio.currentTime + delta));
+        app.sync.seekTo(app.sync.position() + delta);
         return;
       }
       if (state.lang === 'ar') app.player.prevTrack();
@@ -991,7 +991,7 @@ function createEvents(app) {
       e.preventDefault();
       if (e.shiftKey && dom.audio && dom.audio.duration > 0) {
         const delta = (state.lang === 'ar') ? state.seekStepSec : -state.seekStepSec;
-        dom.audio.currentTime = Math.max(0, Math.min(dom.audio.duration, dom.audio.currentTime + delta));
+        app.sync.seekTo(app.sync.position() + delta);
         return;
       }
       if (state.lang === 'ar') app.player.nextTrack();

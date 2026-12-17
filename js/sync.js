@@ -45,8 +45,57 @@ function createSync(app) {
     refresh();
   }
 
+  // Chromium jumps to the preceding Xing percent and then decodes forward.
+  // Keep that anchor for the full run, even after crossing a percent boundary.
+  const usesXing = /(?:Chrome|Chromium)\//.test(globalThis.navigator?.userAgent || '');
+  function seekTable() {
+    if (!usesXing || !state.currentSurahNumber) return null;
+    const folder = app.library.getCurrentReciter().folder;
+    const key = folder + '_' + String(state.currentSurahNumber).padStart(3, '0');
+    const table = window.TEACHING_SEEKS?.[key];
+    if (!table || Math.abs(dom.audio.duration * 1000 - table[0]) > 2) return null;
+    const timing = getTimingForSurah(state.currentSurahNumber, folder);
+    return timing?.source === 'teaching-ctc' && timing.d === table[0] ? table : null;
+  }
+
+  let seekShift = 0;
   function noteSeek(seconds) {
     lastSeek = Number.isFinite(seconds) ? seconds : 0;
+    const table = lastSeek > 0 && seekTable();
+    seekShift = table ? table[2][Math.min(99, Math.floor(lastSeek * 100000 / table[1]))] : 0;
+  }
+
+  function position() {
+    const { currentTime, duration } = dom.audio;
+    if (!seekShift) return currentTime;
+    return Math.max(0, Math.min(duration, currentTime + seekShift / 1000));
+  }
+
+  function seekTo(seconds) {
+    const audio = dom.audio;
+    const target = Math.min(audio.duration, Math.max(0, seconds));
+    const table = target > 0 && target < audio.duration && seekTable();
+    if (!table) {
+      audio.currentTime = target;
+      return;
+    }
+    const [, length, shifts] = table;
+    const ms = target * 1000;
+    let best = 0, error = Infinity;
+    // Adjacent entries may overlap or leave a gap. Prefer an exact hit, then
+    // the closest reachable point. Avoid changing buckets at a frame boundary.
+    for (let i = 0; i < shifts.length; i++) {
+      const lo = i ? i * length / 100 + 100 : 0;
+      const hi = (i + 1) * length / 100 - 100;
+      const candidate = Math.max(lo, Math.min(hi, ms - shifts[i]));
+      const delta = Math.abs(candidate + shifts[i] - ms);
+      if (delta < error) {
+        best = candidate;
+        error = delta;
+        if (delta < 0.001) break;
+      }
+    }
+    audio.currentTime = best / 1000;
   }
 
   function playbackMs(timing,seconds) {
@@ -56,7 +105,7 @@ function createSync(app) {
       const frameRatio=417*44100/(16000*1152);
       seconds=lastSeek+(seconds-lastSeek)*frameRatio;
     }
-    return Math.round(seconds*1000);
+    return Math.round(seconds*1000) + seekShift;
   }
 
   function setResolvedTiming(surahNumber, reciterFolder, timing) {
@@ -265,7 +314,7 @@ function createSync(app) {
 
     const highlightWord = timing?.source === 'teacher-ayah' || state.syncGranularity === 'ayah' ? 0 : wordPos;
     app.mushaf.highlightActiveVerseAndWord(verseNum, highlightWord, 'nearest', surahNum);
-    dom.audio.currentTime = wordStart;
+    seekTo(wordStart);
     if (dom.audio.paused) app.player.playAudio();
   }
 
@@ -291,7 +340,7 @@ function createSync(app) {
     const correction = reviewed && (folder === 'abbad' || folder === 'ghamdi') ? 40 : 0;
     const clock = playbackMs(timing, currentSec);
     const delay = correction + offset;
-    const seek = Math.round(lastSeek * 1000);
+    const seek = Math.round(lastSeek * 1000) + seekShift;
     const currentMs = clock >= seek ? Math.max(seek, clock - delay) : clock - delay;
     let left = 0, right = timing.ts.length;
     while (left<right) {
@@ -357,6 +406,6 @@ function createSync(app) {
   return {
     bindTimingOffset, updateSyncStatusUI, seekToWord, seekToVerse, updateQuickSyncButtonLabel, getWordStartSeconds,
     handleWordClick, syncCurrentWordAndVerse, resolveTimingForCurrentPlayback,
-    getTimingForSurah, durationMatches, playbackMs, playbackTarget, noteSeek, clearTimings: () => { lastSeek=0; ++syncResolveToken; resolvedTimings.clear(); }, runQudAlignmentForCurrentSurah
+    getTimingForSurah, durationMatches, playbackMs, playbackTarget, position, seekTo, noteSeek, clearTimings: () => { noteSeek(0); ++syncResolveToken; resolvedTimings.clear(); }, runQudAlignmentForCurrentSurah
   };
 }

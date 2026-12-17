@@ -488,6 +488,7 @@ function createMushaf(app) {
 
   // التكبير يُغيّر حجم خط المصحف وعرض الصفحة معاً فتبقى الأسطر متناسقة
   function adjustQuranFontScale(delta) {
+    app.reading.setFitHeight(false);
     state.quranFontScale = clampFontScale(state.quranFontScale + delta);
     localStorage.setItem('quran_font_scale', String(state.quranFontScale));
     applyQuranFontScale();
@@ -742,8 +743,8 @@ function createMushaf(app) {
     const bounds = line.getBoundingClientRect();
     const first = words[0].getBoundingClientRect();
     const last = words[words.length - 1].getBoundingClientRect();
-    line.style.setProperty('--verse-right', Math.max(0, bounds.right - first.right) + 'px');
-    line.style.setProperty('--verse-left', Math.max(0, last.left - bounds.left) + 'px');
+    line.style.setProperty('--verse-right', 100 * Math.max(0, bounds.right - first.right) / bounds.width + '%');
+    line.style.setProperty('--verse-left', 100 * Math.max(0, last.left - bounds.left) / bounds.width + '%');
   }
   const activeLines = new ResizeObserver(entries => {
     for (const {target} of entries) paintLine(target);

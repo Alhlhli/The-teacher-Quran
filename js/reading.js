@@ -6,7 +6,37 @@ function createReading(app) {
   const fonts = new Map();
   let observer, targetPage, current;
 
-  let root, panel;
+  let root, panel, fitButton;
+  let fitHeight = localStorage.getItem('quran_fit_height') === 'true';
+  const paged = () => fitHeight || horizontal();
+
+  // Keep the printed proportions. Measure the taller leaf before scaling a spread.
+  function resizePage() {
+    if (!fitHeight || !current?.isConnected || !panel.clientHeight || !dom.contentMushafText.clientWidth) return;
+    const css = getComputedStyle(panel);
+    const top = root.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop;
+    const available = panel.clientHeight - top - parseFloat(css.paddingBottom) - 4;
+    const width = Math.min(dom.contentMushafText.clientWidth, spread() ? 1528 : 760);
+    root.style.setProperty('--fit-width', width + 'px');
+    if (root.offsetHeight && available > 0) {
+      root.style.setProperty('--fit-height', Math.min(1, available / root.offsetHeight));
+    }
+  }
+
+  function setFitHeight(enabled) {
+    if (fitHeight === enabled) return;
+    const anchor = visiblePage();
+    if (anchor?.isConnected) reveal(anchor);
+    fitHeight = enabled;
+    localStorage.setItem('quran_fit_height', String(enabled));
+    layout();
+    if (current?.isConnected) {
+      panel.scrollTop = dom.contentMushafText.scrollLeft = 0;
+      if (!paged()) goTo(Number(current.dataset.page), false);
+      else prepare(current);
+    }
+  }
+
   const modes = ['one', 'two', 'auto'];
   const savedMode = localStorage.getItem('quran_page_layout');
   let mode = modes.includes(savedMode) ? savedMode : 'auto';
@@ -24,7 +54,7 @@ function createReading(app) {
   }
 
   function visiblePage() {
-    if (horizontal() || !current?.isConnected || !panel.clientHeight) return current;
+    if (paged() || !current?.isConnected || !panel.clientHeight) return current;
     const top = panel.getBoundingClientRect().top + 36;
     const active = root.querySelector('.word-active');
     if (active && active.getBoundingClientRect().bottom > top &&
@@ -78,9 +108,10 @@ function createReading(app) {
   function fit(box) {
     if (!box.clientWidth) return;
     const sizes = [];
+    const zoom = fitHeight ? Number(root.style.getPropertyValue('--fit-height')) || 1 : 1;
     for (const line of box.querySelectorAll('.mushaf-line:not(.line-surah_header,.line-bismillah)')) {
       const children = [...line.children].filter(el => !el.hidden);
-      const spanWidth = children.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
+      const spanWidth = children.reduce((sum, el) => sum + el.getBoundingClientRect().width / zoom, 0);
       const style = getComputedStyle(line);
       const space = (parseFloat(style.columnGap) || 0) * Math.max(0, children.length - 1);
       const available = line.clientWidth - parseFloat(style.paddingRight) - parseFloat(style.paddingLeft);
@@ -142,6 +173,7 @@ function createReading(app) {
   }
 
   function prepare(box) {
+    resizePage();
     fit(box);
     if (state.quranFont === 'tajweed') colorPage(box);
   }
@@ -157,7 +189,7 @@ function createReading(app) {
     state.currentMushafPage = page;
     const other = spread() && root.querySelector('[data-page="' + (page % 2 ? page + 1 : page - 1) + '"]');
     if (other) other.classList.add('facing-page');
-    if (horizontal() && !sameSpread) {
+    if (paged() && !sameSpread) {
       panel.scrollTop = 0;
       dom.contentMushafText.scrollLeft = 0;
       prepare(box);
@@ -179,7 +211,7 @@ function createReading(app) {
     if (manual) app.mushaf.setFollowPlayback(false);
     if (!box) return goToSurah(page);
     reveal(box);
-    if (!horizontal()) {
+    if (!paged()) {
       panel.scrollBy({top: box.getBoundingClientRect().top - panel.getBoundingClientRect().top - 4});
     }
   }
@@ -205,10 +237,10 @@ function createReading(app) {
     const page = targetPage || state.currentMushafPage;
     const chosen = root.querySelector('[data-page="' + page + '"]') || boxes[0];
     reveal(chosen);
-    if (!horizontal() && (targetPage || chosen !== boxes[0])) goTo(Number(chosen.dataset.page), false);
+    if (!paged() && (targetPage || chosen !== boxes[0])) goTo(Number(chosen.dataset.page), false);
     targetPage = null;
     for (const box of boxes) observer.observe(box);
-    if (!horizontal()) {
+    if (!paged()) {
       if (chosen.classList.contains('unicode-page')) for (const box of boxes) fit(box);
       prepare(chosen);
     }
@@ -216,7 +248,12 @@ function createReading(app) {
 
   function layout() {
     const single = horizontal();
-    root.classList.toggle('single-page', single);
+    root.classList.toggle('single-page', paged());
+    root.classList.toggle('fit-height', fitHeight);
+    fitButton.setAttribute('aria-pressed', String(fitHeight));
+    fitButton.textContent = state.lang === 'ar' ? '↕ ملاءمة' : state.lang === 'fr' ? '↕ Ajuster' : '↕ Fit';
+    fitButton.title = state.lang === 'ar' ? 'ملاءمة رأسية لارتفاع الصفحة' : state.lang === 'fr' ? 'Adapter à la hauteur' : 'Fit height';
+    fitButton.setAttribute('aria-label', fitButton.title);
     root.classList.toggle('no-frame', !state.pageFrame);
     root.classList.toggle('no-title', !state.showPageTitle);
     updateLayout();
@@ -230,15 +267,21 @@ function createReading(app) {
   function init() {
     root = dom.quranVersesContainer;
     panel = dom.mushafPanelBody;
+    fitButton = document.getElementById('btnFitHeight');
+    fitButton.addEventListener('click', () => setFitHeight(!fitHeight));
     observer = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting && entry.target.isConnected) prepare(entry.target);
     }, {root: dom.mushafPanelBody, rootMargin: '320px 0px'});
     layout();
     const watcher = new ResizeObserver(() => {
       updateLayout();
+      resizePage();
       for (const page of root.querySelectorAll('.current-page,.facing-page')) fit(page);
     });
     watcher.observe(panel);
+    const pageSize = new ResizeObserver(resizePage);
+    pageSize.observe(root);
+    pageSize.observe(dom.contentMushafText);
     landscape.addEventListener('change', updateLayout);
     dom.btnReadingFull.addEventListener('click', () => {
       if (app.ui.isMobileView()) dom.btnFocusPage.click();
@@ -259,7 +302,7 @@ function createReading(app) {
       localStorage.setItem('quran_page_direction', direction);
       layout();
       if (current?.isConnected) {
-        if (horizontal()) {
+        if (paged()) {
           dom.mushafPanelBody.scrollTop = 0;
           prepare(current);
           const other = root.querySelector('.facing-page');
@@ -294,8 +337,8 @@ function createReading(app) {
         if (!horizontal() && !(delta > 0 ? atBottom : atTop)) return;
         app.mushaf.changeMushafPage(Math.sign(delta));
       } else if (state.currentMushafTab === 'text' && current?.isConnected) {
-        if (horizontal()) {
-          if (state.quranFontScale <= 100) goTo(step(Number(current.dataset.page), Math.sign(delta)));
+        if (paged()) {
+          if (fitHeight || state.quranFontScale <= 100) goTo(step(Number(current.dataset.page), Math.sign(delta)));
         } else if (delta > 0 ? atBottom : atTop) {
           const edge = delta > 0 ? dom.quranVersesContainer.lastElementChild : dom.quranVersesContainer.firstElementChild;
           if (edge?.dataset.page) goTo(step(Number(edge.dataset.page), Math.sign(delta)));
@@ -306,5 +349,5 @@ function createReading(app) {
       for (const retry of dom.quranVersesContainer.querySelectorAll('.font-retry')) colorPage(retry.parentElement);
     });
   }
-  return { init, rendered, header, reveal, prefetch, spread, updateFullButton };
+  return { init, rendered, header, reveal, prefetch, spread, setFitHeight, updateFullButton };
 }

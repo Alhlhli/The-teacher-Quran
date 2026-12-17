@@ -3478,7 +3478,8 @@ kbd {
   display: flex;
   gap: 2px;
   padding: 2px;
-  flex: 1 0 min(100%, 295px);
+  flex: 1 0 min(100%, 356px);
+  flex-wrap: wrap;
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 10px;
@@ -3517,6 +3518,12 @@ kbd {
   align-items: start;
 }
 .two-pages .mushaf-real-page { width: 100%; margin-bottom: 0; }
+.quran-verses-container.fit-height:not(.continuous-flow) {
+  width: var(--fit-width, 100%);
+  zoom: var(--fit-height, 1);
+  margin-inline: auto;
+}
+.fit-height .mushaf-real-page { margin-bottom: 0; width: 100%; }
 .two-pages .mushaf-page-badge-header { gap: 3px; }
 .two-pages .mushaf-page-badge-header span { gap: 2px; white-space: nowrap; }
 @container (max-width: 270px) {
