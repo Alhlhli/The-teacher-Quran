@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="qcf4-fonts.css?v=3.0.3">
   <link rel="stylesheet" href="tajweed-fonts.css?v=3.7.0">
   <link rel="stylesheet" href="ux-enhancements.css?v=3.7.2">
-  <link rel="stylesheet" href="tasmi.css?v=3.6.8">
+  <link rel="stylesheet" href="tasmi.css?v=3.7.4">
 </head>
 <body>
   <div id="appContainer" class="app-container" data-mobile-view="surahs">
@@ -532,6 +532,11 @@
                 <span class="tasmi-timer mtb-timer" id="lblMushafTasmiTimer">00:00</span>
               </div>
               <div class="mtb-row mtb-options" id="mtbOptions">
+                <div class="tasmi-level" id="mushafLevel">
+                  <span class="tasmi-level-label" id="mushafLevelLabel"></span>
+                  <div class="tasmi-mode-switch" role="group" aria-labelledby="mushafLevelLabel" aria-describedby="mushafLevelTip"></div>
+                  <span class="tasmi-stage-hint" aria-live="polite" id="mushafLevelTip"></span>
+                </div>
                 <label class="tasmi-check-label mtb-check" id="wrapMushafTasmiHide">
                   <input type="checkbox" id="chkMushafTasmiHide" checked>
                   <span id="lblMushafTasmiHide">🙈 إخفاء النص</span>
@@ -616,6 +621,11 @@
                 <button type="button" class="tasmi-mode-btn" id="btnV4Engine">تحليل V4</button>
               </div>
               <p class="tasmi-stage-hint" id="lblTasmiEngine"></p>
+              <div class="tasmi-level" id="tasmiLevel">
+                <span class="tasmi-level-label" id="tasmiLevelLabel"></span>
+                <div class="tasmi-mode-switch" role="group" aria-labelledby="tasmiLevelLabel" aria-describedby="tasmiLevelTip"></div>
+                <span class="tasmi-stage-hint" aria-live="polite" id="tasmiLevelTip"></span>
+              </div>
               <label class="tasmi-check-label" id="wrapQalqalah">
                 <input type="checkbox" id="chkQalqalah"><span id="lblQalqalah"></span>
               </label>
@@ -782,8 +792,7 @@
               <!-- إعدادات محرك التسميع والتخزين أوفلاين -->
               <details class="tasmi-details" id="tasmiOptionsDetails">
                 <summary id="lblTasmiOptionsSummary">⚙️ إعدادات محرك التسميع والتخزين بدون إنترنت</summary>
-                <div class="tasmi-options-grid">
-                  <div class="tasmi-field">
+                <div class="tasmi-field">
                     <label for="selTasmiTier" id="lblTasmiTier">محرك التسميع</label>
                     <select id="selTasmiTier" class="tasmi-select">
                       <option value="v4">TajweedFormer V4</option>
@@ -791,20 +800,6 @@
                       <option value="lite">خفيف وسريع (Lite ~25 MB)</option>
                       <option value="full">كامل وأعلى دقة (Full ~68 MB)</option>
                     </select>
-                  </div>
-                  <div class="tasmi-field">
-                    <label for="selTasmiConfirm" id="lblTasmiConfirm">توقيت تأكيد الخطأ:</label>
-                    <select id="selTasmiConfirm" class="tasmi-select">
-                      <option value="next-word">فور الكلمة التالية (أسرع)</option>
-                      <option value="delay">بعد 2.5 ثانية (يسمح بالتصحيح الذاتي)</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="tasmi-toggles-row" style="margin-top: 8px;">
-                  <label class="tasmi-check-label">
-                    <input type="checkbox" id="chkTasmiCountSelfCorr">
-                    <span id="lblTasmiCountSelfCorr">احتساب التصحيح الذاتي ضمن سجل التنبيهات</span>
-                  </label>
                 </div>
                 <div class="tasmi-controls-row" style="margin-top: 10px;">
                   <button type="button" class="tasmi-secondary-btn" id="btnTasmiPreload">📥 تحميل وتجهيز المحرك أوفلاين</button>
@@ -1054,7 +1049,7 @@
       <div class="modal-header">
         <div class="about-header-titles">
           <h3 class="modal-title" id="aboutTitle">المصحف المعلم</h3>
-          <span class="about-version" id="aboutVersion">الإصدار 3.7.3</span>
+          <span class="about-version" id="aboutVersion">الإصدار 3.7.4</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
@@ -1833,9 +1828,9 @@
   <script src="js/stats.js?v=3.6.6"></script>
   <script src="js/study.js?v=3.7.0"></script>
   <script src="js/sync.js?v=3.7.3"></script>
-  <script src="js/ui.js?v=3.7.3"></script>
+  <script src="js/ui.js?v=3.7.4"></script>
   <script src="app.js?v=3.7.0"></script>
-  <script src="tasmi.js?v=3.7.2"></script>
+  <script src="tasmi.js?v=3.7.4"></script>
   <script src="ux-enhancements.js?v=3.7.2"></script>
   <div id="tasmiEarlyAlert" role="status" aria-live="polite" hidden></div>
 </body>

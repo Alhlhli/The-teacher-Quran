@@ -149,7 +149,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.6.6'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.4'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;
@@ -227,20 +227,24 @@ export function ruleInput(table, key, ref) {
   return {input:{units:ref.units,words:ref.words,lengthening,geminate},sources};
 }
 
-export function flags(result,ref,ctx) {
+// The calibration's strict set is strict about evidence (fewest alerts).
+// Only sites have a third preset. Duration checks stop at balanced.
+export function flags(result,ref,ctx,level='normal') {
+  const duration = level==='medium' || level==='strict' ? 'balanced' : 'strict';
+  const preset = level==='strict' ? 'sensitive' : duration;
   const out=[];
   for(const site of result.sites) {
-    const cls=site.flagged.strict.site_class;
+    const cls=(site.flagged[preset] ?? site.flagged.strict).site_class;
     if(cls) out.push({cls,i:site.i,word:site.word+1,expected:site.window,alternative:site.classes[cls].alternative});
   }
   for(const [cls,items] of [['madd',result.madd.items],['gemination',result.gemination],['qalqalah',result.qalqalah]]) {
     for(const x of items) {
-      if (!x.flagged.strict) continue;
+      if (!x.flagged[duration]) continue;
       const source=ref.sources[cls][x.i];
       out.push({cls,i:x.i,word:result.path_word[x.i]+1,
         rule:x.aared_at_stop && source?.id!=='R189_AARED'?null:source,
         experimental:ctx[cls].status!=='validated',
-        scoring:x.scoring,count:x.count?.strict});
+        scoring:x.scoring,count:x.count?.[duration]});
     }
   }
   return out;
@@ -353,7 +357,7 @@ async function evaluate(heads, context, input, {from,to}, optIn) {
   } finally { worker.terminate(); }
 }
 
-export function take({passage,emit,heard,warsh,onEnded,experimentalQalqalah}) {
+export function take({passage,level,emit,heard,warsh,onEnded,experimentalQalqalah}) {
   const positions=[],meter=levels(),checked=[],completed=new Set();
   let finalDecode;
   const follow=index && track(index,passage,e=>{
@@ -413,7 +417,7 @@ export function take({passage,emit,heard,warsh,onEnded,experimentalQalqalah}) {
       catch(error){if(error.code==='incomplete_take')continue; throw error;}
       checked.push(key);
       const names=ids=>ids.map(id=>model.tokens.name(id)).join(' ') || '∅';
-      for (const flag of flags(result,ref,ctx)) {
+      for (const flag of flags(result,ref,ctx,level)) {
         const {cls,word,i}=flag;
         const warning={...flag,type:'checker',state:'confirmed',id:[key,i,cls].join('-'),
           location:{surah,ayah,word},errorClass:cls};

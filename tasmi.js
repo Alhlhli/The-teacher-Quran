@@ -97,7 +97,6 @@
       trackingOnly: "متابعة {0} دون تقييم. اقرأ آيات كاملة بحفص مع وقفة واضحة بين الآيات.",
       fast: "تنبيه سريع",
       v4: "تحليل V4",
-      fastTip: "تنبيه مبدئي أثناء القراءة يختفي عند التصحيح. تُسجّل التنبيهات المؤكدة فقط.",
       suspect: "راجع الآية {0}، الكلمة {1} · احتمال يحتاج تأكيدًا",
       confirmed: "راجع الآية {0}، الكلمة {1}",
       qalOpt: "تشغيل تنبيه القلقلة التجريبي غير المعتمد",
@@ -179,10 +178,10 @@
       tierAuto: 'تلقائي حسب الجهاز (موصى به)',
       tierLite: 'خفيف وسريع (Lite ~25 MB)',
       tierFull: 'كامل وأعلى دقة (Full ~68 MB)',
-      confirmLabel: 'توقيت تأكيد الخطأ:',
-      confirmNextWord: 'فور الكلمة التالية (أسرع)',
-      confirmDelay: 'بعد 2.5 ثانية (يسمح بالتصحيح الذاتي)',
-      countSelfCorr: 'احتساب التصحيح الذاتي ضمن سجل التنبيهات',
+      levelTitle: "درجة التسميع",
+      levelNames: ["عادي","متوسط","صارم"],
+      v4Levels: ["تنبيهات أقل تقتصر على المواضع ذات الدليل الأقوى.","حساسية أعلى لفروق النطق والمدّ. قد يزيد عدد التنبيهات.","أعلى حساسية لفروق الحروف والحركات. قد تظهر تنبيهات على قراءة سليمة."],
+      fastLevels: ["يمهلك ثانيتين ونصف للتصحيح قبل تأكيد التنبيه.","ينبّهك فور الاشتباه ويؤكد التنبيه مع الكلمة التالية. يحذف ما تصحّحه.","ينبّهك فور الاشتباه ويحتفظ في التقرير بما صحّحته بنفسك."],
       preloadBtn: '📥 تحميل وتجهيز المحرك أوفلاين',
       clearCacheBtn: '🗑 حذف ذاكرة {0}',
       cacheChecking: 'حالة التخزين: جاري الفحص…',
@@ -235,7 +234,6 @@
       trackingOnly: "Followed {0} without assessment. Pause between complete Hafs ayahs.",
       fast: "Quick alert",
       v4: "V4 analysis",
-      fastTip: "Live hints clear when resolved. Only confirmed alerts are counted.",
       suspect: "Check ayah {0}, word {1} · provisional",
       confirmed: "Review ayah {0}, word {1}",
       qalOpt: "Enable experimental qalqalah (unvalidated)",
@@ -317,10 +315,10 @@
       tierAuto: 'Auto (Recommended)',
       tierLite: 'Lite & Fast (~25 MB)',
       tierFull: 'Full & Highest Accuracy (~68 MB)',
-      confirmLabel: 'Mistake Confirmation:',
-      confirmNextWord: 'On next word (Faster)',
-      confirmDelay: 'After 2.5s delay (Allows self-correction)',
-      countSelfCorr: 'Keep self-corrected mistakes in log',
+      levelTitle: "Review level",
+      levelNames: ["Normal","Medium","Strict"],
+      v4Levels: ["Fewer alerts, limited to the strongest evidence.","More sensitive to pronunciation and lengthening. You may see more alerts.","Highest sensitivity to consonants and vowels. Correct reading may also be flagged."],
+      fastLevels: ["Allows 2.5 seconds for self-correction before confirming.","Warns immediately, confirms on the next word and clears corrected notes.","Warns immediately and keeps self-corrections in the report."],
       preloadBtn: '📥 Download Engine for Offline Use',
       clearCacheBtn: '🗑 Clear {0} Cache',
       cacheChecking: 'Cache status: checking…',
@@ -373,7 +371,6 @@
       trackingOnly: "Suivi de {0} sans évaluation. Faites une pause entre les versets complets en Hafs.",
       fast: "Alerte rapide",
       v4: "Analyse V4",
-      fastTip: "Les alertes provisoires disparaissent après correction. Seules les alertes confirmées comptent.",
       suspect: "Vérifiez le verset {0}, mot {1} · provisoire",
       confirmed: "Revoir le verset {0}, mot {1}",
       qalOpt: "Activer la qalqala expérimentale non validée",
@@ -455,10 +452,10 @@
       tierAuto: 'Automatique (Recommandé)',
       tierLite: 'Léger & rapide (~25 Mo)',
       tierFull: 'Complet & précis (~68 Mo)',
-      confirmLabel: 'Confirmation des erreurs :',
-      confirmNextWord: 'Au mot suivant (Plus rapide)',
-      confirmDelay: 'Après 2,5 s (Tolère l\'autocorrection)',
-      countSelfCorr: 'Conserver les erreurs corrigées soi-même',
+      levelTitle: "Niveau de contrôle",
+      levelNames: ["Normal","Moyen","Strict"],
+      v4Levels: ["Moins d’alertes, limitées aux indices les plus nets.","Plus sensible à la prononciation et aux allongements. Les alertes peuvent augmenter.","Sensibilité maximale aux consonnes et voyelles. Une lecture correcte peut aussi déclencher une alerte."],
+      fastLevels: ["Accorde 2,5 secondes pour se corriger avant confirmation.","Alerte immédiate, confirmation au mot suivant et retrait des erreurs corrigées.","Alerte immédiate et conservation des autocorrections dans le bilan."],
       preloadBtn: '📥 Télécharger pour usage hors-ligne',
       clearCacheBtn: '🗑 Vider le cache {0}',
       cacheChecking: 'Cache : vérification…',
@@ -512,6 +509,8 @@
     return Number.isFinite(n) ? Math.max(10, Math.min(100, Math.round(n / 5) * 5)) : 80;
   };
 
+  const levels = ['normal', 'medium', 'strict'];
+  const savedLevel = localStorage.getItem('quran_tasmi_level');
   const tasmiState = {
     mode: localStorage.getItem('quran_tasmi_mode') || 'memorization', // 'memorization' | 'free'
     surah: 1,
@@ -528,8 +527,7 @@
         (location.protocol==='https:' && document.querySelector('meta[name="quranlab-web-key"]') ? 'v4' : 'lite'),
     checkedAyahs: [],
     checked: false,
-    confirmMode: localStorage.getItem('quran_tasmi_confirm') || 'next-word',
-    countSelfCorrections: loadBool('quran_tasmi_self_corr', false),
+    level: levels.includes(savedLevel) ? savedLevel : null,
 
     // runtime
     tilawa: null,
@@ -685,8 +683,7 @@
       'lblTasmiAudioCheckSummary', 'btnTasmiCheckRecorded', 'lblTasmiPickFile',
       'inpTasmiAudioFile', 'lblTasmiFileHint', 'lblTasmiOptionsSummary',
       'btnFastEngine','btnV4Engine','tasmiEarlyAlert','chkQalqalah','wrapQalqalah','lblQalqalah',
-      'lblTasmiEngine', 'tasmiHeard', 'lblTasmiTier', 'selTasmiTier', 'lblTasmiConfirm', 'selTasmiConfirm',
-      'chkTasmiCountSelfCorr', 'lblTasmiCountSelfCorr',
+      'lblTasmiEngine', 'tasmiHeard', 'lblTasmiTier', 'selTasmiTier', 'tasmiLevel', 'mushafLevel',
       'btnTasmiPreload', 'btnTasmiClearCache', 'lblTasmiCacheStatus',
       'lblTasmiFooterNote', 'lblTasmiSurah', 'lblTasmiFrom', 'lblTasmiTo',
       'lblTasmiHideText', 'lblTasmiSyncMushaf', 'lblTasmiFreeHint', 'lblTasmiFreeSyncMushaf',
@@ -711,6 +708,43 @@
       'btnTasmiIslandStop', 'lblTasmiIslandStop'
     ];
     ids.forEach(id => { el[id] = document.getElementById(id); });
+  }
+
+  // Legacy Tilawa settings must never opt a V4 learner into a more sensitive preset.
+  function currentLevel() {
+    if (tasmiState.level) return tasmiState.level;
+    if (isV4()) return 'normal';
+    if (loadBool('quran_tasmi_self_corr', false)) return 'strict';
+    return localStorage.getItem('quran_tasmi_confirm') === 'next-word' ? 'medium' : 'normal';
+  }
+
+  function renderLevels() {
+    const level = currentLevel();
+    const names = tr('levelNames');
+    for (const box of [el.tasmiLevel, el.mushafLevel]) {
+      box.querySelector('.tasmi-level-label').textContent = tr('levelTitle');
+      box.querySelector('.tasmi-stage-hint').textContent = tr(isV4() ? 'v4Levels' : 'fastLevels')[levels.indexOf(level)];
+      const group = box.querySelector('[role="group"]');
+      for (const [i, value] of levels.entries()) {
+        let button = group.children[i];
+        if (!button) {
+          button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'tasmi-mode-btn';
+          button.dataset.level = value;
+          button.addEventListener('click', () => {
+            if (tasmiState.isStarting || tasmiState.isListening) return;
+            tasmiState.level = value;
+            localStorage.setItem('quran_tasmi_level', value);
+            renderLevels();
+          });
+          group.append(button);
+        }
+        button.textContent = names[i];
+        button.classList.toggle('active', value === level);
+        button.setAttribute('aria-pressed', String(value === level));
+      }
+    }
   }
 
   function applyLocalization() {
@@ -753,17 +787,10 @@
       button.classList.toggle('active',selected);
       button.setAttribute('aria-pressed',String(selected));
     }
-    el.lblTasmiEngine.textContent=engineName() + ' · ' + tr(isV4()?'v4Tip':'fastTip');
+    el.lblTasmiEngine.textContent=isV4() ? engineName() + ' · ' + tr('v4Tip') : engineName();
     el.wrapQalqalah.style.display=isV4()?'':'none';
     el.lblQalqalah.textContent=tr('qalOpt');
-    el.selTasmiConfirm.closest('.tasmi-field').style.display = isV4() ? 'none' : '';
-    el.chkTasmiCountSelfCorr.closest('.tasmi-toggles-row').style.display = isV4() ? 'none' : '';
-    el.lblTasmiConfirm.textContent = tr('confirmLabel');
-    if (el.selTasmiConfirm && el.selTasmiConfirm.options.length >= 2) {
-      el.selTasmiConfirm.options[0].textContent = tr('confirmNextWord');
-      el.selTasmiConfirm.options[1].textContent = tr('confirmDelay');
-    }
-    el.lblTasmiCountSelfCorr.textContent = tr('countSelfCorr');
+    renderLevels();
     el.btnTasmiPreload.textContent = tr('preloadBtn');
     el.btnTasmiClearCache.textContent = tr('clearCacheBtn');
     if (isV4()) el.lblTasmiFooterNote.textContent=tr('v4Privacy');
@@ -956,7 +983,7 @@
     if (el.btnTasmiModeFree) el.btnTasmiModeFree.disabled = busy;
     if (el.btnMushafTasmiModeMem) el.btnMushafTasmiModeMem.disabled = busy;
     if (el.btnMushafTasmiModeFree) el.btnMushafTasmiModeFree.disabled = busy;
-    for (const control of [el.btnFastEngine,el.btnV4Engine,el.chkQalqalah,el.selTasmiTier,el.btnTasmiClearCache,el.btnSettingsTasmiClear,
+    for (const control of [...document.querySelectorAll('.tasmi-level button'),el.btnFastEngine,el.btnV4Engine,el.chkQalqalah,el.selTasmiTier,el.btnTasmiClearCache,el.btnSettingsTasmiClear,
       el.btnTasmiCheckRecorded,el.inpTasmiAudioFile,el.btnTasmiPresetFull,el.btnTasmiPresetFromActive,
       el.btnTasmiPresetCurrentAyah,el.selTasmiSurah,el.inpTasmiFrom,el.inpTasmiTo]) {
       if(control) control.disabled=busy;
@@ -1078,7 +1105,7 @@
 
   const isV4=()=>tasmiState.tier==='v4';
   const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
-  const v4=()=>import('./js/tasmi-v4.js?v=3.6.6');
+  const v4=()=>import('./js/tasmi-v4.js?v=3.7.4');
   function showHeard(decoded) {
     const box=el.tasmiHeard;
     const tokens=decoded.tokens;
@@ -1150,15 +1177,15 @@
 
   function buildSessionPolicy() {
     return {
-      confirm: tasmiState.confirmMode === 'next-word'
+      confirm: currentLevel() !== 'normal'
         ? { after: 'next-word' }
         : { after: 'delay', ms: 2500 },
-      countSelfCorrections: tasmiState.countSelfCorrections
+      countSelfCorrections: currentLevel() === 'strict'
     };
   }
 
   function createSession(engine,passage,onEnded) {
-    if(isV4())return engine.take({passage,emit:handleEngineEvent,heard:showHeard,
+    if(isV4())return engine.take({passage,level:currentLevel(),emit:handleEngineEvent,heard:showHeard,
       warsh:bridge()?.getState().reciterId===9,onEnded,experimentalQalqalah:el.chkQalqalah.checked});
     const policy=buildSessionPolicy();
     const session=passage?engine.startMemorization(passage,policy):engine.startFreeRecitation(policy);
@@ -1490,6 +1517,7 @@
       return;
     }
     if(!['suspected','confirmed'].includes(e.state))return;
+    if (e.state==='suspected' && currentLevel()==='normal') return;
     box.dataset.id=String(e.id);
     box.dataset.confirmed=String(e.state==='confirmed');
     box.textContent=tr(e.state==='confirmed'?'confirmed':'suspect',e.location.ayah,e.location.word);
@@ -1549,7 +1577,7 @@
         applyMushafOverlay();
         renderMistakesList();
         updateLiveBanner();
-      } else if (e.state === 'resolved' && !tasmiState.countSelfCorrections) {
+      } else if (e.state === 'resolved' && currentLevel() !== 'strict') {
         if (tasmiState.mistakes.delete(e.id)) {
           if (tasmiState.stageAyahKey === `${e.location.surah}:${e.location.ayah}`) {
             const span = tasmiState.stageSpans[e.location.word - 1];
@@ -1716,6 +1744,7 @@
     if(isV4() && tasmiState.checkedAyahs.length) {
       summaryText+=' · '+tr('reviewed',tasmiState.checkedAyahs.join('، '));
     }
+    summaryText += ' · ' + tr('levelTitle') + ' ' + tr('levelNames')[levels.indexOf(currentLevel())];
     el.lblTasmiSummaryText.textContent = summaryText;
     el.tasmiSummaryCard.style.display = '';
     if (el.mushafTasmiResultBox && el.lblMushafTasmiResult) {
@@ -2408,11 +2437,7 @@
       el.selTasmiTier.value=tier;
       el.selTasmiTier.dispatchEvent(new Event('change'));
     };
-    el.btnFastEngine.addEventListener('click',()=>{
-      el.selTasmiConfirm.value='next-word';
-      el.selTasmiConfirm.dispatchEvent(new Event('change'));
-      selectEngine('lite');
-    });
+    el.btnFastEngine.addEventListener('click',()=>selectEngine('lite'));
     el.btnV4Engine.addEventListener('click',()=>selectEngine('v4'));
     el.selTasmiTier.value = tasmiState.tier;
     el.selTasmiTier.addEventListener('change', (e) => {
@@ -2423,18 +2448,6 @@
       showError(null);
       applyLocalization();
       if(isV4()) void warmV4();
-    });
-
-    el.selTasmiConfirm.value = tasmiState.confirmMode;
-    el.selTasmiConfirm.addEventListener('change', (e) => {
-      tasmiState.confirmMode = e.target.value;
-      localStorage.setItem('quran_tasmi_confirm', tasmiState.confirmMode);
-    });
-
-    el.chkTasmiCountSelfCorr.checked = tasmiState.countSelfCorrections;
-    el.chkTasmiCountSelfCorr.addEventListener('change', (e) => {
-      tasmiState.countSelfCorrections = e.target.checked;
-      localStorage.setItem('quran_tasmi_self_corr', String(tasmiState.countSelfCorrections));
     });
 
     el.btnTasmiCheckRecorded.addEventListener('click', () => {
