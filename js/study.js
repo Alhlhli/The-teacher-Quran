@@ -151,10 +151,22 @@ function createStudy(app) {
     return encyclopediaScriptsPromise;
   }
 
+  function encyclopediaText(value) {
+    return String(value || '').replace(/(?:\\r)?\\n/g, '\n');
+  }
+
+  function formatKeyValues(items) {
+    if (!Array.isArray(items) || items.length === 0) return '';
+    return items
+      .filter(it => it && (it.key || it.value))
+      .map(it => `<p><strong class="custom_strong">${it.key || ''}</strong> ${encyclopediaText(it.value).replace(/\r?\n/g, '<br>')}</p>`)
+      .join('');
+  }
+
   function splitBrToParagraphs(text) {
     if (!text) return '';
     return String(text)
-      .split(/<br\s*\/?>(?:\r?\n)?/i)
+      .split(/<br\s*\/?>(?:\r?\n)?|(?:\\r)?\\n/i)
       .map(part => part.trim())
       .filter(part => part.length > 0)
       .map(part => `<p>${part}</p>`)
@@ -170,14 +182,6 @@ function createStudy(app) {
       sub.className = 'encyclopedia-subtitle';
       sub.textContent = cs.title;
       container.appendChild(sub);
-    }
-
-    function formatKeyValues(items) {
-      if (!Array.isArray(items) || items.length === 0) return '';
-      return items
-        .filter(it => it && (it.key || it.value))
-        .map(it => `<p><strong class="custom_strong">${it.key || ''}</strong> ${(it.value || '').replace(/\n/g, '<br>')}</p>`)
-        .join('');
     }
 
     const sections = [
@@ -199,7 +203,7 @@ function createStudy(app) {
       wrap.appendChild(h);
       const body = document.createElement('div');
       body.className = 'encyclopedia-section-body';
-      body.innerHTML = sec.html;
+      body.innerHTML = encyclopediaText(sec.html);
       wrap.appendChild(body);
       container.appendChild(wrap);
     });
@@ -268,14 +272,6 @@ function createStudy(app) {
     const cs = (window.CHAPTER_STUDIES || []).find(e => e.chapter_id === surah.number) || {};
     const am = (window.ALMATNY_SOURA || []).find(e => e.chapter_id === surah.number) || {};
 
-    const formatKeyValues = (items) => {
-      if (!Array.isArray(items) || items.length === 0) return '';
-      return items
-        .filter(it => it && (it.key || it.value))
-        .map(it => `<p><strong class="custom_strong">${it.key || ''}</strong> ${(it.value || '').replace(/\n/g, '<br>')}</p>`)
-        .join('');
-    };
-
     const topics = (surah.topics || '').split(/[؛;.]/).map(s => s.trim()).filter(s => s.length > 3);
     const mindmapHtml = topics.length > 0
       ? topics.map((t, i) => `<div class="print-topic-item"><strong>المحور ${i + 1}:</strong> ${t}</div>`).join('')
@@ -297,7 +293,7 @@ function createStudy(app) {
       .map(s => `
         <section class="print-sec">
           <h3 class="print-sec-title">${s.title}</h3>
-          <div class="print-sec-body">${s.html}</div>
+          <div class="print-sec-body">${encyclopediaText(s.html)}</div>
         </section>
       `).join('');
 

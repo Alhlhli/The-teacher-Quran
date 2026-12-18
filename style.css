@@ -1338,6 +1338,14 @@ html, body {
   cursor: pointer;
 }
 
+#contentMushafText, #mushafImageWrapper { touch-action: pan-y pinch-zoom; }
+
+.settings-version {
+  margin-inline-end: auto;
+  color: var(--text-secondary);
+  align-self: center;
+}
+
 .mushaf-panel-body {
   flex: 1;
   overflow-y: auto;
@@ -2181,6 +2189,9 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   padding-inline: 6px;
   text-overflow: ellipsis;
 }
+#selPlayerReciter.reciter-no-audio { color: var(--text-secondary); opacity: .68; }
+#selPlayerReciter option { color: var(--text-primary); }
+#selPlayerReciter option:disabled { color: var(--text-secondary); }
 #selPlayerReciter:focus-visible { outline: 2px solid var(--accent-gold); }
 
 .player-buttons-box {

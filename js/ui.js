@@ -350,6 +350,8 @@ function createUi(app) {
     if (dom.btnQuickFollow) dom.btnQuickFollow.textContent = tr('🎯 تتبع التلاوة', '🎯 Follow Audio', '🎯 Suivre l’audio');
 
     // Modals & Settings Localization
+    const version = document.getElementById('aboutVersion').dataset.version;
+    const versionText = ['الإصدار ' + version, 'Version ' + version, 'Version ' + version];
     const modalMap = {
       statsTitle: ['📊 إحصائيات الاستماع والإنجاز', '📊 Listening Statistics & Progress', '📊 Statistiques d’écoute et progrès'],
       btnResetStats: ['تصفير الإحصائيات', 'Reset Statistics', 'Réinitialiser les statistiques'],
@@ -371,7 +373,8 @@ function createUi(app) {
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
       aboutTitle: ['المصحف المعلم', 'Teacher Quran', 'Le Coran Enseignant'],
       welcomeSummary: ['دليل البدء والتثبيت والعمل دون اتصال', 'Start, install & use offline', 'Démarrage, installation et mode hors ligne'],
-      aboutVersion: ['الإصدار 3.8.0', 'Version 3.8.0', 'Version 3.8.0'],
+      aboutVersion: versionText,
+      settingsVersion: versionText,
       aboutDesc: [
         'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط مصحف المدينة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
         'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete Madinah Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',

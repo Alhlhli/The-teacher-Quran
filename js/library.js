@@ -19,6 +19,7 @@ function createLibrary(app) {
   function syncRecitersAvailabilityBadges() {
     const surahNum = state.viewSurahNumber;
     const playing = state.currentSurahNumber || surahNum;
+    dom.selPlayerReciter.classList.toggle('reciter-no-audio', Boolean(playing && !isReciterSurahAvailable(state.reciterId, playing)));
     for (const option of dom.selPlayerReciter.options) {
       option.disabled = Boolean(playing && !isReciterSurahAvailable(Number(option.value), playing));
     }

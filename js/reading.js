@@ -320,28 +320,42 @@ function createReading(app) {
         layout();
       });
     }
-    let start, atTop, atBottom;
+    let gesture;
     panel.addEventListener('touchstart', event => {
-      atTop = panel.scrollTop <= 1;
-      atBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight <= 2;
-      start = event.touches.length === 1 && !event.target.closest('input,select,button') ? event.touches[0] : null;
+      const [touch] = event.touches;
+      const area = event.target === panel || event.target.closest('#contentMushafText, #mushafImageWrapper');
+      gesture = event.touches.length === 1 && area && !event.target.closest('input,select,button,a')
+        ? {
+          touch,
+          tab: state.currentMushafTab,
+          atTop: panel.scrollTop <= 1,
+          atBottom: panel.scrollHeight - panel.scrollTop - panel.clientHeight <= 2
+        }
+        : null;
     }, {passive:true});
+    panel.addEventListener('touchcancel', () => { gesture = null; }, {passive:true});
     panel.addEventListener('touchend', event => {
-      if (!start || event.touches.length) return;
-      const x = event.changedTouches[0].clientX - start.clientX;
-      const y = event.changedTouches[0].clientY - start.clientY;
-      start = null;
-      const delta = horizontal() ? x : -y;
-      if (Math.abs(delta) < Math.max(55, 1.5 * Math.abs(horizontal() ? y : x))) return;
-      if (state.currentMushafTab === 'image' && state.mushafZoom <= 100) {
-        if (!horizontal() && !(delta > 0 ? atBottom : atTop)) return;
-        app.mushaf.changeMushafPage(Math.sign(delta));
-      } else if (state.currentMushafTab === 'text' && current?.isConnected) {
-        if (paged()) {
-          if (fitHeight || state.quranFontScale <= 100) goTo(step(Number(current.dataset.page), Math.sign(delta)));
-        } else if (delta > 0 ? atBottom : atTop) {
-          const edge = delta > 0 ? dom.quranVersesContainer.lastElementChild : dom.quranVersesContainer.firstElementChild;
-          if (edge?.dataset.page) goTo(step(Number(edge.dataset.page), Math.sign(delta)));
+      const start = gesture;
+      gesture = null;
+      if (!start || event.touches.length || start.tab !== state.currentMushafTab) return;
+      const end = [...event.changedTouches].find(touch => touch.identifier === start.touch.identifier);
+      if (!end) return;
+      const x = end.clientX - start.touch.clientX;
+      const y = end.clientY - start.touch.clientY;
+      const sideways = Math.abs(x) >= Math.max(55, 1.5 * Math.abs(y));
+      const vertical = !horizontal() && Math.abs(y) >= Math.max(55, 1.5 * Math.abs(x));
+      if (!sideways && !vertical) return;
+      const delta = Math.sign(sideways ? x : -y);
+      const atEdge = delta > 0 ? start.atBottom : start.atTop;
+      if (start.tab === 'image') {
+        if (state.mushafZoom <= 100 && (sideways || atEdge)) app.mushaf.changeMushafPage(delta);
+      } else if (start.tab === 'text') {
+        if (sideways || paged()) {
+          const page = visiblePage();
+          if (page?.isConnected) goTo(step(Number(page.dataset.page), delta));
+        } else if (atEdge) {
+          const edge = delta > 0 ? root.lastElementChild : root.firstElementChild;
+          if (edge?.dataset.page) goTo(step(Number(edge.dataset.page), delta));
         }
       }
     }, {passive:true});
