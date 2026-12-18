@@ -98,8 +98,10 @@ function createEvents(app) {
     dom.selQuranFontFamily.addEventListener('change', (e) => app.mushaf.applyQuranFontFamily(e.target.value));
 
     // تفاصيل ألوان التجويد (فتح/إغلاق بنظام الشبكة المتجاوبة)
+    document.getElementById('btnTajweedLegend').addEventListener('click', app.mushaf.toggleTajweedLegend);
     if (dom.btnTajweedDetails) {
       dom.btnTajweedDetails.addEventListener('click', () => {
+        app.mushaf.keepTajweedLegendOpen();
         const expanded = dom.tajweedLegend.classList.toggle('expanded');
         if (dom.tajweedLegendDetails) {
           dom.tajweedLegendDetails.style.display = expanded ? 'grid' : 'none';

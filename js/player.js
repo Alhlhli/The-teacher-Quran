@@ -632,7 +632,7 @@ function createPlayer(app) {
       const name = app.ui.getSurahName(surah);
       dom.lblNowPlayingSurah.replaceChildren(
         state.lang === 'ar' ? app.ui.surahTitle(surah.number, name) : name,
-        ` (${surah.ayahs} ${app.ui.t('ayahs')})`
+        ` (${app.ui.formatAyahCount(surah.ayahs)})`
       );
     } else {
       dom.lblNowPlayingSurah.textContent = app.ui.t('surahDefaultTitle');

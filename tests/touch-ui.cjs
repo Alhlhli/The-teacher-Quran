@@ -51,9 +51,26 @@ async function run(base){
     await page.locator('#encyclopediaPrintRoot .print-sec-body').filter({hasText:/قبل\s*بعد/}).waitFor();
     await page.evaluate(()=>document.querySelector('.reciter-card[data-id="1"]').click());
     assert.equal(await page.locator('#selPlayerReciter').evaluate(e=>e.classList.contains('reciter-no-audio')),false);
+    await page.emulateMedia({media:'screen'});
+    const cardCount = n => page.locator('.surah-card[data-number="' + n + '"]').getAttribute('aria-label');
+    assert.match(await cardCount(77), /50 آية$/);
+    assert.match(await cardCount(108), /3 آيات$/);
+    await tap('tabMushafText');
+    await page.evaluate(() => QuranTeacherBridge.setQuranFontFamily('tajweed'));
+    const legend = page.locator('#tajweedLegend');
+    const legendToggle = page.locator('#btnTajweedLegend');
+    assert.equal(await legend.isVisible(), true);
+    await legend.waitFor({state:'hidden',timeout:4500});
+    assert.equal(await legendToggle.getAttribute('aria-expanded'),'false');
+    await legendToggle.click();
+    assert.equal(await legend.isVisible(), true);
+    await legendToggle.click();
+    assert.equal(await legend.isVisible(), false);
+    await page.evaluate(() => QuranTeacherBridge.setQuranFontFamily('qcf4'));
+    assert.equal(await legendToggle.isVisible(), false);
     assert.deepEqual(failures,[]);
-    console.log('Touch turns in both directions on text and images, settings version, faded reciter name and encyclopedia print passed');
+    console.log('Touch turns in both directions on text and images, settings version, faded reciter name, encyclopedia print, Arabic counts and timed legend passed');
   }finally{await browser.close();}
 }
-if(process.argv[2])run(process.argv[2]).catch(e=>{console.error(e.message);process.exitCode=1});
-else server.listen(0,'127.0.0.1',()=>run('http://localhost:'+server.address().port+'/').catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>server.close()));
+if(process.argv[2])run(process.argv[2]).catch(e=>{console.error(e);process.exitCode=1});
+else server.listen(0,'127.0.0.1',()=>run('http://localhost:'+server.address().port+'/').catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close()));

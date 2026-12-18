@@ -33,7 +33,6 @@ function createUi(app) {
       searchPlaceholder: 'اسم السورة أو رقمها...',
       surahDefaultTitle: 'اختر سورة للبدء',
       reciterBy: 'بصوت: {0}',
-      ayahs: 'آيات',
       nowPlaying: 'جاري الاستماع الآن',
       readyStatus: 'جاهز للاستماع والتدبر',
       infoStatus: '114 سورة • القرآن الكريم كاملاً',
@@ -83,7 +82,6 @@ function createUi(app) {
       searchPlaceholder: 'Surah name or number...',
       surahDefaultTitle: 'Select a surah to begin',
       reciterBy: 'Reciter: {0}',
-      ayahs: 'Verses',
       nowPlaying: 'Now Playing',
       readyStatus: 'Ready for listening & memorization',
       infoStatus: '114 Surahs • Full Noble Quran',
@@ -133,7 +131,6 @@ function createUi(app) {
       searchPlaceholder: 'Nom ou numéro...',
       surahDefaultTitle: 'Sélectionnez une sourate',
       reciterBy: 'Récitateur : {0}',
-      ayahs: 'Versets',
       nowPlaying: 'En cours de lecture',
       readyStatus: 'Prêt pour l\'écoute et la mémorisation',
       infoStatus: '114 Sourates • Coran complet',
@@ -221,6 +218,14 @@ function createUi(app) {
     calligraphy.textContent = glyph;
     title.append(text, calligraphy);
     return title;
+  }
+
+  function formatAyahCount(count) {
+    if (state.lang === 'en') return count + (count === 1 ? ' verse' : ' verses');
+    if (state.lang === 'fr') return count + (count <= 1 ? ' verset' : ' versets');
+    if (count === 2) return 'آيتان';
+    const lastTwo = count % 100;
+    return count + (lastTwo >= 3 && lastTwo <= 10 ? ' آيات' : ' آية');
   }
 
   function getSurahName(surah) {
@@ -371,6 +376,7 @@ function createUi(app) {
       scHelp: ['عرض نافذة الاختصارات', 'Show Shortcuts Dialog', 'Afficher les raccourcis'],
       scClose: ['إغلاق النوافذ المنبثقة وعارض المصحف', 'Close Modals / Mushaf Viewer', 'Fermer les fenêtres et le Mushaf'],
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
+      btnTajweedLegend: ['رموز التجويد', 'Tajweed colors', 'Couleurs du tajwid'],
       aboutTitle: ['المصحف المعلم', 'Teacher Quran', 'Le Coran Enseignant'],
       welcomeSummary: ['دليل البدء والتثبيت والعمل دون اتصال', 'Start, install & use offline', 'Démarrage, installation et mode hors ligne'],
       aboutVersion: versionText,
@@ -768,7 +774,7 @@ function createUi(app) {
   return {
     applyTheme, applyUiSize, applyDarkImages, applyReadingAppearancePrefs, applyLanguage,
     isMobileView, switchMobileView, updateStatus, t, getReciterDisplayName,
-    updateDownloadButtonsLabels, getSurahName, surahTitle, openModal, closeAllDropdowns, closeModal,
+    updateDownloadButtonsLabels, getSurahName, surahTitle, formatAyahCount, openModal, closeAllDropdowns, closeModal,
     cycleTheme, closeAllModals, cycleLanguage, initUxEnhancements
   };
 }

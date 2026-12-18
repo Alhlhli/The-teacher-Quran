@@ -377,7 +377,7 @@ function createLibrary(app) {
       card.setAttribute('data-number', surah.number);
       card.setAttribute('tabindex', '0');
       card.setAttribute('role', 'button');
-      card.setAttribute('aria-label', `${app.ui.getSurahName(surah)}, ${surah.ayahs} ${app.ui.t('ayahs')}`);
+      card.setAttribute('aria-label', `${app.ui.getSurahName(surah)}, ${app.ui.formatAyahCount(surah.ayahs)}`);
       if (!isAvail) {
         card.title = state.lang === 'ar' ? 'للقراءة والتسميع، لا يتوفر تسجيل تعليمي كامل لهذا القارئ' : 'No complete teaching recording for this reciter';
       }
@@ -435,7 +435,7 @@ function createLibrary(app) {
       if (isPlaying) {
         ayahLabel.textContent = `▶ ${app.ui.t('nowPlaying')}`;
       } else if (state.showCardAyahs) {
-        ayahLabel.textContent = `${surah.ayahs} ${app.ui.t('ayahs')}`;
+        ayahLabel.textContent = `${app.ui.formatAyahCount(surah.ayahs)}`;
       }
       if (ayahLabel.textContent) infoRow.appendChild(ayahLabel);
 

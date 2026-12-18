@@ -8,6 +8,35 @@ function createMushaf(app) {
   // ==========================================
   // MUSHAF VIEWER (IMAGE / TEXT / INFO / TAFSIR / MINDMAP)
   // ==========================================
+  let legendActive = false;
+  let legendTimer;
+
+  function setTajweedLegend(open, preview = false) {
+    clearTimeout(legendTimer);
+    dom.tajweedLegend.hidden = !open;
+    const toggle = document.getElementById('btnTajweedLegend');
+    toggle.setAttribute('aria-expanded', String(open));
+    if (!open) {
+      dom.tajweedLegend.classList.remove('expanded');
+      dom.tajweedLegendDetails.style.display = 'none';
+      dom.btnTajweedDetails.setAttribute('aria-expanded', 'false');
+      dom.btnTajweedDetails.textContent = 'تفاصيل ⌄';
+    }
+    if (open && preview) legendTimer = setTimeout(() => setTajweedLegend(false), 3000);
+  }
+
+  function syncTajweedLegend() {
+    const active = state.currentMushafTab === 'text' && state.quranFont === 'tajweed';
+    if (active === legendActive) return;
+    legendActive = active;
+    document.getElementById('btnTajweedLegend').hidden = !active;
+    setTajweedLegend(active, active);
+  }
+
+  function toggleTajweedLegend() {
+    if (legendActive) setTajweedLegend(dom.tajweedLegend.hidden);
+  }
+
   function switchMushafTab(tabName) {
     if (!MUSHAF_TABS.includes(tabName)) return;
     state.currentMushafTab = tabName;
@@ -32,6 +61,7 @@ function createMushaf(app) {
     dom.mushafSubBar.style.display = (isImage || isText) ? 'flex' : 'none';
     dom.mushafPageControls.style.display = isImage ? 'flex' : 'none';
     dom.mushafFontControls.style.display = isText ? 'flex' : 'none';
+    syncTajweedLegend();
     updateQuickNav();
 
     if (isImage && state.viewSurahNumber) {
@@ -136,9 +166,6 @@ function createMushaf(app) {
     dom.lblTextSurahTitle.style.display = 'none';
     dom.lblBasmala.style.display = 'none';
     // تلميحات ألوان التجويد تظهر فقط مع خط التجويد
-    if (dom.tajweedLegend) {
-      dom.tajweedLegend.style.display = (state.quranFont === 'tajweed') ? '' : 'none';
-    }
 
     container.style.fontFamily = QURAN_FONTS[state.quranFont];
     container.setAttribute('aria-busy', 'true');
@@ -365,7 +392,6 @@ function createMushaf(app) {
     delete dom.quranVersesContainer.dataset.qcfPages;
     dom.quranVersesContainer.dataset.refSurah = String(surahNumber);
     dom.quranVersesContainer.innerHTML = '';
-    if (dom.tajweedLegend) dom.tajweedLegend.style.display = 'none';
     dom.lblTextSurahTitle.style.display = 'block';
     dom.lblBasmala.style.display = (surahNumber === 1 || surahNumber === 9) ? 'none' : 'block';
     dom.lblTextSurahTitle.replaceChildren(app.ui.surahTitle(surahNumber, titleText || `سورة ${surahNumber}`));
@@ -507,6 +533,7 @@ function createMushaf(app) {
     const selectedFont = QURAN_FONTS[fontKey] || QURAN_FONTS.qcf4;
     state.quranFont = QURAN_FONTS[fontKey] ? fontKey : 'qcf4';
     localStorage.setItem('quran_font_family', state.quranFont);
+    syncTajweedLegend();
 
     dom.quranVersesContainer.style.fontFamily = selectedFont;
     document.documentElement.style.setProperty('--font-quran', selectedFont);
@@ -908,6 +935,7 @@ function createMushaf(app) {
     getQcfEnd: key => currentVerses.get(key)?.end || null,
     highlightActiveVerseAndWord, setFollowPlayback, scrollIntoPanel, openVerseInTab,
     toggleMushafMaximize, changeMushafPage, loadMushafPageImage, adjustQuranFontScale,
-    stepVerse, resumeFollowPlayback, ensureText, updateQuickNav
+    stepVerse, resumeFollowPlayback, ensureText, updateQuickNav, toggleTajweedLegend,
+    keepTajweedLegendOpen: () => clearTimeout(legendTimer)
   };
 }
