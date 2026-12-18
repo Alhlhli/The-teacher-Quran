@@ -96,6 +96,17 @@ function findStart(index, tail) {
 
 // Navigation only. A mismatch holds the last position; it is never an
 // error verdict. Retrying the pending word needs no microphone restart.
+// Compare settled sounds for locating a word. The assessment engine does
+// not use this comparison. Allow one changed sound while keeping a clear ending.
+function nearWordEnd(heard, reference) {
+  if (heard.length<4 || reference.length<5 || heard.slice(-2)!==reference.slice(-2)) return false;
+  let first=0;
+  while (first<heard.length && heard[first]===reference[first]) first++;
+  const a=heard.slice(first), b=reference.slice(first);
+  return a===b || (a.length===b.length ? a.slice(1)===b.slice(1) :
+    a.length>b.length ? a.slice(1)===b : a===b.slice(1));
+}
+
 export function track(index, passage, emit, mark, level) {
   const [start, end] = index.range(passage);
   let next = passage ? index.at(start) : null;
@@ -103,10 +114,46 @@ export function track(index, passage, emit, mark, level) {
   // Navigation only. The decoder can join words without emitting word bars.
   // Look ahead only from a known boundary, never from a suffix of a mismatch.
   const sounds = w => index.text.slice(w.start,w.end);
-  let alternatives = [], recovery = [], tail = '', tailLimit = 0;
+  let alternatives = [], recovery = [], anchors = [], tail = '', tailLimit = 0;
+  let lastSoundEnd, lastSoundToken;
+  function lock(at, untracked, tokenEnd=processed) {
+    const word=index.words[at];
+    next=at+1;
+    pending=prefix='';
+    lookAhead();
+    matched=true;
+    lastState='locked';
+    mark?.(word,word.end,tokenEnd,untracked);
+    emit({type:'position',state:'locked',observed:[{word}],untracked});
+  }
+  function resume(atBoundary) {
+    const exact=recovery.filter(pair=>tail.endsWith(pair.text));
+    if (exact.length===1) {
+      lock(exact[0].i+1,index.words.slice(next,exact[0].i),lastSoundToken);
+      return;
+    }
+    const candidates=anchors.filter(({text,competing})=>{
+      if (!atBoundary) {
+        // Joining can elide the onset. Require all remaining sounds and a
+        // distinctive suffix before moving the cursor in a live chunk.
+        const suffix=text.slice(1);
+        return (tail.endsWith(text) || (suffix.length>=5 && tail.endsWith(suffix))) &&
+          !competing.some(other=>other.includes(suffix));
+      }
+      return [text.length-1,text.length,text.length+1].some(size=>{
+        const heard=tail.slice(-size);
+        return nearWordEnd(heard,text) &&
+          !competing.some(other=>other===heard || nearWordEnd(heard,other));
+      });
+    });
+    if (candidates.length!==1) return;
+    const [{i}]=candidates;
+    lock(i,index.words.slice(next,i),lastSoundToken);
+  }
   function lookAhead() {
     alternatives = [];
     recovery = [];
+    anchors = [];
     tail = '';
     tailLimit = 0;
     const expected = index.words[next];
@@ -117,6 +164,7 @@ export function track(index, passage, emit, mark, level) {
       if (!w || w.end>end || w.surah!==expected.surah || w.ayah!==expected.ayah) break;
       const text = sounds(w);
       const following = index.words[i+1];
+      if (text.length>=5) anchors.push({i,text,competing:[]});
       if (following?.ayah===w.ayah && following.surah===w.surah && following.end<=end) {
         recovery.push({i,text:text+sounds(following)});
       }
@@ -137,7 +185,15 @@ export function track(index, passage, emit, mark, level) {
       }
       return true;
     });
-    tailLimit = Math.max(0,...recovery.map(pair=>pair.text.length));
+    for (const anchor of anchors) {
+      for (let i=Math.max(0,next-1); i<=next+2; i++) {
+        const other=index.words[i];
+        if (i!==anchor.i && other?.surah===expected.surah && other.ayah===expected.ayah) {
+          anchor.competing.push(sounds(other));
+        }
+      }
+    }
+    tailLimit=Math.max(0,...recovery.map(pair=>pair.text.length),...anchors.map(a=>a.text.length+1));
   }
   lookAhead();
   function wait(state) {
@@ -148,15 +204,19 @@ export function track(index, passage, emit, mark, level) {
     const n = decoded.isFinal ? decoded.tokens.length : decoded.settled;
     if (!n || n < processed) return false;
     while (processed < n) {
-      const {id} = decoded.tokens[processed++];
+      const {id,firstMs,lastMs} = decoded.tokens[processed++];
       const sound = phone(id, index.tokens);
       if (!sound) {
+        if (id===index.tokens.wordBar && tail) resume(true);
         if (level==='medium' && lastState==='lost' && id===index.tokens.wordBar) {
           pending = prefix = '';
           lookAhead();
         }
         continue;
       }
+      if (tail && firstMs-lastSoundEnd>=240) resume(true);
+      lastSoundEnd=lastMs;
+      lastSoundToken=processed;
       let untracked;
       matched = false;
       if (next == null) {
@@ -186,25 +246,15 @@ export function track(index, passage, emit, mark, level) {
             untracked = index.words.slice(next,candidate);
             next = candidate;
           } else {
-            const matches=recovery.filter(pair=>tail.endsWith(pair.text));
-            if (matches.length!==1) {
-              if (!alternatives.length && !target.startsWith(pending)) wait('lost');
-              continue;
-            }
-            const [{i}]=matches;
-            untracked = index.words.slice(next,i);
-            next = i+1;
+            resume(false);
+            if (!matched && !alternatives.length && !target.startsWith(pending)) wait('lost');
+            continue;
           }
         }
       }
-      const word = index.words[next++];
-      pending = prefix = '';
-      lookAhead();
-      matched = true;
-      lastState = 'locked';
-      mark?.(word,word.end,processed,untracked);
-      emit({type:'position',state:'locked',observed:[{word}],untracked});
+      lock(next,untracked);
     }
+    if (decoded.isFinal && tail) resume(true);
     return matched;
   };
 }
@@ -215,7 +265,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.6'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.7'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;

@@ -1057,7 +1057,7 @@
 
   const isV4=()=>tasmiState.tier==='v4';
   const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
-  const v4=()=>import('./js/tasmi-v4.js?v=3.7.6');
+  const v4=()=>import('./js/tasmi-v4.js?v=3.7.7');
   function showHeard(decoded) {
     const box=el.tasmiHeard;
     const tokens=decoded.tokens;
@@ -1114,7 +1114,7 @@
         await engine.prepare(SURAH_AYAH_COUNTS,signal,onProgress);
         return engine;
       }
-      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.7.6')]);
+      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.7.7')]);
       tasmiState.followTilawa=tracker.followTilawa;
       const instance=await web.createTilawa({tier:requestedTier,providers:['wasm'],signal,onProgress});
       tasmiState.tilawa=instance;

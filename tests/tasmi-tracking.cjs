@@ -86,6 +86,22 @@ async function run(){
     assert.deepEqual(log.filter(e=>e.state==='locked').map(e=>e.observed[0].word.word),locked);
     assert.deepEqual(log.flatMap(e=>(e.untracked||[]).map(w=>w.word)),locked.length===2?[2]:[]);
   }
+  // The live decoder can insert unclear sounds before the last word or
+  // change a phone at the join. Only a distinctive anchor can resume.
+  const joinedRef=await smallModel([[2,3],[4,5],[6,7,8,9,10],[11,12,13,14,15]]);
+  for (const [level,spoken,expected] of [
+    ['medium',[2,3,20,11,12,13,14,15],[2,3]],
+    ['medium',[2,3,20,12,13,14,15],[2,3]],
+    ['medium',[2,3,20,12,13,14,21],[]],
+    ['strict',[2,3,20,11,12,13,14,15],[]]
+  ]){
+    const log=[], tokens=spoken.map(id=>({id}));
+    const follow=track(joinedRef,{surah:1,fromAyah:1,toAyah:1},e=>log.push(e),null,level);
+    follow({tokens,settled:tokens.length});
+    follow({tokens,isFinal:true});
+    assert.deepEqual(log.flatMap(e=>(e.untracked||[]).map(w=>w.word)),expected);
+    assert.ok(log.every(e=>e.type==='position'));
+  }
   const fastEvents=[];
   const fast=followTilawa({surah:84,fromAyah:6,toSurah:114,toAyah:6},()=>4,()=>25,
     e=>{if(e.type==='position')fastEvents.push(e.observed[0]?.word.word??e.state)});

@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {server}=require('./server.cjs');
 const {fixtures,check}=require('./tasmi-feedback.cjs');
-const sdkPath='./js/tasmi-v4.js?v=3.7.6';
+const sdkPath='./js/tasmi-v4.js?v=3.7.7';
 
 async function run(){
   const browser=await chromium.launchPersistentContext(process.env.TASMI_TEST_PROFILE||'',{channel:'chrome',headless:true,permissions:['microphone'],args:['--use-fake-device-for-media-stream']});
