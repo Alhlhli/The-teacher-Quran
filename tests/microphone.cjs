@@ -16,6 +16,12 @@ async function run() {
       if (url.startsWith(origin + '/') || (!assetsReady && url.startsWith('https://tilawa.dev/v3/'))) return route.continue();
       return route.abort();
     });
+    // Count real verifier calls without changing the model outputs.
+    await context.route('**/runtime/word-verifier.js',async route=>{
+      const response=await route.fetch();
+      const body=(await response.text()).replace(/async verifyWord\([^)]*\)\s*\{/, '$& globalThis.v5Calls=(globalThis.v5Calls||0)+1;');
+      await route.fulfill({response,body});
+    });
     const page = await context.newPage();
     page.on('response', r=>{if(r.url().includes('tilawa.dev')) console.log(r.status(),new URL(r.url()).pathname)});
     page.on('pageerror',e=>console.log('page error', e.message));
@@ -71,7 +77,7 @@ async function run() {
       const tilawa = await createTilawa({telemetry:false,tier:'lite',providers:['wasm']});
       const ctx = new OfflineAudioContext(1,16000,16000);
       const audio = await ctx.decodeAudioData(await (await fetch('sound/minshawi/001.mp3')).arrayBuffer());
-      const session = tilawa.startMemorization({surah:1,fromAyah:1,toAyah:7});
+      const session = tilawa.startMemorization({surah:1,fromAyah:1,toAyah:7},{pronunciation:true});
       const events=[];
       const samples=audio.getChannelData(0).slice(0,16000*16);
       for(let i=0;i<samples.length;i+=4000) events.push(...await session.pushAudio(samples.slice(i,i+4000),16000));
@@ -87,7 +93,7 @@ async function run() {
         const cases=[];
         for(const [a,b] of [[0,0],[6170,6750],[1700,2640],[4510,5910],[6750,7210]]){
           const passage={surah:1,fromAyah:1,toAyah:5};
-          const session=tilawa.startMemorization(passage,{confirm:{after:'next-word'}});
+          const session=tilawa.startMemorization(passage,{pronunciation:true,confirm:{after:'next-word'}});
           const positions=[];
           session.subscribe(e=>{
             if(e.type==='position' && e.state==='locked' && e.observed[0]){
@@ -113,6 +119,9 @@ async function run() {
       await tilawa.dispose();
       return {count:events.length, types:[...new Set(events.map(e=>e.type))], sample:JSON.stringify(events.slice(-3)).slice(0,550)};
     },{checkAlerts});
+    const calls=await page.evaluate(()=>window.v5Calls);
+    console.log('V5 word verifier calls',calls);
+    assert.ok(calls>0);
     if(checkAlerts) {
       console.log(JSON.stringify(result));
       assert.equal(result[0].log.length,0);

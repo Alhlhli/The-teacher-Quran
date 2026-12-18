@@ -36,7 +36,7 @@
       trackingOnly: "متابعة {0} دون تقييم. اقرأ آيات كاملة بحفص مع وقفة واضحة بين الآيات.",
       fast: "تنبيه سريع",
       v4: "تحليل V4",
-      fastTip: "تنبيه مبدئي أثناء القراءة يختفي عند التصحيح. تُسجّل التنبيهات المؤكدة فقط.",
+      fastTip: "فحص الحفظ والنطق والتجويد برواية حفص. تُسجّل التنبيهات المؤكدة فقط.",
       suspect: "تحقّق من «{0}»",
       confirmed: "راجع «{0}»",
       skippedWord: "تجاوز المؤشر «{0}»",
@@ -145,6 +145,10 @@
       loadFailed: 'تعذر تشغيل {0} — {1}',
       footerNote: 'يعمل محرك التسميع محلياً على جهازك بالكامل عبر <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener noreferrer">Tilawa</a> دون إرسال أي صوت عبر الإنترنت (مخصص لقراءة حفص عن عاصم؛ ولا يقيّم أحكام التجويد).',
       err: {
+        ghunna: ["مراجعة الغنّة"],
+        tafkheem: ["مراجعة التفخيم والترقيق"],
+        long_vowel: ["مراجعة حرف المدّ"],
+        vowel_length: ["مراجعة طول الحركة"],
         madd: ["مراجعة المدّ",""],
         qalqalah: ["مراجعة القلقلة","لم تتضح القلقلة في هذا الموضع."],
         gemination: ["مراجعة الشدة","لم تتضح الشدة في هذا الموضع."],
@@ -175,7 +179,7 @@
       trackingOnly: "Followed {0} without assessment. Pause between complete Hafs ayahs.",
       fast: "Quick alert",
       v4: "V4 analysis",
-      fastTip: "Live hints clear when resolved. Only confirmed alerts are counted.",
+      fastTip: "Hafs memorization, pronunciation and tajweed. Only confirmed alerts are counted.",
       suspect: "Check “{0}”",
       confirmed: "Review “{0}”",
       skippedWord: "Tracker passed over “{0}”",
@@ -284,6 +288,10 @@
       loadFailed: 'Could not load {0} — {1}',
       footerNote: 'Powered by <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener noreferrer">Tilawa</a> — runs 100% on-device with zero audio uploads (Hafs memorization check; tajweed not evaluated).',
       err: {
+        ghunna: ["Check ghunnah"],
+        tafkheem: ["Check heavy or light pronunciation"],
+        long_vowel: ["Check long vowel"],
+        vowel_length: ["Check vowel length"],
         madd: ["Check madd",""],
         qalqalah: ["Check qalqalah","The burst was unclear."],
         gemination: ["Check shadda","The held consonant was unclear."],
@@ -314,7 +322,7 @@
       trackingOnly: "Suivi de {0} sans évaluation. Faites une pause entre les versets complets en Hafs.",
       fast: "Alerte rapide",
       v4: "Analyse V4",
-      fastTip: "Les alertes provisoires disparaissent après correction. Seules les alertes confirmées comptent.",
+      fastTip: "Mémorisation, prononciation et tajwid selon Hafs. Seules les alertes confirmées comptent.",
       suspect: "Vérifiez « {0} »",
       confirmed: "Revoir « {0} »",
       skippedWord: "Suivi passé au-delà de « {0} »",
@@ -423,6 +431,10 @@
       loadFailed: 'Impossible de charger {0} — {1}',
       footerNote: 'Propulsé par <a href="https://github.com/yazinsai/tilawa" target="_blank" rel="noopener noreferrer">Tilawa</a> — 100 % local sans envoi audio (lecture Hafs uniquement ; tajwid non évalué).',
       err: {
+        ghunna: ["Vérifier la ghunna"],
+        tafkheem: ["Vérifier l’emphase"],
+        long_vowel: ["Vérifier la voyelle longue"],
+        vowel_length: ["Vérifier la durée de la voyelle"],
         madd: ["Revoir le madd",""],
         qalqalah: ["Revoir la qalqala","Le rebond est peu clair."],
         gemination: ["Revoir la chadda","Le maintien est peu clair."],
@@ -685,7 +697,7 @@
     el.lblTasmiOptionsSummary.textContent = tr('optionsSummary');
     el.lblTasmiTier.textContent = tr('engineName');
     ['tierAuto','tierLite','tierFull'].forEach((key,i)=>{
-      el.selTasmiTier.options[i+1].textContent = 'Tilawa · ' + tr(key);
+      el.selTasmiTier.options[i+1].textContent = 'Tilawa V5 · ' + tr(key);
     });
     for(const [button,key,selected] of [[el.btnFastEngine,'fast',!isV4()],[el.btnV4Engine,'v4',isV4()]]) {
       button.textContent=tr(key);
@@ -1015,7 +1027,7 @@
   }
 
   const isV4=()=>tasmiState.tier==='v4';
-  const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
+  const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa V5';
   const v4=()=>import('./js/tasmi-v4.js?v=3.8.4');
   function showHeard(decoded) {
     const box=el.tasmiHeard;
@@ -1087,6 +1099,7 @@
 
   function buildSessionPolicy() {
     return {
+      pronunciation: bridge()?.getState().reciterId !== 9,
       confirm: tasmiState.confirmMode === 'next-word'
         ? { after: 'next-word' }
         : { after: 'delay', ms: 2500 },
@@ -1103,13 +1116,21 @@
     return session;
   }
 
+  const tilawaLabels = {
+    short_vowel:'vowel_sub', missing_shadda:'gemination', madd_natural:'madd'
+  };
+  function errorInfo(errorClass) {
+    const key = isV4() ? errorClass : errorClass?.startsWith('consonant_')
+      ? 'cons_sub' : tilawaLabels[errorClass] || errorClass;
+    return tr('err')[key];
+  }
+
   function finalize(session) {
     tasmiState.completedAyahs=session.completedAyahs;
     tasmiState.checked=session.checked;
     tasmiState.checkedAyahs=session.checkedAyahs || [];
     tasmiState.mistakes.clear();
-    const errors=tr('err');
-    for(const m of session.mistakes()) if(m.errorClass in errors) tasmiState.mistakes.set(m.id,m);
+    for(const m of session.mistakes()) if(errorInfo(m.errorClass)) tasmiState.mistakes.set(m.id,m);
   }
 
   function clearSessionVisuals() {
@@ -1498,8 +1519,7 @@
     }
 
     if (e.type === 'checker') {
-      const errDict = tr('err');
-      if (!(e.errorClass in errDict)) return;
+      if (!errorInfo(e.errorClass)) return;
       quickAlert(e);
       if (e.state === 'confirmed') {
         tasmiState.mistakes.set(e.id, e);
@@ -1531,9 +1551,8 @@
     el.tasmiMistakesCard.style.display = list.length ? '' : 'none';
     el.tasmiMistakesList.replaceChildren();
 
-    const errDict = tr('err');
     list.forEach(m => {
-      const info = errDict[m.errorClass] || [m.errorClass, ''];
+      const info = errorInfo(m.errorClass) || [m.errorClass, ''];
       const li = document.createElement('li');
       li.className = 'tasmi-mistake-item';
       li.dataset.class = m.errorClass;
@@ -1564,7 +1583,7 @@
 
       const desc = document.createElement('div');
       desc.className = 'tasmi-mistake-desc';
-      desc.textContent = m.expected ? tr('checkDetails',m.expected,m.alternative) : info[1];
+      desc.textContent = m.expected && m.alternative ? tr('checkDetails',m.expected,m.alternative) : info[1] || '';
 
       if(m.count) desc.textContent=tr('maddNote',m.count,m.scoring.join(' / '));
       if(m.experimental) desc.append(' · '+tr('trial'));

@@ -57,6 +57,7 @@ async function test() {
     await page.waitForFunction(() => window.finish || document.getElementById('tasmiErrorBox').textContent.trim());
     assert.equal(await page.textContent('#tasmiErrorBox'), '');
     assert.deepEqual(await page.evaluate(() => window.policy), {
+      pronunciation: true,
       confirm: { after: 'delay', ms: 2500 },
       countSelfCorrections: true
     });
@@ -74,13 +75,18 @@ async function test() {
       await page.evaluate(v4=>{
         const pos=word=>({surah:1,ayah:1,word});
         if (v4) window.receive({type:'position',state:'locked',observed:[{word:pos(4)}],untracked:[pos(3)]});
-        else window.receive({type:'checker',id:1,state:'suspected',errorClass:'omitted_word',location:pos(3)});
+        else window.receive({type:'checker',id:1,state:'confirmed',errorClass:'missing_shadda',expected:'internal',location:pos(3)});
       },v4);
       const notice=page.locator('#tasmiEarlyAlert');
       await notice.waitFor({state:'visible'});
       const clean=async()=> (await notice.textContent()).normalize('NFKD').replaceAll('ٱ','ا').replace(/\p{M}|ـ/gu,'');
       assert.match(await clean(), /«الرحمن»/);
       assert.doesNotMatch(await clean(), /[0-9٠-٩]/);
+      if (!v4) {
+        const list=await page.textContent('#tasmiMistakesList');
+        assert.match(list,/مراجعة الشدة/);
+        assert.doesNotMatch(list,/undefined|internal/);
+      }
       if (v4) {
         await page.evaluate(()=>window.receive({type:'position',state:'lost',pendingWord:{surah:1,ayah:1,word:4},observed:[]}));
         await page.waitForFunction(()=>document.getElementById('tasmiEarlyAlert').dataset.id==='lost');
