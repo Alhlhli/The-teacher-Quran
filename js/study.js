@@ -19,7 +19,10 @@ function createStudy(app) {
   }
 
   function renderSurahInfo(surah) {
-    dom.infoSurahTitle.textContent = `${surah.vocalized || surah.nameAr} (${surah.nameEn})`;
+    dom.infoSurahTitle.replaceChildren(
+      app.ui.surahTitle(surah.number, surah.vocalized || surah.nameAr),
+      ` (${surah.nameEn})`
+    );
     dom.pillRevelation.textContent = surah.isMeccan ? 'مكية' : 'مدنية';
     dom.pillOrder.textContent = `ترتيب النزول: ${surah.revelationOrder}`;
     dom.pillAyahs.textContent = `عدد الآيات: ${surah.ayahs}`;

@@ -629,7 +629,11 @@ function createPlayer(app) {
     const reciter = app.library.getCurrentReciter();
 
     if (surah) {
-      dom.lblNowPlayingSurah.textContent = `${app.ui.getSurahName(surah)} (${surah.ayahs} ${app.ui.t('ayahs')})`;
+      const name = app.ui.getSurahName(surah);
+      dom.lblNowPlayingSurah.replaceChildren(
+        state.lang === 'ar' ? app.ui.surahTitle(surah.number, name) : name,
+        ` (${surah.ayahs} ${app.ui.t('ayahs')})`
+      );
     } else {
       dom.lblNowPlayingSurah.textContent = app.ui.t('surahDefaultTitle');
     }

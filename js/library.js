@@ -352,10 +352,6 @@ function createLibrary(app) {
   // ==========================================
   // SURAH CARDS GRID & RENDERING
   // ==========================================
-  function titleImage(number) {
-    return number === 1 || number >= 78 ? 'Assets/SurahTitles/' + String(number).padStart(3, '0') + '.png' : null;
-  }
-
   function renderSurahCards() {
     dom.cardsGrid.innerHTML = '';
     const filteredSurahs = getFilteredSurahs();
@@ -425,28 +421,9 @@ function createLibrary(app) {
       headerRow.appendChild(numBadge);
       headerRow.appendChild(rightIcons);
 
-      // Row 2: Title (Calligraphy Image for Juz Amma & Al-Fatihah; clean Quranic Typography for Surahs 2..77)
       const titleRow = document.createElement('div');
-      titleRow.className = 'card-title-row';
-
-      const image = titleImage(surah.number);
-      const showName = () => {
-        const textSpan = document.createElement('span');
-        textSpan.className = 'surah-text-title';
-        textSpan.textContent = surah.nameAr;
-        titleRow.replaceChildren(textSpan);
-      };
-      if (image) {
-        const img = document.createElement('img');
-        img.className = 'surah-calligraphy-img';
-        img.alt = surah.nameAr;
-        img.loading = 'lazy';
-        img.onerror = showName;
-        img.src = image;
-        titleRow.appendChild(img);
-      } else {
-        showName();
-      }
+      titleRow.className = 'card-title-row surah-text-title';
+      titleRow.append(app.ui.surahTitle(surah.number, surah.nameAr));
 
       // Row 3: Bottom Info (Ayah count or Now Playing)
       const infoRow = document.createElement('div');
@@ -673,7 +650,7 @@ function createLibrary(app) {
   }
 
   return {
-    titleImage, initScopeAndDownloadPickers, updateViewScopeUI, getScopedSurahsList, renderSurahCards,
+    initScopeAndDownloadPickers, updateViewScopeUI, getScopedSurahsList, renderSurahCards,
     getScopeDisplayTitle, updateSelectionToolbar, renderRecitersBar, getCurrentReciter,
     syncRecitersAvailabilityBadges, getSurahJuzs, getScopeSurahsSet, selectReciter,
     selectAllSurahs, deselectAllSurahs, invertSelection, setViewScopeMode, setSelectionMode,

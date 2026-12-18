@@ -992,21 +992,6 @@ html, body {
   padding: 2px 0;
 }
 
-.surah-calligraphy-img {
-  max-width: 90%;
-  max-height: 30px;
-  object-fit: contain;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.15));
-  transition: filter var(--transition-normal);
-}
-
-[data-theme="midnight"] .surah-calligraphy-img,
-[data-theme="islamicEmerald"] .surah-calligraphy-img,
-[data-theme="warmAmber"] .surah-calligraphy-img,
-[data-theme="royalBlue"] .surah-calligraphy-img {
-  filter: brightness(0) invert(0.96) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
-}
-
 .surah-text-title {
   font-family: 'Amiri Quran', 'Noto Naskh Arabic', serif;
   font-size: 1.05rem;
@@ -1617,9 +1602,9 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   color: var(--text-primary);
   margin: 0 3px 4px;
 }
-.mushaf-page-badge-header span { display: flex; align-items: center; gap: 8px; }
-.mushaf-page-badge-header span:last-of-type { flex-direction: row-reverse; }
-.mushaf-page-badge-header span::after {
+.mushaf-page-badge-header > span { display: flex; align-items: center; gap: 8px; }
+.mushaf-page-badge-header > span:last-of-type { flex-direction: row-reverse; }
+.mushaf-page-badge-header > span::after {
   content: ''; flex: 1; border-top: 1px solid var(--rule);
 }
 .mushaf-page-badge-header b {
@@ -1633,7 +1618,7 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
 }
 .mushaf-page-badge-header button:disabled { opacity: .3; cursor: default; }
 .no-frame .mushaf-real-page { border-color: transparent; outline: none; box-shadow: none; }
-.no-title .mushaf-page-badge-header span { font-size: 0; }
+.no-title .mushaf-page-badge-header > span { font-size: 0; }
 .single-page .mushaf-real-page:not(.current-page,.facing-page) { display: none; }
 .mushaf-line > [hidden] { display: none; }
 .mushaf-real-page .mushaf-line:not(.line-surah_header,.line-bismillah) {
@@ -1758,12 +1743,27 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   overflow: hidden;
 }
 
-.surah-header-glyph {
-  font-family: 'QCF4_QBSML', 'Amiri Quran', serif;
+.surah-name-glyph {
+  display: none;
+  font-family: 'QCF4_QBSML';
+  font-weight: 400;
   font-size: 1.3em;
-  color: var(--accent-gold);
-  display: inline-block;
+  line-height: 1;
 }
+
+.surah-font-ready .surah-name-glyph { display: inline-block; }
+
+.surah-font-ready .surah-name-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.line-surah_header .surah-name { color: var(--accent-gold); }
 
 .quran-verses-container {
   font-family: var(--font-quran);
@@ -3528,9 +3528,9 @@ kbd {
 }
 .fit-height .mushaf-real-page { margin-bottom: 0; width: 100%; }
 .two-pages .mushaf-page-badge-header { gap: 3px; }
-.two-pages .mushaf-page-badge-header span { gap: 2px; white-space: nowrap; }
+.two-pages .mushaf-page-badge-header > span { gap: 2px; white-space: nowrap; }
 @container (max-width: 270px) {
-  .mushaf-page-badge-header span { font-size: 0; }
+  .mushaf-page-badge-header > span { font-size: 0; }
 }
 .mushaf-line:has(.verse-active) { position: relative; isolation: isolate; }
 .mushaf-line:has(.verse-active)::before {

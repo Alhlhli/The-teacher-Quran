@@ -196,6 +196,33 @@ function createUi(app) {
     return (state.showFullName && !isMobile) ? reciter.nameArFull : reciter.nameArShort;
   }
 
+  let surahFontReady;
+  function surahTitle(number, fallback) {
+    const title = document.createElement('span');
+    const glyph = typeof QCF_INDEX === 'undefined' ? null : QCF_INDEX.headers[number];
+    if (!glyph || !document.fonts) {
+      title.textContent = fallback;
+      return title;
+    }
+
+    if (!surahFontReady) {
+      surahFontReady = document.fonts.load('16px QCF4_QBSML', glyph).then(fonts => {
+        if (fonts.length) document.documentElement.classList.add('surah-font-ready');
+      }).catch(() => {});
+    }
+
+    title.className = 'surah-name';
+    const text = document.createElement('span');
+    text.className = 'surah-name-text';
+    text.textContent = fallback;
+    const calligraphy = document.createElement('span');
+    calligraphy.className = 'surah-name-glyph';
+    calligraphy.setAttribute('aria-hidden', 'true');
+    calligraphy.textContent = glyph;
+    title.append(text, calligraphy);
+    return title;
+  }
+
   function getSurahName(surah) {
     if (!surah) return '';
     if (state.lang === 'en') return `Surah ${surah.nameEn}`;
@@ -344,7 +371,7 @@ function createUi(app) {
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
       aboutTitle: ['المصحف المعلم', 'Teacher Quran', 'Le Coran Enseignant'],
       welcomeSummary: ['دليل البدء والتثبيت والعمل دون اتصال', 'Start, install & use offline', 'Démarrage, installation et mode hors ligne'],
-      aboutVersion: ['الإصدار 3.7.9', 'Version 3.7.9', 'Version 3.7.9'],
+      aboutVersion: ['الإصدار 3.8.0', 'Version 3.8.0', 'Version 3.8.0'],
       aboutDesc: [
         'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط مصحف المدينة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
         'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete Madinah Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',
@@ -738,7 +765,7 @@ function createUi(app) {
   return {
     applyTheme, applyUiSize, applyDarkImages, applyReadingAppearancePrefs, applyLanguage,
     isMobileView, switchMobileView, updateStatus, t, getReciterDisplayName,
-    updateDownloadButtonsLabels, getSurahName, openModal, closeAllDropdowns, closeModal,
+    updateDownloadButtonsLabels, getSurahName, surahTitle, openModal, closeAllDropdowns, closeModal,
     cycleTheme, closeAllModals, cycleLanguage, initUxEnhancements
   };
 }

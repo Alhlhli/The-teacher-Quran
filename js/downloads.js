@@ -469,7 +469,6 @@ function createDownloads(app) {
       ...[1, ...Array.from({length:23}, (_, i) => 582 + i)].map(p => './Assets/Fonts/tajweed/p' + p + '.woff2'),
       ...Object.keys(window.QURAN_TEACHING_INDEX || {}).map(window.QuranSyncApi.teachingUrl),
       ...app.study.studyUrls,
-      ...SURAHS.map(s => app.library.titleImage(s.number)).filter(Boolean),
       './index.html',
       './manifest.webmanifest?v=3.6.6',
       './icons/mushaf.svg',

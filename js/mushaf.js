@@ -145,7 +145,6 @@ function createMushaf(app) {
     container.textContent = state.lang === 'ar' ? 'جارٍ تحميل السورة…' : 'Loading…';
     let data;
     let useGlyphs = state.quranFont === 'qcf4' || state.quranFont === 'tajweed';
-    let headerFont = true;
     const page = state.currentMushafPage;
     app.reading.prefetch(page >= surah.startPage && page <= surah.endPage ? page : surah.startPage);
     try {
@@ -153,7 +152,6 @@ function createMushaf(app) {
       if (token !== renderToken) return;
       const fonts = new Set(useGlyphs ? data.pages.map(p => p.font) : []);
       const tasks = [...fonts].map(font => document.fonts.load('16px "' + font + '"').catch(() => { useGlyphs = false; }));
-      tasks.push(document.fonts.load('16px "QCF4_QBSML"').catch(() => { headerFont = false; }));
       if (!useGlyphs) tasks.push(document.fonts.load('16px ' + QURAN_FONTS[state.quranFont]).catch(() => {}));
       await Promise.all(tasks);
     } catch (error) {
@@ -167,7 +165,7 @@ function createMushaf(app) {
     container.replaceChildren();
     if (data) {
       currentVerses = data.verses;
-      renderPages(data.pages, useGlyphs, headerFont);
+      renderPages(data.pages, useGlyphs);
     } else renderLocalText(surah);
     app.reading.rendered();
     if (state.activeVerse > 0) {
@@ -208,7 +206,7 @@ function createMushaf(app) {
     const surah = SURAHS.find(s => s.number === surahNumber);
     const number = n => Number(n).toLocaleString('ar-EG');
     const label = document.createElement('span');
-    label.textContent = surah ? 'سورة ' + surah.nameAr : '';
+    if (surah) label.append(app.ui.surahTitle(surah.number, 'سورة ' + surah.nameAr));
     const folio = document.createElement('b');
     folio.textContent = number(page);
     folio.setAttribute('aria-label', 'صفحة ' + page);
@@ -228,7 +226,7 @@ function createMushaf(app) {
     return words;
   }
 
-  function renderPages(pages, useGlyphs, headerFont) {
+  function renderPages(pages, useGlyphs) {
     dom.quranVersesContainer.classList.remove('continuous-flow');
     const frag = document.createDocumentFragment();
     const qcfRefSeq = {};
@@ -254,10 +252,8 @@ function createMushaf(app) {
 
         words.forEach(w => {
           if (w.type === 'surah_header') {
-            const hSpan = document.createElement('span');
-            hSpan.className = headerFont ? 'surah-header-glyph' : 'surah-vocalized-title';
-            hSpan.textContent = headerFont ? w.char : 'سورة ' + window.QURAN_DATA[w.sura].nameAr;
-            lineEl.appendChild(hSpan);
+            const name = window.QURAN_DATA[w.sura];
+            lineEl.appendChild(app.ui.surahTitle(w.sura, name.vocalized || 'سورة ' + name.nameAr));
           } else if (w.type === 'bismillah') {
             const svg = (window.makeBismillahSvg && window.makeBismillahSvg(w.char.codePointAt(0))) || null;
             if (svg) {
@@ -303,7 +299,7 @@ function createMushaf(app) {
     root.classList.add('continuous-flow');
     dom.lblTextSurahTitle.style.display = 'block';
     dom.lblBasmala.style.display = surah.number === 1 || surah.number === 9 ? 'none' : 'block';
-    dom.lblTextSurahTitle.textContent = surah.vocalized || 'سورة ' + surah.nameAr;
+    dom.lblTextSurahTitle.replaceChildren(app.ui.surahTitle(surah.number, surah.vocalized || 'سورة ' + surah.nameAr));
     for (const {num} of surah.verses) {
       const span = document.createElement('span');
       span.className = 'quran-verse-span';
@@ -372,7 +368,7 @@ function createMushaf(app) {
     if (dom.tajweedLegend) dom.tajweedLegend.style.display = 'none';
     dom.lblTextSurahTitle.style.display = 'block';
     dom.lblBasmala.style.display = (surahNumber === 1 || surahNumber === 9) ? 'none' : 'block';
-    dom.lblTextSurahTitle.textContent = titleText || `سورة ${surahNumber}`;
+    dom.lblTextSurahTitle.replaceChildren(app.ui.surahTitle(surahNumber, titleText || `سورة ${surahNumber}`));
     dom.quranVersesContainer.classList.add('continuous-flow');
     const fontCss = "'Amiri Quran', 'KFGQPC Uthmanic Script HAFS', serif";
     dom.quranVersesContainer.style.fontFamily = fontCss;
