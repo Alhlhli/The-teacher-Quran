@@ -119,6 +119,9 @@
       tierFull: 'كامل وأعلى دقة (Full ~68 MB)',
       levelTitle: "درجة التسميع",
       levelNames: ["عادي","متوسط","صارم"],
+      gapHint: "يواصل التتبّع مع تنبيهك إذا تجاوز المؤشر كلمة أو كلمتين في الآية نفسها.",
+      gapNotice: "تجاوز المؤشر «{0}» في {1}، الآية {2}.",
+      tracked: "تتبّع التلاوة في {0}.",
       v4Levels: ["تنبيهات أقل تقتصر على المواضع ذات الدليل الأقوى.","حساسية أعلى لفروق النطق والمدّ. قد يزيد عدد التنبيهات.","أعلى حساسية لفروق الحروف والحركات. قد تظهر تنبيهات على قراءة سليمة."],
       fastLevels: ["يمهلك ثانيتين ونصف للتصحيح قبل تأكيد التنبيه.","ينبّهك فور الاشتباه ويؤكد التنبيه مع الكلمة التالية. يحذف ما تصحّحه.","ينبّهك فور الاشتباه ويحتفظ في التقرير بما صحّحته بنفسك."],
       preloadBtn: '📥 تحميل وتجهيز المحرك أوفلاين',
@@ -256,6 +259,9 @@
       tierFull: 'Full & Highest Accuracy (~68 MB)',
       levelTitle: "Review level",
       levelNames: ["Normal","Medium","Strict"],
+      gapHint: "Tracking continues with a notice for one or two words passed over within an ayah.",
+      gapNotice: "The cursor passed over “{0}” in {1}, ayah {2}.",
+      tracked: "Followed {0}.",
       v4Levels: ["Fewer alerts, limited to the strongest evidence.","More sensitive to pronunciation and lengthening. You may see more alerts.","Highest sensitivity to consonants and vowels. Correct reading may also be flagged."],
       fastLevels: ["Allows 2.5 seconds for self-correction before confirming.","Warns immediately, confirms on the next word and clears corrected notes.","Warns immediately and keeps self-corrections in the report."],
       preloadBtn: '📥 Download Engine for Offline Use',
@@ -393,6 +399,9 @@
       tierFull: 'Complet & précis (~68 Mo)',
       levelTitle: "Niveau de contrôle",
       levelNames: ["Normal","Moyen","Strict"],
+      gapHint: "Le suivi continue et signale un ou deux mots non suivis dans le même verset.",
+      gapNotice: "Le curseur a passé « {0} » dans {1}, verset {2}.",
+      tracked: "Suivi de {0}.",
       v4Levels: ["Moins d’alertes, limitées aux indices les plus nets.","Plus sensible à la prononciation et aux allongements. Les alertes peuvent augmenter.","Sensibilité maximale aux consonnes et voyelles. Une lecture correcte peut aussi déclencher une alerte."],
       fastLevels: ["Accorde 2,5 secondes pour se corriger avant confirmation.","Alerte immédiate, confirmation au mot suivant et retrait des erreurs corrigées.","Alerte immédiate et conservation des autocorrections dans le bilan."],
       preloadBtn: '📥 Télécharger pour usage hors-ligne',
@@ -649,9 +658,11 @@
   // Legacy Tilawa settings must never opt a V4 learner into a more sensitive preset.
   function currentLevel() {
     if (tasmiState.level) return tasmiState.level;
-    if (isV4()) return 'normal';
-    if (loadBool('quran_tasmi_self_corr', false)) return 'strict';
-    return localStorage.getItem('quran_tasmi_confirm') === 'next-word' ? 'medium' : 'normal';
+    if (!isV4()) {
+      if (loadBool('quran_tasmi_self_corr',false)) return 'strict';
+      if (localStorage.getItem('quran_tasmi_confirm')==='delay') return 'normal';
+    }
+    return 'medium';
   }
 
   function renderLevels() {
@@ -659,7 +670,8 @@
     const names = tr('levelNames');
     for (const box of [el.tasmiLevel, el.mushafLevel]) {
       box.querySelector('.tasmi-level-label').textContent = tr('levelTitle');
-      box.querySelector('.tasmi-stage-hint').textContent = tr(isV4() ? 'v4Levels' : 'fastLevels')[levels.indexOf(level)];
+      box.querySelector('.tasmi-stage-hint').textContent = tr(isV4() ? 'v4Levels' : 'fastLevels')[levels.indexOf(level)] +
+        (level==='medium' ? ' '+tr('gapHint') : '');
       const group = box.querySelector('[role="group"]');
       for (const [i, value] of levels.entries()) {
         let button = group.children[i];
@@ -1041,7 +1053,7 @@
 
   const isV4=()=>tasmiState.tier==='v4';
   const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
-  const v4=()=>import('./js/tasmi-v4.js?v=3.7.4');
+  const v4=()=>import('./js/tasmi-v4.js?v=3.7.5');
   function showHeard(decoded) {
     const box=el.tasmiHeard;
     const tokens=decoded.tokens;
@@ -1098,7 +1110,7 @@
         await engine.prepare(SURAH_AYAH_COUNTS,signal,onProgress);
         return engine;
       }
-      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.6.6')]);
+      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.7.5')]);
       tasmiState.followTilawa=tracker.followTilawa;
       const instance=await web.createTilawa({tier:requestedTier,providers:['wasm'],signal,onProgress});
       tasmiState.tilawa=instance;
@@ -1126,7 +1138,7 @@
     const policy=buildSessionPolicy();
     const session=passage?engine.startMemorization(passage,policy):engine.startFreeRecitation(policy);
     const follow=tasmiState.follow=tasmiState.followTilawa(passage,
-      (s,a)=>getAyahWords(s,a).length,getSurahAyahCount,handleEngineEvent);
+      (s,a)=>getAyahWords(s,a).length,getSurahAyahCount,handleEngineEvent,currentLevel());
     session.subscribe(follow.receive);
     return session;
   }
@@ -1444,22 +1456,34 @@
     applyMushafOverlay();
   }
 
+  function gapNotice(words) {
+    const {surah,ayah}=words[0];
+    const verse=getAyahWords(surah,ayah);
+    const text=words.map(w=>verse[w.word-1] || String(w.word)).join(' ');
+    return tr('gapNotice',text,getSurahTitle(surah),ayah);
+  }
+
   let alertTimer;
-  function quickAlert(e) {
-    if (isV4() || !tasmiState.isListening || !e.location) return;
+  function showNotice(text,id='',confirmed=false) {
     const box=el.tasmiEarlyAlert;
-    if(e.state==='resolved'){
-      if(box.dataset.id===String(e.id)) box.hidden=true;
-      return;
-    }
-    if(!['suspected','confirmed'].includes(e.state))return;
-    if (e.state==='suspected' && currentLevel()==='normal') return;
-    box.dataset.id=String(e.id);
-    box.dataset.confirmed=String(e.state==='confirmed');
-    box.textContent=tr(e.state==='confirmed'?'confirmed':'suspect',e.location.ayah,e.location.word);
+    box.dataset.id=id;
+    box.dataset.confirmed=String(confirmed);
+    box.textContent=text;
     box.hidden=false;
     clearTimeout(alertTimer);
     alertTimer=setTimeout(()=>{box.hidden=true;},3500);
+  }
+
+  function quickAlert(e) {
+    if (isV4() || !tasmiState.isListening || !e.location) return;
+    if (e.state==='resolved') {
+      if (el.tasmiEarlyAlert.dataset.id===String(e.id)) el.tasmiEarlyAlert.hidden=true;
+      return;
+    }
+    if (!['suspected','confirmed'].includes(e.state)) return;
+    if (e.state==='suspected' && currentLevel()==='normal') return;
+    const confirmed=e.state==='confirmed';
+    showNotice(tr(confirmed?'confirmed':'suspect',e.location.ayah,e.location.word),String(e.id),confirmed);
   }
 
   function handleEngineEvent(e) {
@@ -1477,6 +1501,7 @@
         setTrackerPill('acquiring');
       } else if (e.state === 'locked') {
         setTrackerPill('locked');
+        if (tasmiState.isListening && e.untracked?.length) showNotice(gapNotice(e.untracked));
         tasmiState.pendingWord=null;
         el.lblTasmiStageHint.textContent = '';
         const top = e.observed && e.observed[0];
@@ -1642,11 +1667,17 @@
 
   function renderSummary(durationSec) {
     if (!el.tasmiSummaryCard) return;
-    const recited=[],seen=new Set();
+    const recited=[],seen=new Set(),gaps=[];
+    const reported=new Set(Array.from(tasmiState.mistakes.values(),m=>m.location)
+      .map(w=>[w.surah,w.ayah,w.word].join(':')));
     for (const event of tasmiState.events) {
       const word=event.observed?.[0]?.word;
       if (event.type!=='position'||event.state!=='locked'||!word) continue;
       const key=word.surah+':'+word.ayah;
+      if (event.untracked?.length) {
+        const words=event.untracked.filter(w=>!reported.has([w.surah,w.ayah,w.word].join(':')));
+        if (words.length) gaps.push(gapNotice(words));
+      }
       if(isV4() && !tasmiState.completedAyahs?.has(key))continue;
       if(!seen.has(key)){recited.push(word);seen.add(key);}
     }
@@ -1672,11 +1703,12 @@
         runs.push(`${getSurahTitle(first.surah)} (${first.ayah}${last.ayah !== first.ayah ? `–${last.ayah}` : ''})`);
       }
       const joined = runs.join('، ');
-      summaryText = mistakesCount === 0
-        ? tr(isV4() ? (tasmiState.checked?'v4Clean':'trackingOnly'):'summaryClean',joined)
-        : tr('summaryWithNotes', joined, mistakesCount);
+      if (mistakesCount) summaryText=tr('summaryWithNotes',joined,mistakesCount);
+      else if (gaps.length) summaryText=tr('tracked',joined);
+      else summaryText=tr(isV4() ? (tasmiState.checked?'v4Clean':'trackingOnly'):'summaryClean',joined);
     }
 
+    if (gaps.length) summaryText+=' '+gaps.join(' ');
     if(isV4() && tasmiState.checkedAyahs.length) {
       summaryText+=' · '+tr('reviewed',tasmiState.checkedAyahs.join('، '));
     }

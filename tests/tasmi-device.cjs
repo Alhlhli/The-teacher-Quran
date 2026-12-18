@@ -5,7 +5,7 @@ const {chromium,devices}=require('playwright');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {server}=require('./server.cjs');
-const path='./js/tasmi-v4.js?v=3.7.4';
+const path='./js/tasmi-v4.js?v=3.7.5';
 const fast=process.argv.includes('--tilawa');
 const published=process.argv.includes('--published');
 const mobile=process.argv.includes('--mobile');
@@ -25,7 +25,9 @@ async function run(){
     await page.goto(origin+'/?tab=tasmi&surah=1'+(published?'&v='+version:''),{timeout:120000,waitUntil:'domcontentloaded'});
     assert.equal(await page.locator('#selTasmiTier').inputValue(),fast?'lite':'v4');
     if(published) {
-      assert.equal(await page.locator('script[src^="tasmi.js"]').getAttribute('src'),'tasmi.js?v='+version);
+      const hash=require('node:crypto').createHash('sha256')
+        .update(require('node:fs').readFileSync(require.resolve('../tasmi.js'))).digest('hex').slice(0,8);
+      assert.equal(await page.locator('script[src^="tasmi.js"]').getAttribute('src'),'tasmi.js?v='+hash);
       assert.equal(await page.locator('meta[name="quranlab-web-key"]').count(),1);
       await page.locator('#btnTasmiStartStop').waitFor({state:'visible'});
       assert.ok(await page.evaluate(()=>isSecureContext && !!navigator.mediaDevices?.getUserMedia));

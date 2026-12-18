@@ -96,10 +96,30 @@ function findStart(index, tail) {
 
 // Navigation only. A mismatch holds the last position; it is never an
 // error verdict. Retrying the pending word needs no microphone restart.
-export function track(index, passage, emit, mark) {
+export function track(index, passage, emit, mark, level) {
   const [start, end] = index.range(passage);
   let next = passage ? index.at(start) : null;
-  let pending = '', processed = 0, lastState, matched = false;
+  let pending = '', prefix = '', processed = 0, lastState, matched = false;
+  // Navigation only. The decoder can join words without emitting word bars.
+  // Look ahead only from a known boundary, never from a suffix of a mismatch.
+  const sounds = w => index.text.slice(w.start,w.end);
+  let alternatives = [];
+  function lookAhead() {
+    alternatives = [];
+    const expected = index.words[next];
+    if (level !== 'medium' || !expected || expected.end > end) return;
+    const previous = index.words[next-1];
+    for (let i=next+1; i<=next+2; i++) {
+      const w = index.words[i];
+      if (!w || w.end>end || w.surah!==expected.surah || w.ayah!==expected.ayah) break;
+      const text = sounds(w);
+      if (text && !sounds(expected).startsWith(text) &&
+          !(previous && previous.start>=start && sounds(previous)===text)) {
+        alternatives.push({i,text});
+      }
+    }
+  }
+  lookAhead();
   function wait(state) {
     if (state !== lastState) emit({type:'position',state,observed:[],expected:index.words[next]});
     lastState = state;
@@ -110,6 +130,7 @@ export function track(index, passage, emit, mark) {
     while (processed < n) {
       const sound = phone(decoded.tokens[processed++].id, index.tokens);
       if (!sound) continue;
+      let untracked;
       matched = false;
       if (next == null) {
         pending = (pending + sound).slice(-30);
@@ -122,22 +143,32 @@ export function track(index, passage, emit, mark) {
       } else {
         const word = index.words[next];
         if (!word || word.end > end) return false;
-        const target = index.text.slice(word.start, word.end);
+        const target = sounds(word);
         pending = (pending + sound).slice(-target.length);
         // At a joined verse boundary the decoder can omit the glottal
         // onset of alif wasl. Still require the rest of this exact word.
         const joined=word.wasl && word.start>start && pending.endsWith(target.slice(1));
         if (pending !== target && !joined) {
-          if (!target.startsWith(pending)) wait('lost');
-          continue;
+          if (alternatives.length) {
+            prefix += sound;
+            alternatives = alternatives.filter(a=>a.text.startsWith(prefix));
+          }
+          if (alternatives.length !== 1 || alternatives[0].text !== prefix) {
+            if (!alternatives.length && !target.startsWith(pending)) wait('lost');
+            continue;
+          }
+          const candidate = alternatives[0].i;
+          untracked = index.words.slice(next,candidate);
+          next = candidate;
         }
       }
       const word = index.words[next++];
-      pending = '';
+      pending = prefix = '';
+      lookAhead();
       matched = true;
       lastState = 'locked';
-      mark?.(word,word.end,processed);
-      emit({type:'position',state:'locked',observed:[{word}]});
+      mark?.(word,word.end,processed,untracked);
+      emit({type:'position',state:'locked',observed:[{word}],untracked});
     }
     return matched;
   };
@@ -149,7 +180,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.4'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.5'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;
@@ -252,11 +283,11 @@ export function flags(result,ref,ctx,level='normal') {
 
 // Each entry point must agree with the reference. A silence detector only
 // separates recordings. It never contributes to the feedback scores.
-export function splitTake(index,passage,decoded,quiet) {
+export function splitTake(index,passage,decoded,quiet,level) {
   if(!decoded?.isFinal || !index) return [];
   const runs=[];
   const tokens=decoded.tokens;
-  const advance=track(index,passage,()=>{},(w,hit,n)=>{
+  const advance=track(index,passage,()=>{},(w,hit,n,untracked)=>{
     const token=tokens[n-1];
     if(!w || token.id===index.tokens.wordBar) return;
     let run=runs.at(-1);
@@ -266,8 +297,9 @@ export function splitTake(index,passage,decoded,quiet) {
       run={surah:w.surah,ayah:w.ayah,bounds,first:n-entry,end:null,complete:false};
       runs.push(run);
     }
-    if(hit===run.bounds[1]) {run.end=n;run.complete=true;}
-  });
+    if(untracked) run.gap=true;
+    if(hit===run.bounds[1]) {run.end=n;run.complete=!run.gap;}
+  },level);
   advance(decoded);
   const segments=[];
   let from=0;
@@ -368,7 +400,7 @@ export function take({passage,level,emit,heard,warsh,onEnded,experimentalQalqala
     if(hit!==word.end)return;
     const end=index.range({surah:word.surah,fromAyah:word.ayah,toAyah:word.ayah})[1];
     if(hit===end)completed.add(word.surah+':'+word.ayah);
-  });
+  },level);
   const mistakes=[];
   const context=model.defaultContext;
   let session, reading, ending, failureReason, closed=false;
@@ -401,7 +433,7 @@ export function take({passage,level,emit,heard,warsh,onEnded,experimentalQalqala
       session.reportRecited(first.surah,first.ayah,last.ayah);
     }
     if(warsh || !model.calibration || !finalDecode) return;
-    const segments=splitTake(index,passage,finalDecode,meter.quiet);
+    const segments=splitTake(index,passage,finalDecode,meter.quiet,level);
     if(!segments.length)return;
     const {default:table}=await import('./tasmi-rules.js?v=3.6.6');
     const ctx=model.calibration.context(context);

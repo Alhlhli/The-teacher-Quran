@@ -344,7 +344,7 @@ function createUi(app) {
       btnShortcutsClose: ['إغلاق', 'Close', 'Fermer'],
       aboutTitle: ['المصحف المعلم', 'Teacher Quran', 'Le Coran Enseignant'],
       welcomeSummary: ['دليل البدء والتثبيت والعمل دون اتصال', 'Start, install & use offline', 'Démarrage, installation et mode hors ligne'],
-      aboutVersion: ['الإصدار 3.7.4', 'Version 3.7.4', 'Version 3.7.4'],
+      aboutVersion: ['الإصدار 3.7.5', 'Version 3.7.5', 'Version 3.7.5'],
       aboutDesc: [
         'برنامج قرآني تعليمي تفاعلي لجميع سور القرآن الكريم (114 سورة) بتسعة من كبار القراء المعلمين وفق السور المتوفرة لكل قارئ، مع خطوط مصحف المدينة والمزامنة الآلية (بالكلمة والآية) والتفاسير ومقاصد السور ونطاقات الأجزاء والتحميل أوفلاين والتسميع الذكي.',
         'Interactive educational Quran application for all 114 Surahs with 9 renowned teacher reciters, complete Madinah Mushaf typography, automatic word/ayah sync, Tafsir & Maqasid API enrichment, flexible Juz view/download scopes, student recording, and Smart Tasmi\'.',

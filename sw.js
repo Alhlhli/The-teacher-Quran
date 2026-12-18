@@ -1,7 +1,7 @@
 'use strict';
 
-const SHELL = 'quran-shell-72fd1fbf';
-const RUNTIME = 'quran-runtime-72fd1fbf';
+const SHELL = 'quran-shell-2fe873f0';
+const RUNTIME = 'quran-runtime-2fe873f0';
 const ESSENTIALS = 'quran-qcf4-core-v1';
 const scope = self.registration.scope;
 
@@ -11,7 +11,7 @@ async function installShell() {
   const index = await fetch('./index.html', { cache: 'no-cache' });
   if (!index.ok) throw new Error('Could not load index.html');
   const html = await index.clone().text();
-  const assets = new Set(['./js/tasmi-follow.js?v=3.6.6','./js/tasmi-rules.js?v=3.6.6','./js/tasmi-v4.js?v=3.7.4','./js/tasmi-feedback.js?v=3.6.6']);
+  const assets = new Set(['./js/tasmi-follow.js?v=3.7.5','./js/tasmi-rules.js?v=3.6.6','./js/tasmi-v4.js?v=3.7.5','./js/tasmi-feedback.js?v=3.6.6']);
   for (const [, src] of html.matchAll(/<(?:link|script)\b[^>]*?\b(?:href|src)="([^"]+)"/gi)) {
     const url = new URL(src, scope);
     if (url.href.startsWith(scope) && !url.pathname.endsWith('/js/measure.js')) assets.add(url.href);
