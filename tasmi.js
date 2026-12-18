@@ -11,67 +11,6 @@
     'https://tilawa.dev/v1/runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.wasm'
   ];
 
-  // أسماء جميع سور القرآن الكريم (114 سورة) لعرض نتائج التعرف التلقائي الحر لأي سورة
-  const SURAH_NAMES_114 = [
-    ['الفاتحة', 'Al-Fatihah', 'Al-Fatiha'], ['البقرة', 'Al-Baqarah', 'Al-Baqara'],
-    ['آل عمران', 'Ali \'Imran', 'Al-Imran'], ['النساء', 'An-Nisa', 'An-Nisa'],
-    ['المائدة', 'Al-Ma\'idah', 'Al-Maida'], ['الأنعام', 'Al-An\'am', 'Al-Anam'],
-    ['الأعراف', 'Al-A\'raf', 'Al-Araf'], ['الأنفال', 'Al-Anfal', 'Al-Anfal'],
-    ['التوبة', 'At-Tawbah', 'At-Tawba'], ['يونس', 'Yunus', 'Yunus'],
-    ['هود', 'Hud', 'Hud'], ['يوسف', 'Yusuf', 'Yusuf'],
-    ['الرعد', 'Ar-Ra\'d', 'Ar-Rad'], ['إبراهيم', 'Ibrahim', 'Ibrahim'],
-    ['الحجر', 'Al-Hijr', 'Al-Hijr'], ['النحل', 'An-Nahl', 'An-Nahl'],
-    ['الإسراء', 'Al-Isra', 'Al-Isra'], ['الكهف', 'Al-Kahf', 'Al-Kahf'],
-    ['مريم', 'Maryam', 'Maryam'], ['طه', 'Taha', 'Taha'],
-    ['الأنبياء', 'Al-Anbya', 'Al-Anbiya'], ['الحج', 'Al-Hajj', 'Al-Hajj'],
-    ['المؤمنون', 'Al-Mu\'minun', 'Al-Muminun'], ['النور', 'An-Nur', 'An-Nur'],
-    ['الفرقان', 'Al-Furqan', 'Al-Furqan'], ['الشعراء', 'Ash-Shu\'ara', 'Ash-Shuara'],
-    ['النمل', 'An-Naml', 'An-Naml'], ['القصص', 'Al-Qasas', 'Al-Qasas'],
-    ['العنكبوت', 'Al-\'Ankabut', 'Al-Ankabut'], ['الروم', 'Ar-Rum', 'Ar-Rum'],
-    ['لقمان', 'Luqman', 'Luqman'], ['السجدة', 'As-Sajdah', 'As-Sajda'],
-    ['الأحزاب', 'Al-Ahzab', 'Al-Ahzab'], ['سبأ', 'Saba', 'Saba'],
-    ['فاطر', 'Fatir', 'Fatir'], ['يس', 'Ya-Sin', 'Ya-Sin'],
-    ['الصافات', 'As-Saffat', 'As-Saffat'], ['ص', 'Sad', 'Sad'],
-    ['الزمر', 'Az-Zumar', 'Az-Zumar'], ['غافر', 'Ghafir', 'Ghafir'],
-    ['فصلت', 'Fussilat', 'Fussilat'], ['الشورى', 'Ash-Shuraa', 'Ash-Shura'],
-    ['الزخرف', 'Az-Zukhruf', 'Az-Zukhruf'], ['الدخان', 'Ad-Dukhan', 'Ad-Dukhan'],
-    ['الجاثية', 'Al-Jathiyah', 'Al-Jathiya'], ['الأحقاف', 'Al-Ahqaf', 'Al-Ahqaf'],
-    ['محمد', 'Muhammad', 'Muhammad'], ['الفتح', 'Al-Fath', 'Al-Fath'],
-    ['الحجرات', 'Al-Hujurat', 'Al-Hujurat'], ['ق', 'Qaf', 'Qaf'],
-    ['الذاريات', 'Adh-Dhariyat', 'Adh-Dhariyat'], ['الطور', 'At-Tur', 'At-Tur'],
-    ['النجم', 'An-Najm', 'An-Najm'], ['القمر', 'Al-Qamar', 'Al-Qamar'],
-    ['الرحمن', 'Ar-Rahman', 'Ar-Rahman'], ['الواقعة', 'Al-Waqi\'ah', 'Al-Waqia'],
-    ['الحديد', 'Al-Hadid', 'Al-Hadid'], ['المجادلة', 'Al-Mujadila', 'Al-Mujadila'],
-    ['الحشر', 'Al-Hashr', 'Al-Hashr'], ['الممتحنة', 'Al-Mumtahanah', 'Al-Mumtahana'],
-    ['الصف', 'As-Saf', 'As-Saff'], ['الجمعة', 'Al-Jumu\'ah', 'Al-Jumua'],
-    ['المنافقون', 'Al-Munafiqun', 'Al-Munafiqun'], ['التغابن', 'At-Taghabun', 'At-Taghabun'],
-    ['الطلاق', 'At-Talaq', 'At-Talaq'], ['التحريم', 'At-Tahrim', 'At-Tahrim'],
-    ['الملك', 'Al-Mulk', 'Al-Mulk'], ['القلم', 'Al-Qalam', 'Al-Qalam'],
-    ['الحاقة', 'Al-Haqqah', 'Al-Haqqa'], ['المعارج', 'Al-Ma\'arij', 'Al-Maarij'],
-    ['نوح', 'Nuh', 'Nuh'], ['الجن', 'Al-Jinn', 'Al-Jinn'],
-    ['المزمل', 'Al-Muzzammil', 'Al-Muzzammil'], ['المدثر', 'Al-Muddaththir', 'Al-Muddaththir'],
-    ['القيامة', 'Al-Qiyamah', 'Al-Qiyama'], ['الإنسان', 'Al-Insan', 'Al-Insan'],
-    ['المرسلات', 'Al-Mursalat', 'Al-Mursalat'], ['النبأ', 'An-Naba', 'An-Naba'],
-    ['النازعات', 'An-Nazi\'at', 'An-Naziate'], ['عبس', '\'Abasa', 'Abasa'],
-    ['التكوير', 'At-Takwir', 'At-Takwir'], ['الانفطار', 'Al-Infitar', 'Al-Infitar'],
-    ['المطففين', 'Al-Mutaffifin', 'Al-Mutaffifin'], ['الانشقاق', 'Al-Inshiqaq', 'Al-Inshiqaq'],
-    ['البروج', 'Al-Buruj', 'Al-Buruj'], ['الطارق', 'At-Tariq', 'At-Tariq'],
-    ['الأعلى', 'Al-A\'la', 'Al-Ala'], ['الغاشية', 'Al-Ghashiyah', 'Al-Ghashiya'],
-    ['الفجر', 'Al-Fajr', 'Al-Fajr'], ['البلد', 'Al-Balad', 'Al-Balad'],
-    ['الشمس', 'Ash-Shams', 'Ash-Shams'], ['الليل', 'Al-Layl', 'Al-Layl'],
-    ['الضحى', 'Ad-Duhaa', 'Ad-Duha'], ['الشرح', 'Ash-Sharh', 'Ash-Sharh'],
-    ['التين', 'At-Tin', 'At-Tin'], ['العلق', 'Al-\'Alaq', 'Al-Alaq'],
-    ['القدر', 'Al-Qadr', 'Al-Qadr'], ['البينة', 'Al-Bayyinah', 'Al-Bayyina'],
-    ['الزلزلة', 'Az-Zalzalah', 'Az-Zalzala'], ['العاديات', 'Al-\'Adiyat', 'Al-Adiyat'],
-    ['القارعة', 'Al-Qari\'ah', 'Al-Qaria'], ['التكاثر', 'At-Takathur', 'At-Takathur'],
-    ['العصر', 'Al-\'Asr', 'Al-Asr'], ['الهمزة', 'Al-Humazah', 'Al-Humaza'],
-    ['الفيل', 'Al-Fil', 'Al-Fil'], ['قريش', 'Quraysh', 'Quraish'],
-    ['الماعون', 'Al-Ma\'un', 'Al-Maun'], ['الكوثر', 'Al-Kawthar', 'Al-Kawthar'],
-    ['الكافرون', 'Al-Kafirun', 'Al-Kafirun'], ['النصر', 'An-Nasr', 'An-Nasr'],
-    ['المسد', 'Al-Masad', 'Al-Masad'], ['الإخلاص', 'Al-Ikhlas', 'Al-Ikhlas'],
-    ['الفلق', 'Al-Falaq', 'Al-Falaq'], ['الناس', 'An-Nas', 'An-Nas']
-  ];
-
   // عدد آيات كل سورة من سور القرآن الكريم (1..114) لدعم العرض والتسميع لجميع السور
   const SURAH_AYAH_COUNTS = [
     7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98,
@@ -581,12 +520,9 @@
     return val;
   }
 
-  function formatTime(sec) {
-    const s = Math.max(0, Math.floor(sec || 0));
-    const m = Math.floor(s / 60);
-    const r = s % 60;
-    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-  }
+  const formatTime = (sec) => window.QuranUtils
+    ? window.QuranUtils.formatTime(sec)
+    : `${String(Math.floor(Math.max(0, sec || 0) / 60)).padStart(2, '0')}:${String(Math.floor(Math.max(0, sec || 0)) % 60).padStart(2, '0')}`;
 
   function toArabicDigits(n) {
     return String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
@@ -594,11 +530,11 @@
 
   function getSurahTitle(surahNum) {
     const lang = currentLang();
-    const pair = SURAH_NAMES_114[surahNum - 1];
-    if (!pair) return lang === 'ar' ? `سورة ${surahNum}` : `Surah ${surahNum}`;
-    if (lang === 'en') return `Surah ${pair[1]}`;
-    if (lang === 'fr') return `Sourate ${pair[2]}`;
-    return `سورة ${pair[0]}`;
+    const s = (window.QURAN_DATA || {})[String(surahNum)];
+    if (!s) return lang === 'ar' ? `سورة ${surahNum}` : `Surah ${surahNum}`;
+    if (lang === 'en') return `Surah ${s.nameEn || surahNum}`;
+    if (lang === 'fr') return `Sourate ${s.nameFr || s.nameEn || surahNum}`;
+    return `سورة ${s.nameAr || surahNum}`;
   }
 
   function isAppSurah(surahNum) {

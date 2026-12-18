@@ -856,10 +856,9 @@ function createPlayer(app) {
   }
 
   function formatTime(sec) {
+    if (window.QuranUtils) return window.QuranUtils.formatTime(sec);
     if (isNaN(sec) || sec < 0) return '00:00';
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   }
 
   function updateMediaSession() {

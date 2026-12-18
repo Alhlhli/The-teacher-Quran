@@ -37,6 +37,7 @@
     app.mushaf.populateMushafEditionSelect();
     app.sync.updateSyncStatusUI();
     app.events.bindEvents();
+    app.ui.initUxEnhancements();
     app.player.initAudioPlayer();
 
     // روابط مباشرة: ?surah=78&tab=tafsir أو حسب إعداد البدء المختار

@@ -1,7 +1,7 @@
 'use strict';
 
-const SHELL = 'quran-shell-v3.7.4';
-const RUNTIME = 'quran-runtime-v3.7.4';
+const SHELL = 'quran-shell-72fd1fbf';
+const RUNTIME = 'quran-runtime-72fd1fbf';
 const ESSENTIALS = 'quran-qcf4-core-v1';
 const scope = self.registration.scope;
 
