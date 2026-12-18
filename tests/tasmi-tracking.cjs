@@ -47,14 +47,16 @@ async function run() {
     [[1, 4], [1, 4]],
     [[2, 3, 4], [2, 3, 4]]
   ]) {
-    const seen = [];
+    const seen = [], gaps = [];
     const follow = track(single, { surah: 1, fromAyah: 1, toAyah: 1 }, e => {
+      gaps.push(...(e.untracked || []).map(w=>w.word));
       if (e.state === 'locked') seen.push(e.observed[0].word.word);
     });
     const spoken = order.flatMap(i => rows[i - 1].units.map(id => ({ id })));
     follow({ tokens: spoken, settled: spoken.length });
     follow({ tokens: spoken, isFinal: true });
     assert.deepEqual(seen, expected);
+    assert.deepEqual(gaps, [1,2,3,4].filter(w=>!order.includes(w)));
   }
   // Incomplete ayah with skipped middle words is never treated as a full calibrated take.
   for (const order of [[1, 3, 4], [1, 4]]) {

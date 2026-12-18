@@ -1,4 +1,4 @@
-import { EVENT_SCHEMA_VERSION, createChecker, createTracker, trackerInput } from "../engine/index.js";
+import { EVENT_SCHEMA_VERSION, HeadsBuffer, TRACKER_ACQUIRE_MS, createChecker, createTracker, trackerInput } from "../engine/index.js";
 import { Resampler } from "./audio.js";
 import { capabilities } from "./capabilities.js";
 import { addInsertionEvidence, insertionCells } from "./seam-insertion.js";
@@ -26,18 +26,32 @@ export function createEngine(options) {
         return { from: ref(first), to: ref(last) };
     }
     function start(mode, passage, policy = {}) {
-        const acquireMs = passage ? 200 : ACQUIRE_MS;
-        const tracker = createTracker(index, { mode, passage, phrases, acquireMs });
+        const trackerOptions = { mode, phrases, acquireMs: passage ? 200 : TRACKER_ACQUIRE_MS, refinements: policy.refinements, ...(passage && { passage }) };
+        const tracker = createTracker(index, trackerOptions);
+        const recordLegacyGaps = options.recordEvidence && !index.boundary;
+        const useWordVerifier = !!(policy.pronunciation && model.wordVerifier && model.wordVerifier.spec.inventory === index.inventoryId);
+        const pronCfg = typeof policy.pronunciation === "object" ? policy.pronunciation : {};
         const checkerOptions = {
             phrases,
-            policy: { countResolved: policy.countSelfCorrections ?? false, confirm: policy.confirm, minConfidence: policy.minConfidence },
+            policy: {
+                countResolved: policy.countSelfCorrections ?? false, confirm: policy.confirm, minConfidence: policy.minConfidence, refinements: policy.refinements,
+            },
             ...(passage && { passage }),
+            ...(policy.pronunciation
+                ? {
+                    mode: "pronunciation",
+                    ...(typeof policy.pronunciation === "object" && { pronunciation: policy.pronunciation }),
+                    ...(useWordVerifier && { externalPronunciationVerifier: true }),
+                }
+                : {}),
         };
         const checker = createChecker(index, checkerOptions);
-        const listener = createListener(model, { posteriors: true, ...options.listener });
-        const wordIndex = new Map(index.words.map((w, i) => [`${w.surah}:${w.ayah}:${w.word}`, i]));
+        const listener = createListener(model, { posteriors: true, ...(useWordVerifier && { keepFbank: true }), ...options.listener });
+        const wordIndex = recordLegacyGaps ? new Map(index.words.map((w, i) => [`${w.surah}:${w.ayah}:${w.word}`, i])) : null;
         const locks = [];
         const noteLocks = (events) => {
+            if (!wordIndex)
+                return;
             for (const ev of events) {
                 if (ev.type !== "position" || ev.state !== "locked" || !ev.expected)
                     continue;
@@ -50,7 +64,7 @@ export function createEngine(options) {
         const pcmParts = [];
         let pcmResampler = null;
         const keepAudio = (samples, sampleRate) => {
-            if (!options.recordEvidence && !model.insertionTeacher)
+            if (!recordLegacyGaps && !model.insertionTeacher)
                 return;
             let pcm = samples;
             if (sampleRate !== rate) {
@@ -78,13 +92,30 @@ export function createEngine(options) {
                 recorded.push(e);
             // Posteriors feed the checker's local-window check only; the tracker runs on the decode.
             const out = tracker.push(trackerInput(e));
-            noteLocks(out);
+            if (recordLegacyGaps)
+                noteLocks(out);
             return emit([...out, ...checker.push(e, out)]);
         };
         const finish = () => {
             const out = tracker.end();
-            noteLocks(out);
+            if (recordLegacyGaps)
+                noteLocks(out);
             return emit([...out, ...checker.end(out)]);
+        };
+        const verifyQueuedWords = async () => {
+            if (!useWordVerifier || !model.wordVerifier)
+                return [];
+            const words = checker.drainPronunciationWords();
+            if (!words.length)
+                return [];
+            const emittedVerified = [];
+            for (const site of words) {
+                const judgments = await model.wordVerifier.verifyWord(site, listener.fbankSlice, listener.frames, index, pronCfg);
+                if (judgments.length) {
+                    emittedVerified.push(...emit(checker.applyPronunciationJudgments(judgments)));
+                }
+            }
+            return emittedVerified;
         };
         /** Audio calls run one at a time even when the caller doesn't await them (an AudioWorklet callback won't). */
         const serial = (f) => {
@@ -106,7 +137,9 @@ export function createEngine(options) {
                 const e = await listener.push(samples, sampleRate);
                 if (e)
                     cells.add(e);
-                return feed(cells.ready(listener.decoded));
+                const out = feed(cells.ready(listener.decoded));
+                const verified = await verifyQueuedWords();
+                return verified.length ? [...out, ...verified] : out;
             }),
             end: () => serial(async () => {
                 if (pcmResampler) {
@@ -118,7 +151,10 @@ export function createEngine(options) {
                 if (e)
                     cells.add(e);
                 const events = [...feed(cells.rest()), ...finish()];
-                if ((options.recordEvidence || model.insertionTeacher) && pcmParts.length) {
+                const verified = await verifyQueuedWords();
+                if (verified.length)
+                    events.push(...verified);
+                if (pcmParts.length) {
                     const n = pcmParts.reduce((s, p) => s + p.length, 0);
                     const audio = new Float32Array(n);
                     let o = 0;
@@ -126,14 +162,14 @@ export function createEngine(options) {
                         audio.set(part, o);
                         o += part.length;
                     }
-                    const spliced = options.recordEvidence && locks.length > 1
+                    const spliced = recordLegacyGaps && locks.length > 1
                         ? await spliceContextFreeGaps(model, audio, rate, recorded, locks, index) : recorded;
                     const enriched = await addInsertionEvidence(model, audio, spliced, index, phrases);
                     recorded.splice(0, recorded.length, ...enriched);
                     if (model.insertionTeacher) {
                         // Auxiliary replay cannot replace primary events or change the live tracker.
                         // Only newly certified seam additions are published at end().
-                        const reviewTracker = createTracker(index, { mode, passage, phrases, acquireMs });
+                        const reviewTracker = createTracker(index, trackerOptions);
                         const review = createChecker(index, checkerOptions);
                         for (const e of insertionCells(enriched))
                             review.push(e, reviewTracker.push(trackerInput(e)));
@@ -156,7 +192,8 @@ export function createEngine(options) {
             }),
             pushEvidence: (e) => {
                 cells.add(e);
-                return feed(cells.ready(e.posteriors && e.posteriors.startFrame + e.posteriors.nFrames));
+                const decoded = e.posteriors && e.posteriors.startFrame + e.posteriors.nFrames;
+                return feed(cells.ready(decoded));
             },
             endEvidence: () => [...feed(cells.rest()), ...finish()],
             mistakes: () => [...checker.mistakes(), ...auxiliaryMistakes],
@@ -168,8 +205,6 @@ export function createEngine(options) {
         startFreeRecitation: (policy) => start("free", null, policy),
     };
 }
-/** Before its first lock the tracker searches once per second of evidence: shorter prefixes lock on the wrong ayah. */
-const ACQUIRE_MS = 1000;
 /**
  * Cuts an evidence stream into cells of `ms` audio by phoneme start, whatever chunks it arrives in. A cell is ready once
  * a phoneme from a later cell arrives or decoding has passed its end.
@@ -179,6 +214,7 @@ function evidenceGrid(ms) {
     let frameMs = 0;
     let inventory = "";
     let post = null;
+    const heads = new HeadsBuffer();
     const cellOf = (frame) => Math.floor((frame * frameMs) / ms);
     const cut = (n, until, decodedTo) => {
         const e = { inventory, frameMs, phonemes: held.slice(0, n), ...(decodedTo !== undefined && { decodedTo }) };
@@ -187,6 +223,11 @@ function evidenceGrid(ms) {
             const take = Math.max(0, Math.min(until, post.startFrame + post.ids.length / post.k) - post.startFrame);
             e.posteriors = { k: post.k, startFrame: post.startFrame, nFrames: take, ids: post.ids.splice(0, take * post.k), probs: post.probs.splice(0, take * post.k) };
             post.startFrame += take;
+            if (heads.length) {
+                const h = heads.take(take);
+                if (h)
+                    e.heads = h;
+            }
         }
         return e;
     };
@@ -200,6 +241,8 @@ function evidenceGrid(ms) {
                 post.ids.push(...Array.from(e.posteriors.ids));
                 post.probs.push(...Array.from(e.posteriors.probs));
             }
+            if (e.heads)
+                heads.add(e.heads);
         },
         /** Complete cells; `decoded`: the first frame whose phonemes may still be coming, when the source knows it. */
         ready(decoded) {

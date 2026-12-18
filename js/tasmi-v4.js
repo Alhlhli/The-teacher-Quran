@@ -273,6 +273,22 @@ export function track(index, passage, emit, mark) {
     if (candidate && previousWord &&
         (candidate.ayah !== previousWord.ayah || candidate.surah !== previousWord.surah) &&
         hit - candidate.start < Math.min(2, candidate.end - candidate.start)) return false;
+    // Adjacent possibilities can share the onset (e.g. الرحمن / الرحيم).
+    // Wait for the distinguishing sound before moving the visible pointer.
+    if (cur && previousWord && candidate && candidate !== previousWord &&
+        current <= cur.lastWord && hit < candidate.end) {
+      const prefix = index.text.slice(candidate.start, hit);
+      for (let i = current + 1; i <= Math.min(current + 2, cur.lastWord); i++) {
+        const other = index.words[i];
+        if (other.start + prefix.length <= other.end && index.text.startsWith(prefix, other.start)) return false;
+      }
+    }
+    const nextIndex = cur && cur.firstWord + maxWordInAyah;
+    const untracked = candidate && cur && current > nextIndex
+      ? index.words.slice(nextIndex, Math.min(current, nextIndex + 3)) : undefined;
+    const pendingWord = state === 'lost' && previousWord && cur
+      ? (cursor < previousWord.end ? previousWord : nextIndex <= cur.lastWord ? index.words[nextIndex] : undefined)
+      : undefined;
     if (candidate) {
       previousWord = candidate;
       const key = candidate.surah + ':' + candidate.ayah;
@@ -288,7 +304,7 @@ export function track(index, passage, emit, mark) {
       mark?.(index.words[current], hit, n);
     }
     if (state !== lastState || current !== lastWord) {
-      emit({ type:'position', state, observed:current < 0 ? [] : [{word:index.words[current]}] });
+      emit({ type:'position', state, untracked, pendingWord, observed:current < 0 ? [] : [{word:index.words[current]}] });
       lastWord = current;
       lastState = state;
     }
@@ -302,7 +318,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.8.0'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.8.4'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;

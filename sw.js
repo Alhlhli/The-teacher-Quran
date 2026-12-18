@@ -1,7 +1,7 @@
 'use strict';
 
-const SHELL = 'quran-shell-66a446ca';
-const RUNTIME = 'quran-runtime-66a446ca';
+const SHELL = 'quran-shell-36d306ca';
+const RUNTIME = 'quran-runtime-36d306ca';
 const ESSENTIALS = 'quran-qcf4-core-v1';
 const scope = self.registration.scope;
 
@@ -11,7 +11,7 @@ async function installShell() {
   const index = await fetch('./index.html', { cache: 'no-cache' });
   if (!index.ok) throw new Error('Could not load index.html');
   const html = await index.clone().text();
-  const assets = new Set(['./js/tasmi-rules.js?v=3.8.0','./js/tasmi-v4.js?v=3.8.0','./js/tasmi-feedback.js?v=3.8.0']);
+  const assets = new Set(['./js/tasmi-rules.js?v=3.8.0','./js/tasmi-v4.js?v=3.8.4','./js/tasmi-feedback.js?v=3.8.0']);
   for (const [, src] of html.matchAll(/<(?:link|script)\b[^>]*?\b(?:href|src)="([^"]+)"/gi)) {
     const url = new URL(src, scope);
     if (url.href.startsWith(scope) && !url.pathname.endsWith('/js/measure.js')) assets.add(url.href);
@@ -83,7 +83,7 @@ self.addEventListener('fetch', event => {
     })());
     return;
   }
-  if (req.url.startsWith('https://tilawa.dev/v1/runtime/ort/')) {
+  if (req.url.startsWith('https://tilawa.dev/v3/runtime/ort/')) {
     event.respondWith(cachedFirst(req, 'tilawa-runtime-v1'));
     return;
   }

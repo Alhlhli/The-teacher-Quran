@@ -65,6 +65,32 @@ async function sha256(bytes) {
     const d = new Uint8Array(await subtle.digest("SHA-256", bytes));
     return Array.from(d, (b) => b.toString(16).padStart(2, "0")).join("");
 }
+export const verifierKey = (v) => `${v.id}@${v.version}/${v.file}`;
+/** Fetches and SHA-256-verifies the Tilawa v5 word verifier ONNX into `storage` (cached on subsequent loads). */
+export async function fetchWordVerifier(o) {
+    const v = o.verifier;
+    const key = verifierKey(v);
+    const cached = await o.storage.get(key);
+    if (cached && cached.length === v.bytes)
+        return { verifier: v, bytes: cached, fromCache: true };
+    if (cached)
+        await o.storage.delete(key);
+    const fetchFn = o.fetch ?? ((u) => fetch(u));
+    const res = await fetchFn(v.base + v.file);
+    if (!res.ok)
+        throw new Error(`${res.status} fetching ${v.base + v.file}`);
+    const bytes = await readAll(res, v.bytes, o.onProgress);
+    if (bytes.length !== v.bytes)
+        throw new ModelIntegrityError(`Truncated ${key}: ${bytes.length} of ${v.bytes} bytes`);
+    const digest = await sha256(bytes);
+    if (digest !== null && digest !== v.sha256)
+        throw new ModelIntegrityError(`Checksum mismatch for ${key}`);
+    const held = (await o.storage.keys()).filter((k) => k !== key && k.startsWith(`${v.id}@`));
+    for (const k of held)
+        await o.storage.delete(k);
+    await o.storage.put(key, bytes);
+    return { verifier: v, bytes, fromCache: false };
+}
 export function memoryStorage() {
     const m = new Map();
     return {

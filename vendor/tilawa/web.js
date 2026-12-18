@@ -1,13 +1,19 @@
 /** `@tilawa/core/web`: onnxruntime-web (WebGPU, then WASM), Cache API storage, microphone capture. */
 import * as ort from "./ort.all.min.mjs";
-import { fetchModel, memoryStorage } from "./runtime/models.js";
-import { cacheStorage, loadWebModel } from "./runtime/web.js";
+import { fetchModel, fetchWordVerifier, memoryStorage } from "./runtime/models.js";
+import { ortBackend } from "./runtime/ort.js";
+import { createWordVerifier } from "./runtime/word-verifier.js";
+import { cacheStorage, loadWebModel as loadRuntimeWebModel } from "./runtime/web.js";
+import { MODEL_REGISTRY } from "./registry.js";
 import { Resampler, Vad } from "./runtime/audio.js";
 import { MicrophoneError, SessionEndedError } from "./errors.js";
 import { createTilawaWith, fetchReference, holding, tierKey } from "./tilawa.js";
 import { internals } from "./session.js";
 import { DEFAULTS } from "./defaults.js";
-export { cacheStorage, loadWebModel };
+import { autoWebTier } from "./web-device.js";
+export { cacheStorage };
+/** Loads a tier with onnxruntime-web and warms it up. `registry` defaults to `MODEL_REGISTRY` (v3). */
+export const loadWebModel = (o = {}) => loadRuntimeWebModel({ ...o, registry: o.registry ?? MODEL_REGISTRY });
 export { decodeWav } from "./runtime/wav.js";
 /** Model + reference (cached in the Cache API), then a ready `Tilawa`. */
 export function createTilawa(options = {}) {
@@ -15,13 +21,7 @@ export function createTilawa(options = {}) {
 }
 const defaultStorage = () => typeof caches !== "undefined" ? cacheStorage(DEFAULTS.cacheName) : memoryStorage();
 const web = {
-    autoTier() {
-        const nav = (globalThis.navigator ?? {});
-        if (typeof nav.deviceMemory === "number" && nav.deviceMemory < 4)
-            return "lite";
-        const mobile = nav.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent ?? "");
-        return mobile && !("gpu" in nav) ? "lite" : "full";
-    },
+    autoTier: () => autoWebTier(globalThis.navigator ?? {}),
     async loadModel(o, ctx) {
         const storage = o.storage ?? defaultStorage();
         const fetched = await fetchModel({
@@ -38,19 +38,65 @@ const web = {
             tier: ctx.tier,
             registry: ctx.registry,
             storage: holding(tierKey(fetched.tier), fetched.bytes),
-            providers: o.providers,
+            // WASM only by default: onnxruntime-web's WebGPU (JSEP) Slice kernel mishandles the models' reversed-mask Slice,
+            // so the warm-up always failed there and fell back to WASM anyway (#39).
+            providers: o.providers ?? ["wasm"],
             threads: o.threads,
             wasmPaths: o.wasmPaths ?? (version ? `${ctx.assetBase}runtime/ort/${version}/` : undefined),
         });
         ctx.progress("warmup", 1, 1, fetched.fromCache);
         const t = fetched.tier;
+        const vSpec = o.wordVerifier === undefined ? ctx.registry.verifier : undefined;
+        if (vSpec && vSpec.inventory === model.manifest.inventory) {
+            try {
+                const vf = await fetchWordVerifier({ verifier: vSpec, storage, fetch: ctx.fetch });
+                const vBackend = await ortBackend(ort, vf.bytes, "onnxruntime-web", {
+                    executionProviders: ["wasm"],
+                    intraOpNumThreads: o.threads ?? 1,
+                });
+                model.wordVerifier = createWordVerifier(vSpec, vBackend);
+            }
+            catch {
+                // Optional on older mirrors that do not serve the v5 word verifier yet.
+            }
+        }
         return {
             model,
-            info: { id: t.id, version: t.version, sha256: t.sha256, tier: t.tier, backend: model.backend.name, fallbacks: model.fallbacks },
+            info: {
+                id: t.id,
+                version: t.version,
+                sha256: t.sha256,
+                tier: t.tier,
+                backend: model.backend.name,
+                fallbacks: model.fallbacks,
+                ...(model.wordVerifier
+                    ? { wordVerifier: { id: model.wordVerifier.spec.id, version: model.wordVerifier.spec.version, sha256: model.wordVerifier.spec.sha256 } }
+                    : {}),
+            },
         };
     },
-    loadReference: (o, ctx) => fetchReference(ctx, o.storage ?? defaultStorage()),
+    loadReference: (o, ctx, ref) => fetchReference(ctx, o.storage ?? defaultStorage(), ref),
     listen: startMicrophone,
+    telemetry: () => ({ platform: "web", app: globalThis.location?.hostname || "web", store: localStore }),
+};
+/** localStorage, where the page may use it (it throws in some private modes and sandboxed frames). */
+const localStore = {
+    get(key) {
+        try {
+            return globalThis.localStorage?.getItem(key) ?? null;
+        }
+        catch {
+            return null;
+        }
+    },
+    set(key, value) {
+        try {
+            globalThis.localStorage?.setItem(key, value);
+        }
+        catch {
+            /* the id then lasts this page load */
+        }
+    },
 };
 const CONSTRAINTS = {
     audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },

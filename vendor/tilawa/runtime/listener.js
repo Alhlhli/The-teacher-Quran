@@ -1,5 +1,12 @@
+import { HeadsBuffer } from "../engine/index.js";
 import { Resampler } from "./audio.js";
 import { Fbank } from "./fbank.js";
+import { SnrEstimator } from "./snr.js";
+/** Tilawa-v2 head names in one streaming graph (`modal/v2_student_export.py`). */
+export const V2_HEADS = ["inter1_log_probs", "timing_log_probs", "gem", "boundary", "conf", "speech_state", "tafkheem", "ghunna", "qalqalah"];
+/** Whether a graph's outputs include any Tilawa-v2 head. */
+export const isMultiHead = (outputs) => V2_HEADS.some((h) => h in outputs);
+const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 const round4 = (x) => Math.round(x * 1e4) / 1e4;
 /**
  * Streaming phoneme listener: fbank, then the streaming Zipformer one window at a time, then a greedy CTC decode.
@@ -19,6 +26,21 @@ export function createListener(model, options = {}) {
     let feats = [];
     let consumed = 0;
     let fbankFrames = 0;
+    const keepFbank = !!options.keepFbank;
+    const maxHistory = options.fbankHistoryFrames ?? 2000;
+    let fbankRing = [];
+    let fbankRingStart = 0;
+    const pushFbankHistory = (frames) => {
+        if (!keepFbank || !frames.length)
+            return;
+        for (const f of frames)
+            fbankRing.push(f);
+        const excess = fbankRing.length - maxHistory;
+        if (excess > 256) {
+            fbankRing = fbankRing.slice(excess);
+            fbankRingStart += excess;
+        }
+    };
     /** Output frames decoded so far, and the first frame not yet emitted. */
     let outFrames = 0;
     let emitted = 0;
@@ -29,6 +51,64 @@ export function createListener(model, options = {}) {
     let done = [];
     let ids = [];
     let probs = [];
+    const wantHeads = options.heads ?? !!options.posteriors;
+    /** Set at the first window whose outputs carry a v2 head. */
+    let multi = false;
+    const heads = new HeadsBuffer();
+    const snr = new SnrEstimator();
+    /** SNR of every fbank frame not yet folded into a 40 ms frame. */
+    let snrFrames = [];
+    let snrFrom = 0;
+    /** The v2 rows of the `n` 40 ms frames this window keeps, at 40 ms frame `at`. */
+    function collectHeads(out, n, at) {
+        const h = { startFrame: at, nFrames: n, vocab };
+        const rows = (name, w, frames, map) => {
+            const t = out[name];
+            if (!t)
+                return undefined;
+            const d = t.data.subarray(0, frames * w);
+            return map ? map(d) : Array.from(d);
+        };
+        h.inter1 = rows("inter1_log_probs", vocab, n);
+        // Output frame t covers fbank frames 4t..4t+3; a frame past the audio reads 0 dB.
+        h.snr = Array.from({ length: n }, (_, t) => {
+            const a = 4 * (at + t) - snrFrom;
+            const xs = snrFrames.slice(Math.max(0, a), Math.max(0, a + 4));
+            return xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : 0;
+        });
+        const drop = 4 * (at + n) - snrFrom;
+        if (drop > 0)
+            (snrFrames = snrFrames.slice(drop), (snrFrom += drop));
+        const nAux = 2 * n;
+        const softmax3 = (d) => {
+            const o = [];
+            for (let i = 0; i + 3 <= d.length; i += 3) {
+                const m = Math.max(d[i], d[i + 1], d[i + 2]);
+                const e = [Math.exp(d[i] - m), Math.exp(d[i + 1] - m), Math.exp(d[i + 2] - m)];
+                const z = e[0] + e[1] + e[2];
+                o.push(e[0] / z, e[1] / z, e[2] / z);
+            }
+            return o;
+        };
+        const aux = { startFrame: 2 * at, nFrames: nAux };
+        aux.timing = rows("timing_log_probs", vocab, nAux);
+        aux.gem = rows("gem", 2, nAux, (d) => { const o = []; for (let i = 0; i + 2 <= d.length; i += 2)
+            o.push(sigmoid(d[i + 1] - d[i])); return o; });
+        aux.boundary = rows("boundary", 1, nAux, (d) => Array.from(d, sigmoid));
+        aux.conf = rows("conf", 1, nAux, (d) => Array.from(d, sigmoid));
+        aux.speechState = rows("speech_state", 3, nAux, softmax3);
+        aux.tafkheem = rows("tafkheem", 3, nAux, softmax3);
+        aux.ghunna = rows("ghunna", 3, nAux, softmax3);
+        aux.qalqalah = rows("qalqalah", 3, nAux, softmax3);
+        for (const k of Object.keys(aux))
+            if (aux[k] === undefined)
+                delete aux[k];
+        if (Object.keys(aux).length > 2)
+            h.aux = aux;
+        if (!h.inter1)
+            delete h.inter1;
+        heads.add(h);
+    }
     async function step(window, keep) {
         const x = new Float32Array(m.window * m.fbank.mels);
         window.forEach((f, i) => x.set(f, i * m.fbank.mels));
@@ -36,6 +116,11 @@ export function createListener(model, options = {}) {
         states = Object.fromEntries(m.states.map((s) => [s.name, out[`new_${s.name}`]]));
         const lp = out.log_probs.data;
         const n = Math.min(keep, lp.length / vocab);
+        multi ||= isMultiHead(out);
+        if (multi && wantHeads)
+            collectHeads(out, n, outFrames);
+        else
+            snrFrames = [];
         for (let t = 0; t < n; t++) {
             const row = lp.subarray(t * vocab, (t + 1) * vocab);
             const top = topK(row, k);
@@ -81,6 +166,11 @@ export function createListener(model, options = {}) {
             ids = ids.slice(n * k);
             probs = probs.slice(n * k);
         }
+        if (multi && wantHeads) {
+            const h = heads.take(until - emitted);
+            if (h)
+                e.heads = h;
+        }
         done = [];
         emitted = until;
         return e;
@@ -103,6 +193,20 @@ export function createListener(model, options = {}) {
         get decoded() {
             return emitted;
         },
+        fbankSlice(startFrame10ms, endFrame10ms) {
+            if (!keepFbank)
+                return null;
+            const a = Math.floor(startFrame10ms);
+            const b = Math.floor(endFrame10ms);
+            if (b <= a || a < fbankRingStart || b > fbankRingStart + fbankRing.length)
+                return null;
+            const mels = m.fbank.mels;
+            const out = new Float32Array((b - a) * mels);
+            const base = a - fbankRingStart;
+            for (let i = 0; i < b - a; i++)
+                out.set(fbankRing[base + i], i * mels);
+            return out;
+        },
         async push(samples, sampleRate) {
             if (sampleRate !== m.sampleRate) {
                 if (!resampler || resampler.from !== sampleRate)
@@ -112,6 +216,10 @@ export function createListener(model, options = {}) {
             const f = fbank.push(samples);
             fbankFrames += f.length;
             feats.push(...f);
+            pushFbankHistory(f);
+            if (wantHeads && (multi || outFrames === 0))
+                for (const x of f)
+                    snrFrames.push(snr.push(x));
             await drain();
             return flush(false);
         },
@@ -120,6 +228,10 @@ export function createListener(model, options = {}) {
                 const f = fbank.push(resampler.flush());
                 fbankFrames += f.length;
                 feats.push(...f);
+                pushFbankHistory(f);
+                if (wantHeads && (multi || outFrames === 0))
+                    for (const x of f)
+                        snrFrames.push(snr.push(x));
             }
             const total = outputsFor(fbankFrames);
             const pad = new Float32Array(m.fbank.mels).fill(m.fbank.padValue);

@@ -13,7 +13,7 @@ async function run() {
     let assetsReady = false;
     await context.route('**/*', route => {
       const url = route.request().url();
-      if (url.startsWith(origin + '/') || (!assetsReady && url.startsWith('https://tilawa.dev/v1/'))) return route.continue();
+      if (url.startsWith(origin + '/') || (!assetsReady && url.startsWith('https://tilawa.dev/v3/'))) return route.continue();
       return route.abort();
     });
     const page = await context.newPage();
@@ -68,7 +68,7 @@ async function run() {
     const checkAlerts=process.argv.includes('--alerts') || process.argv.includes('--medium-alerts');
     const result=await page.evaluate(async ({checkAlerts})=>{
       const {createTilawa} = await import('./vendor/tilawa/web.js');
-      const tilawa = await createTilawa({tier:'lite',providers:['wasm']});
+      const tilawa = await createTilawa({telemetry:false,tier:'lite',providers:['wasm']});
       const ctx = new OfflineAudioContext(1,16000,16000);
       const audio = await ctx.decodeAudioData(await (await fetch('sound/minshawi/001.mp3')).arrayBuffer());
       const session = tilawa.startMemorization({surah:1,fromAyah:1,toAyah:7});

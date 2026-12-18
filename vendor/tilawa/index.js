@@ -11,10 +11,12 @@ export { ayahsRecited } from "./recited.js";
 // Reference
 export { loadReferenceIndex } from "./engine/index.js";
 // Models
-export { MODEL_REGISTRY, withBase } from "./runtime/registry.js";
-export { MODEL_BUDGET_BYTES, fetchModel, memoryStorage } from "./runtime/models.js";
+export { withBase } from "./runtime/registry.js";
+export { MODEL_REGISTRY, MODEL_REGISTRY_V2, MODEL_REGISTRY_V1 } from "./registry.js";
+export { MODEL_BUDGET_BYTES, fetchModel, fetchWordVerifier, memoryStorage, verifierKey } from "./runtime/models.js";
+export { createWordVerifier } from "./runtime/word-verifier.js";
 export { ortBackend } from "./runtime/ort.js";
 // Defaults, version, errors
-export { DEFAULTS, REFERENCE } from "./defaults.js";
+export { DEFAULTS, REFERENCE, REFERENCES } from "./defaults.js";
 export { SDK_VERSION } from "./version.js";
 export { MicrophoneError, ModelBudgetError, ModelIntegrityError, SessionEndedError, TilawaLoadError } from "./errors.js";

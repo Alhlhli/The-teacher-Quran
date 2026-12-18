@@ -1,10 +1,14 @@
 import { PosteriorFrames } from "./ctc.js";
-import { MID_WORD_START, UNIT, alignSubstring, collapseHeld, insertionCost, isHeld } from "./fuzzy.js";
+import { CONSONANTS, MID_WORD_START, UNIT, alignSubstring, collapseHeld, fitBounds, growingFit, insertionCost, isHeld } from "./fuzzy.js";
 import { EVENT_SCHEMA_VERSION } from "./events.js";
 import { EvidenceError } from "./evidence.js";
+import { minGapFrames } from "./gap-decode.js";
 import { createLocalSearch } from "./local.js";
+import { fatihaMeta, gramLookup, normalizePhonemesForReference, wordStartFn } from "./reference.js";
 import { letterSkeleton } from "./parallel-phrases.js";
 import { continuationDecision, longestSpanAt, spanId, slotSpans } from "./slot-spans.js";
+import { Hypotheses } from "./hypotheses.js";
+import { splitBoundaries } from "./multihead.js";
 const MAX_BASMALA_PER = 0.25;
 /** The largest prior bonus, in `UNIT`s; below `minSeparation` so a prior alone never separates. */
 const MAX_PRIOR_BONUS = UNIT / 2;
@@ -27,11 +31,79 @@ const WINDOW = 48;
 const LOST_AFTER = 24;
 /** A global lock within this many ayahs of the local bookmark is the local search's to follow, not a jump. */
 const NEAR_AYAHS = 2;
+/**
+ * refinements.declaredLeadIn, refinements.declaredMove: the ayahs before the declared ayah a reciter may lead in from,
+ * reading into the passage: as many as `NEAR_AYAHS`, the ayahs past the passage a rival near it may open.
+ */
+const LEAD_AYAHS = NEAR_AYAHS;
 /** Phonemes by which recent cost lags a deviation: half the local search's recent-cost window. */
 const WEAK_LAG = 8;
 /** A new local run shows once its last this many phonemes cost at most `CONFIRM_COST` plain edits each on average. */
 const CONFIRM = 3;
 const CONFIRM_COST = 0.34;
+/**
+ * refinements.declaredStart: the declared opening locks once this many phonemes were heard (leading phrases set aside),
+ * or its whole first word when that is shorter, and never on fewer than `CONFIRM`, the evidence a new local run shows
+ * on. Nine ayahs in ten open on a first word of five phonemes or more (median 8), so the first word shows while it is
+ * still being said; the fifth phoneme is heard past the first syllable, so the lock does not rest on the last sound
+ * heard (where a sound cut off or held blurs it).
+ */
+const DECLARED_MIN = 5;
+/** refinements.declaredStart: the reference a fit of an opening reads, from the opening on (as `fitAt`). */
+const FIT_REACH = 2 * WINDOW;
+/**
+ * refinements.declaredStart: a rival opening is in play while its fit of the speech is less than this much worse than
+ * the declared opening's: half an edit, so an opening a held length away is in play, and one an edit away is told
+ * apart.
+ */
+const DISTINCT = UNIT / 2;
+/** refinements.declaredMove: `rivalAhead`'s answer while near rivals fit the speech alike: the contest stays open. */
+const HELD = -2;
+/**
+ * refinements.declaredStart: every ayah's opening (the first phoneme of its first spoken word), sorted by the reference
+ * text a fit of it reads, as `fitBounds` walks them: the rivals of a declared opening. Built once per reference.
+ */
+const openingsByText = new WeakMap();
+function ayahOpenings(index) {
+    let sorted = openingsByText.get(index);
+    if (sorted)
+        return sorted;
+    const openings = [];
+    let last = null;
+    for (const w of index.words) {
+        if (w.end <= w.start || (last && last.surah === w.surah && last.ayah === w.ayah))
+            continue;
+        last = w;
+        openings.push({ offset: w.start, text: index.phonemes.slice(w.start, w.start + FIT_REACH) });
+    }
+    openings.sort((a, b) => (a.text < b.text ? -1 : a.text > b.text ? 1 : a.offset - b.offset));
+    openingsByText.set(index, (sorted = Int32Array.from(openings, (o) => o.offset)));
+    return sorted;
+}
+/**
+ * Phonemes of a word heard as written that count it as heard (all of a shorter word's), as the checker counts a visit
+ * as reciting a word (`counts` in checker.ts: two of its phonemes consumed, all of a shorter word's).
+ */
+const ADVANCE_MATCHES = 2;
+/**
+ * refinements.consonantConfirm: consonants of a later word of the run heard as written before it shows (all of a word
+ * with fewer). Two, as `ADVANCE_MATCHES` counts two sounds for a visit to count as reciting a word, but consonants:
+ * every consonant carries a vowel, so the first consonant and its vowel are two sounds that many words share.
+ */
+const CONFIRM_CONSONANTS = ADVANCE_MATCHES;
+/**
+ * refinements.rivalHold: phonemes of the word heard as written after which the run's order wins over a rival that
+ * still fits as well (all of a shorter word's). Four: two syllables, each a consonant and its vowel, the evidence
+ * `consonantConfirm` asks of a word (`CONFIRM_CONSONANTS`) counted in sounds heard as written. A rival that still fits
+ * as well after them is the same text (a refrain, a phrase said twice), which no wait tells apart, so the order the
+ * reciter is reading in decides.
+ */
+const RIVAL_MATCHES = 2 * CONFIRM_CONSONANTS;
+/**
+ * refinements.consonantConfirm: below this decoder confidence, the first phoneme heard after a pause may be a breath or
+ * a stray sound rather than speech, making the entry into a word weak evidence.
+ */
+const BREATH_CONFIDENCE = 0.6;
 /**
  * After a skipped takbir, al-Fatiha's opening gets this bonus: in prayer each rak'ah restarts with it, and its al-hamd
  * opening is shared with five other passages, so the half-edit `prior` bonus couldn't separate it.
@@ -55,6 +127,8 @@ const MIN_REPEAT = 8;
 const MAX_REPEAT = 40;
 const REPEAT_MAX_COST = 0.15;
 const ayahCompare = (a, b) => a.surah - b.surah || a.ayah - b.ayah;
+/** Mushaf order of two words. */
+const refOrder = (a, b) => ayahCompare(a, b) || a.word - b.word;
 /** Local recent cost above this, in plain edits per phoneme, is the misfit that starts a hold. */
 export const MISFIT_MAX_COST = 0.35;
 /** Commit separation, in plain edits: `max(COMMIT_MIN_SEPARATION, COMMIT_SEPARATION_SCALE / n)`. */
@@ -162,6 +236,8 @@ export function relocationSupport(anchorWords, heard, minSeparation = COMMIT_MIN
 export function trackerInput(evidence) {
     return { ...evidence, posteriors: undefined };
 }
+/** The live session and lab replay first search on the same one-second grid. */
+export const TRACKER_ACQUIRE_MS = 1000;
 export function createTracker(index, options = {}) {
     const maxGramOccurrences = options.maxGramOccurrences ?? 5000;
     const maxCandidates = options.maxCandidates ?? 64;
@@ -176,6 +252,29 @@ export function createTracker(index, options = {}) {
     const priorRange = options.priorRange;
     const jumpPhonemes = options.jumpPhonemes ?? 8;
     const memorization = options.mode === "memorization";
+    const wordAt = (r) => index.words.findIndex((w) => w.surah === r.surah && w.ayah === r.ayah && w.word === r.word);
+    const passage = options.passage && { from: wordAt(options.passage.from), to: wordAt(options.passage.to) };
+    const refine = options.refinements ?? {};
+    const declaredStart = memorization && refine.declaredStart !== false;
+    const declaredLeadIn = declaredStart && refine.declaredLeadIn !== false;
+    const declaredMove = declaredStart && refine.declaredMove !== false;
+    const noLostBeforeLock = memorization && refine.noLostBeforeLock !== false;
+    const consonantConfirm = refine.consonantConfirm !== false;
+    const rivalHold = refine.rivalHold !== false;
+    const passageWindow = memorization && refine.passageWindow !== false;
+    const restartNoEntry = refine.restartNoEntry !== false;
+    /** refinements.passageWindow: the declared passage's first and last words, and its phonemes; null without one. */
+    const bounds = passageWindow && passage && passage.from >= 0 && passage.to >= passage.from
+        ? { from: passage.from, to: passage.to, phonemes: { from: index.words[passage.from].start, to: index.words[passage.to].end } }
+        : null;
+    /**
+     * refinements.passageWindow: the local search at `offset` is inside the declared passage
+     * (`LocalSearchOptions.passage`).
+     */
+    const boundedAt = (offset) => !!bounds && offset >= bounds.phonemes.from && offset <= bounds.phonemes.to;
+    const isWordStart = wordStartFn(index);
+    const { basmala, ayah1Start: fatihaAyah1, ayah2Start: fatihaAyah2, rabbiWord: fatihaRabbi } = fatihaMeta(index);
+    let getGrams = null;
     const declaredPassage = options.passage ?? null;
     const startAyahWords = declaredPassage
         ? index.words.filter((w) => w.surah === declaredPassage.from.surah && w.ayah === declaredPassage.from.ayah)
@@ -191,16 +290,19 @@ export function createTracker(index, options = {}) {
         ? index.words.filter((w) => w.surah === declaredPassage.to.surah && w.ayah === declaredPassage.to.ayah)
         : null;
     const passageMaxOffset = endAyahWords?.length ? endAyahWords.at(-1).end : index.phonemes.length;
-    const wordStarts = new Set(index.words.map((w) => w.start));
-    const isWordStart = (offset) => wordStarts.has(offset);
-    const fatiha = index.words.filter((w) => w.surah === 1 && w.ayah === 1);
-    const basmala = index.phonemes.slice(fatiha[0].start, fatiha.at(-1).end);
-    const fatihaAyah2 = index.words.find((w) => w.surah === 1 && w.ayah === 2).start;
-    const fatihaRabbi = index.words.findIndex((w) => w.surah === 1 && w.ayah === 2 && w.word === 3);
     let observed = "";
     let observedConf = [];
     const observedFrames = [];
     const tokenIds = new Map([...index.tokens].map((t, i) => [t, i + 1]));
+    /** `ref-v3`: `|` is timing. It is split out of the phonemes and merged into blank in posterior rows. */
+    const boundaryToken = index.boundary;
+    const boundaryId = boundaryToken ? tokenIds.get(boundaryToken) : undefined;
+    const boundaryCost = options.boundaryCost ?? UNIT / 4;
+    /** Frames where a `|` run started, ascending; the latest few hundred. */
+    let boundaryFrames = [];
+    const hyps = options.hypotheses === false || (!options.hypotheses && !boundaryToken)
+        ? null
+        : new Hypotheses(typeof options.hypotheses === "object" ? options.hypotheses : {});
     /** Only the first acquisition reranks with posteriors; dropped at lock, so later global searches are decoded-only. */
     let posteriors = null;
     let decodedOnly = false;
@@ -246,6 +348,22 @@ export function createTracker(index, options = {}) {
     /** Spans already resolved or given up at the lost timeout. Not watched again. */
     const twinSettled = new Set();
     const allSpans = slotSpans(index);
+    /**
+     * The end frame of the latest phoneme heard, whether it may be a breath (heard after a pause, below
+     * `BREATH_CONFIDENCE`), and the word the local search's run is in (`consonantConfirm`, `declaredStart`).
+     */
+    let heardEnd = -1;
+    let breath = false;
+    /** A pause between a phoneme that ends at frame `end` and one that starts at `start`: the checker's labelled gap. */
+    const isPause = (end, start) => frameMs !== null && frameMs > 0 && start - end - 1 >= minGapFrames(frameMs);
+    let runWord = -1;
+    /** refinements.consonantConfirm: the run's word was entered on weak evidence (`weakEntry` in `localEvent`). */
+    let weakEntry = false;
+    /**
+     * refinements.rivalHold: the word the local search's best path is in, and the phonemes heard since it entered it (from
+     * a lock, those its path placed there).
+     */
+    let wordHeard = { word: -1, heard: "" };
     /** Every phoneme until the first lock, untrimmed, so a first-lock veto can see back to the speech onset. */
     let raw = "";
     let rawConf = [];
@@ -262,10 +380,11 @@ export function createTracker(index, options = {}) {
     const expectedHistory = [];
     /** The local search's cost for each of the last `CONFIRM` phonemes. */
     const stepCosts = [];
-    const includeBasmalaPhrase = !(passageStartAyah && passageStartAyah.surah === 1 && passageStartAyah.ayah === 1);
-    const phraseList = options.phrases
-        ? [...options.phrases.phrases, ...(includeBasmalaPhrase ? [{ name: "basmala", text: "", p: basmala }] : [])]
-        : [];
+    const phraseList = options.phrases ? [
+        ...options.phrases.phrases.map((phrase) => ({ ...phrase, p: normalizePhonemesForReference(phrase.p, index) })),
+        // A declared al-Fatiha from 1:1 starts with the basmala as its own first ayah, not a phrase to skip.
+        ...(passage && passage.from === 0 ? [] : [{ name: "basmala", text: "", p: basmala }]),
+    ] : [];
     /** The latest phonemes, with the local search's cost for each and its state before each, for phrase detection. */
     let heard = "";
     let heardCost = [];
@@ -332,13 +451,14 @@ export function createTracker(index, options = {}) {
     const fuzzyMatches = (query, queryConf) => {
         if (query.length < index.gramSize)
             return exactScan(query);
+        const lookup = (getGrams ??= gramLookup(index));
         const votes = new Map();
         for (let q = 0; q + index.gramSize <= query.length; q++) {
-            const hits = index.grams.get(query.slice(q, q + index.gramSize));
+            const hits = lookup(query.slice(q, q + index.gramSize));
             if (!hits || hits.length > maxGramOccurrences)
                 continue;
-            for (const pos of hits) {
-                const diagonal = Math.max(0, pos - q);
+            for (let h = 0; h < hits.length; h++) {
+                const diagonal = Math.max(0, hits[h] - q);
                 votes.set(diagonal, (votes.get(diagonal) ?? 0) + 1);
             }
         }
@@ -485,7 +605,7 @@ export function createTracker(index, options = {}) {
     const firstWord = (m) => index.wordAt(m.offset);
     const lastWord = (m) => index.wordAt(m.offset + Math.max(0, m.length - 1));
     const toCandidate = (m, confidence) => {
-        const end = ref(lastWord(m));
+        const end = ref(lockWord(m, observedAt));
         return { word: end, span: { start: ref(firstWord(m)), end }, confidence, cost: normCost(m), per: m.per, ...(m.basmala ? { prefix: "basmala" } : {}) };
     };
     const priorBonus = (m) => {
@@ -522,6 +642,53 @@ export function createTracker(index, options = {}) {
         return Math.max(bonus, best * MAX_PRIOR_BONUS * Math.min(1, Math.max(0, prior.weight)));
     };
     /** Overlapping or touching ranges describe one location, e.g. shifted spans of the same ayah. */
+    /** Observed indices with a heard `|` between them and the phoneme before. */
+    const boundaryObs = () => {
+        const out = new Set();
+        let j = 0;
+        for (let k = 1; k < observedFrames.length; k++) {
+            const a = observedFrames[k - 1].end, b = observedFrames[k].start;
+            while (j < boundaryFrames.length && boundaryFrames[j] <= a)
+                j++;
+            if (j < boundaryFrames.length && boundaryFrames[j] <= b)
+                out.add(k);
+        }
+        return out;
+    };
+    /** `boundaryCost` per heard boundary the candidate aligns inside a word. */
+    const boundaryPenalty = (m, heard) => {
+        let n = 0;
+        for (const op of m.path)
+            if ((op.op === "match" || op.op === "sub") && heard.has(op.obsAt) && !isWordStart(m.offset + op.refAt))
+                n++;
+        return n * boundaryCost;
+    };
+    /** Independent exact runs on either side of an edit can identify a passage even when a word is mangled. */
+    const hasAcquisitionFlanks = (m, boundaries) => {
+        if (!isWordStart(m.offset))
+            return false;
+        let left = 0, right = 0, rightBoundary = false;
+        for (const op of m.path) {
+            if (op.op !== "match")
+                break;
+            left++;
+        }
+        if (left < index.gramSize)
+            return false;
+        for (let i = left + 1; i < m.path.length; i++) {
+            const op = m.path[i];
+            if (op.op !== "match") {
+                right = 0;
+                rightBoundary = false;
+                continue;
+            }
+            right++;
+            rightBoundary ||= isWordStart(m.offset + op.refAt) && boundaries.has(op.obsAt);
+            if (rightBoundary && right >= index.gramSize && left + right >= minPhonemes)
+                return true;
+        }
+        return false;
+    };
     const sameLocation = (a, b) => a.offset <= b.offset + b.length && b.offset <= a.offset + a.length;
     /** Phoneme offset where the ayah containing `offset` starts. */
     const ayahOrigin = (offset) => {
@@ -547,33 +714,50 @@ export function createTracker(index, options = {}) {
      * `onsetCut`; anything still leading is stripped with the same phrase alignment.
      */
     const onsetSpeech = () => {
-        let text = raw.slice(onsetCut);
-        let conf = rawConf.slice(onsetCut);
-        if (!phraseList.length)
-            return { text, conf };
-        for (let guard = 0; guard < 6 && text.length; guard++) {
+        const cut = leadingPhrases(raw.slice(onsetCut), phraseList);
+        return { text: raw.slice(onsetCut + cut), conf: rawConf.slice(onsetCut + cut) };
+    };
+    /**
+     * Where each phrase ends when it leads the speech `rest[0, hi)` (0 when it does not): `leadingPhrases` asks again with
+     * the same speech on every phoneme heard before the first lock, so the answers are kept (a bounded memo, cleared
+     * at each lock: `startLocal`).
+     */
+    const phraseLeads = new Map();
+    const leadEnd = (phrase, rest, hi) => {
+        const key = `${phrase}\u0000${rest.slice(0, hi)}`;
+        const known = phraseLeads.get(key);
+        if (known !== undefined)
+            return known;
+        // Same alignment as `hear`: the phrase is the query, any reference offset may start it, and the cost cap is
+        // PHRASE_MAX_COST. Only a match that begins at the onset is a leading phrase.
+        const n = phrase.length;
+        const a = alignSubstring(rest, 0, hi, phrase, () => true);
+        const end = !a || a.start !== 0 || a.cost / UNIT / n > PHRASE_MAX_COST ||
+            a.path.filter((o) => o.op === "match" && o.obsAt >= n - 2).length < 2 ? 0 : a.end;
+        if (phraseLeads.size >= 4096)
+            phraseLeads.clear();
+        phraseLeads.set(key, end);
+        return end;
+    };
+    /** How many leading phonemes of `text` are finished phrases of `list`, said one after another. */
+    const leadingPhrases = (text, list) => {
+        let total = 0;
+        for (let guard = 0; guard < 6 && total < text.length; guard++) {
+            const rest = text.slice(total);
             let cut = 0;
-            for (const phrase of phraseList) {
+            for (const phrase of list) {
                 const n = phrase.p.length;
-                if (n < 2 || text.length < 2)
+                if (n < 2 || rest.length < 2)
                     continue;
-                const hi = Math.min(text.length, Math.ceil(n * 1.6) + 4);
-                // Same alignment as `hear`: the phrase is the query, any reference offset may start it, and the cost cap is
-                // PHRASE_MAX_COST. Only a match that begins at the onset is a leading phrase.
-                const a = alignSubstring(text, 0, hi, phrase.p, () => true);
-                if (!a || a.start !== 0 || a.end <= cut || a.cost / UNIT / n > PHRASE_MAX_COST)
-                    continue;
-                const heardEnd = a.path.filter((o) => o.op === "match" && o.obsAt >= n - 2).length;
-                if (heardEnd < 2)
-                    continue;
-                cut = a.end;
+                const end = leadEnd(phrase.p, rest, Math.min(rest.length, Math.ceil(n * 1.6) + 4));
+                if (end > cut)
+                    cut = end;
             }
             if (!cut)
                 break;
-            text = text.slice(cut);
-            conf = conf.slice(cut);
+            total += cut;
         }
-        return { text, conf };
+        return total;
     };
     /**
      * Alignment of every onset phone against the contiguous ayahs ending at this candidate. The run walks back an ayah
@@ -602,23 +786,37 @@ export function createTracker(index, options = {}) {
         const frames = posteriors;
         const self = frames ? frames.nll(toIds([...observed]), observedFrames[0].start, observedFrames.at(-1).end + 1) : 0;
         const matches = frames ? locate().map((m) => ({ ...m, cost: posteriorCost(frames, m, self), decodedCost: m.cost })) : locate();
-        const scored = matches.map((m) => ({ m, score: m.cost - priorBonus(m) })).sort((a, b) => a.score - b.score || a.m.offset - b.m.offset);
+        const heardBoundaries = boundaryFrames.length ? boundaryObs() : null;
+        const scored = matches
+            .map((m) => ({ m, score: m.cost - priorBonus(m) + (heardBoundaries ? boundaryPenalty(m, heardBoundaries) : 0) }))
+            .sort((a, b) => a.score - b.score || a.m.offset - b.m.offset);
         const distinct = [];
         for (const c of scored)
             if (!distinct.some((k) => sameLocation(k.m, c.m)))
                 distinct.push(c);
-        const fitting = distinct.filter((c) => c.m.per <= maxPer && fitCost(c.m) <= maxCost);
+        let fitting = distinct.filter((c) => c.m.per <= maxPer && fitCost(c.m) <= maxCost);
         const n = observed.length;
         const required = UNIT * Math.max(minSeparation, separationScale / n);
-        const decide = (pool) => {
+        if (passage) {
+            const inPassage = (c) => lastWord(c.m) >= passage.from && firstWord(c.m) <= passage.to;
+            const best = fitting.find(inPassage);
+            if (best)
+                fitting = fitting.filter((c) => inPassage(c) || Math.abs(c.score - best.score) >= required);
+        }
+        const decide = (pool, resolved = false) => {
             // How far each candidate leads the best other fitting candidate; negative when it trails.
             const lead = (c) => Math.min(...pool.filter((o) => o !== c).map((o) => o.score - c.score), Infinity);
             const top = pool[0];
-            const separated = top !== undefined && lead(top) >= required;
-            const terms = (c) => ({
-                fit: Math.max(0, 1 - c.m.per / maxPer) * Math.max(0, 1 - fitCost(c.m) / maxCost),
-                separation: Math.min(1, Math.max(0, 0.5 + lead(c) / (2 * required))),
-            });
+            const separated = top !== undefined && (resolved || lead(top) >= required);
+            const terms = (c) => {
+                const perFit = Math.max(0, 1 - c.m.per / maxPer);
+                const flankSupport = !everLocked && heardBoundaries && hasAcquisitionFlanks(c.m, heardBoundaries);
+                return {
+                    // The weighted cost cap still applies. Exact flanks keep one error from shrinking confidence twice.
+                    fit: perFit * (flankSupport ? 1 : Math.max(0, 1 - fitCost(c.m) / maxCost)),
+                    separation: Math.min(1, Math.max(0, 0.5 + lead(c) / (2 * required))),
+                };
+            };
             const confidence = (c) => {
                 const t = terms(c);
                 return t.fit * t.separation;
@@ -659,6 +857,17 @@ export function createTracker(index, options = {}) {
             return { event, lock: state === "locked" ? top.m : null, trace, top: top && n >= minPhonemes && confidence(top) > 0 ? top.m : null, state };
         };
         let decision = decide(fitting);
+        if (hyps) {
+            const { resolved } = hyps.update(fitting.map((c) => ({ firstWord: firstWord(c.m), lastWord: lastWord(c.m), score: c.score })), required);
+            if (decision.state === "ambiguous" && resolved)
+                decision = decide(fitting, true);
+            if (decision.state === "ambiguous") {
+                const shown = fitting.slice(0, hyps.retained.length || 1);
+                decision.event.hypotheses = shown.map((c) => toCandidate(c.m, 0));
+            }
+            if (decision.state === "locked")
+                hyps.reset();
+        }
         // First lock only. A suffix window can prefer a look-alike whose own ayah matches the tail. Score each
         // candidate on the contiguous ayahs back to the speech onset, and drop the commit when that winner is beaten
         // by the same margin that would commit a lock. A winner that is not beaten is left exactly as ranked.
@@ -680,14 +889,35 @@ export function createTracker(index, options = {}) {
         return { event: decision.event, lock: decision.lock, trace: decision.trace, top: decision.top };
     };
     const marked = (event) => (arm ? { ...event, spanHold: true } : event);
+    /** Word index of `r` (the words are in the mushaf's order). */
+    const wordOf = (r) => {
+        let [lo, hi] = [0, index.words.length - 1];
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (refOrder(index.words[mid], r) < 0)
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        return lo;
+    };
+    /** An event repeated (a hold, the take's end): what it withdrew was withdrawn when it was first sent. */
+    const settled = (event) => {
+        if (!event.withdrawn)
+            return event;
+        const { withdrawn: _, ...rest } = event;
+        return rest;
+    };
     const emit = (event, trace) => {
         const from = last?.state ?? null;
         const out = marked(event);
+        if (openingContest)
+            pageLit(openingContest, out);
         last = out;
         return options.trace ? { ...out, trace: trace(from) } : out;
     };
     const bare = (event) => {
-        const { spanHold: _, timeMs: __, trace: ___, ...rest } = event;
+        const { spanHold: _, timeMs: __, trace: ___, withdrawn: ____, ...rest } = event;
         return JSON.stringify(rest);
     };
     const unchanged = (event) => !!last && bare(last) === bare(event);
@@ -699,7 +929,13 @@ export function createTracker(index, options = {}) {
             return [];
         if (a.lock && !final)
             lockedOn = a.lock;
-        return [emit(a.event, a.trace)];
+        const out = emit(a.event, a.trace);
+        // refinements.noLostBeforeLock: a memorization session has not lost its place before it first found it. Only the
+        // report changes: `last` keeps the assessment, so trimming and re-emission work as before.
+        if (noLostBeforeLock && !everLocked && out.state === "lost" && !final) {
+            return [{ ...out, state: "acquiring", ...(out.trace && { trace: { ...out.trace, transition: { ...out.trace.transition, to: "acquiring" } } }) }];
+        }
+        return [out];
     };
     const quietTrace = (from, to, shortlist = []) => ({
         shortlist,
@@ -708,6 +944,8 @@ export function createTracker(index, options = {}) {
         decision: null,
     });
     const observe = (ph) => {
+        breath = heardEnd >= 0 && isPause(heardEnd, ph.start) && ph.conf < BREATH_CONFIDENCE;
+        heardEnd = ph.end;
         observedFrames.push({ start: ph.start, end: ph.end });
         observed += ph.p;
         observedConf.push(ph.conf);
@@ -830,8 +1068,123 @@ export function createTracker(index, options = {}) {
         observedConf = observedConf.slice(0, keep);
         observedFrames.length = keep;
     };
-    const startLocal = (m) => {
-        local = createLocalSearch(index, { offset: m.offset + m.length, origin: m.offset, edits: Math.round(m.per * m.length) }, passageMaxOffset);
+    /**
+     * How a lock's match entered its last word: on a risky step (its first phoneme there deleted or not heard as
+     * written, or one that may be a breath: heard after a pause, below `BREATH_CONFIDENCE`; `heardAt` gives an observed
+     * phoneme's frames and confidence), and how many of that word's phonemes it heard as written.
+     */
+    const lockEntry = (m, heardAt) => {
+        const w = index.words[lastWord(m)];
+        const inWord = m.path.filter((o) => o.op !== "ins" && m.offset + o.refAt >= w.start && m.offset + o.refAt < w.end);
+        const first = inWord[0];
+        let risky = !first || first.op !== "match";
+        if (first?.op === "match") {
+            const [at, before] = [heardAt(first.obsAt), heardAt(first.obsAt - 1)];
+            risky = !!at && !!before && isPause(before.end, at.start) && at.conf < BREATH_CONFIDENCE;
+        }
+        const once = (refAt, r) => m.offset + refAt === w.start || index.phonemes[m.offset + refAt - 1] !== r;
+        const consonants = inWord.filter((o) => o.op === "match" && CONSONANTS.has(o.ref) && once(o.refAt, o.ref)).length;
+        // refinements.consonantConfirm: the path's last `CONFIRM` heard phonemes up to the word's first, as the local
+        // search's step costs read them: not all heard as written.
+        let weak = !first;
+        if (first) {
+            let heard = 0;
+            for (let k = m.path.indexOf(first); k >= 0 && heard < CONFIRM; k--) {
+                const o = m.path[k];
+                if (o.op !== "del")
+                    heard++;
+                if (o.op !== "match")
+                    weak = true;
+            }
+        }
+        return { matches: inWord.filter((o) => o.op === "match").length, consonants, weak: weak || risky };
+    };
+    /** An observed phoneme's frames and decoder confidence, by its index in the observed string. */
+    const observedAt = (j) => (observedFrames[j] ? { ...observedFrames[j], conf: observedConf[j] } : undefined);
+    /**
+     * refinements.consonantConfirm, refinements.rivalHold: phonemes `heard` in word `wi` fit the opening of a word a
+     * skip forward from it lands on (a later word of its ayah, or the next ayah's first word; with `passageWindow`, none
+     * past the declared passage's end while the search is inside it) at no more cost than they fit the word itself: the
+     * reciter may have left the word out and be saying that one. With `misheard`, only when the word itself does not fit
+     * them as written: phonemes heard as written are the word's, the run's order decides, and the word shows at once. It
+     * reads only what was heard in the word, so a lock and the run that follows it judge a word alike, wherever the
+     * pushes fall.
+     */
+    const fitsElsewhere = (wi, heard, misheard) => {
+        if (!heard)
+            return false;
+        const fit = (start) => {
+            const f = growingFit(index.phonemes, start, Math.min(index.phonemes.length, start + 2 * heard.length + 2));
+            for (const p of heard)
+                f.push(p);
+            return f.cost();
+        };
+        const own = fit(index.words[wi].start);
+        if (own === null || (misheard && own === 0))
+            return false;
+        const end = ayahEndOf(wi);
+        let last = end < index.words.length && index.words[end].surah === index.words[wi].surah ? spoken(end) : -1;
+        if (last < 0)
+            last = end - 1;
+        if (boundedAt(index.words[wi].start))
+            last = Math.min(last, bounds.to);
+        for (let k = wi + 1; k <= last; k++) {
+            if (index.words[k].end <= index.words[k].start)
+                continue;
+            const cost = fit(index.words[k].start);
+            if (cost !== null && cost <= own)
+                return true;
+        }
+        return false;
+    };
+    /** The phonemes a lock on `m` heard in word `wi`, from the first one its path placed there. */
+    const heardIn = (m, wi) => {
+        const w = index.words[wi];
+        let heard = "";
+        for (const op of m.path) {
+            if (op.op === "del" || (op.op !== "ins" ? m.offset + op.refAt < w.start : !heard))
+                continue;
+            heard += op.op === "match" ? op.ref : op.obs;
+        }
+        return heard;
+    };
+    /**
+     * The word a lock on `m` shows, on the terms the local search shows a word by once it takes over: unless it opens an
+     * ayah, a later word the lock is still inside, while another word's opening fits what was heard of it as well
+     * (`fitsElsewhere`), shows only once two of its consonants were heard as written if it was entered on weak evidence
+     * (`consonantConfirm`), and four of its phonemes if what was heard of it is not all as written (`rivalHold`).
+     */
+    const lockWord = (m, heardAt) => {
+        const last = lastWord(m);
+        const before = spokenStep(last, -1);
+        if ((consonantConfirm || rivalHold) && before >= firstWord(m) && !opensAyah(last) && m.offset + m.length < index.words[last].end) {
+            const { matches, consonants, weak } = lockEntry(m, heardAt);
+            const length = index.words[last].end - index.words[last].start;
+            const heard = heardIn(m, last);
+            if (consonantConfirm && weak && consonants < Math.min(CONFIRM_CONSONANTS, consonantsOf(last)) && fitsElsewhere(last, heard, false))
+                return before;
+            if (rivalHold && matches < Math.min(RIVAL_MATCHES, length) && fitsElsewhere(last, heard, true))
+                return before;
+        }
+        return last;
+    };
+    const startLocal = (m, heardAt = observedAt) => {
+        // refinements.declaredStart: a new lock (a relocation, a reacquisition) ends the take's opening contest, and the
+        // second look a move waits for (refinements.declaredMove).
+        openingContest = null;
+        rejudge = null;
+        // The run goes on counting the matches the lock heard in its last word, from how it entered it
+        // (a relocation to a twin passage starts after a whole word, heard).
+        const entry = (consonantConfirm || rivalHold) && m.length > 0 ? lockEntry(m, heardAt) : { matches: 0, consonants: 0, weak: false };
+        runWord = m.length > 0 ? lastWord(m) : index.wordAt(Math.max(0, m.offset - 1));
+        weakEntry = consonantConfirm && entry.weak;
+        wordHeard = { word: runWord, heard: (consonantConfirm || rivalHold) && m.length > 0 ? heardIn(m, runWord) : "" };
+        local = createLocalSearch(index, { offset: m.offset + m.length, origin: m.offset, edits: Math.round(m.per * m.length), wordMatches: entry.matches, consonantMatches: entry.consonants }, {
+            countMatches: consonantConfirm || rivalHold,
+            countConsonants: consonantConfirm || rivalHold,
+            restartNoEntry,
+            ...(bounds && { passage: bounds.phonemes }),
+        });
         weak = false;
         pending = null;
         reacquiring = false;
@@ -841,6 +1194,7 @@ export function createTracker(index, options = {}) {
         everLocked = true;
         raw = "";
         rawConf = [];
+        phraseLeads.clear();
         onsetCut = 0;
         surahStart = false;
         basmalaHeard = false;
@@ -856,6 +1210,9 @@ export function createTracker(index, options = {}) {
     /** Neither a jump nor a passage change happened, so the bookmark stays where local tracking last trusted it. */
     const expectedWhileLost = () => frozen ?? steady;
     const near = (m, offset) => {
+        // refinements.passageWindow: the local search, inside the passage, does not jump past its end.
+        if (boundedAt(offset) && lastWord(m) > bounds.to)
+            return false;
         const a = index.words[lastWord(m)];
         const b = index.words[index.wordAt(Math.max(0, offset - 1))];
         return a.surah === b.surah && Math.abs(a.ayah - b.ayah) <= NEAR_AYAHS;
@@ -944,7 +1301,7 @@ export function createTracker(index, options = {}) {
         }
         if (memorization)
             frozen ??= steady;
-        const anchor = last;
+        const anchor = settled(last);
         holding = anchor;
         local = null;
         weak = false;
@@ -1163,10 +1520,38 @@ export function createTracker(index, options = {}) {
         }
         return emit(event, (from) => quietTrace(from, "locked"));
     };
+    /** Word `wi` is its ayah's first spoken word. */
+    const opensAyah = (wi) => spoken(ayahStartOf(wi)) === wi;
+    /** refinements.consonantConfirm: the consonants of word `wi`, a doubled one once (as the local search counts them). */
+    const consonantsOf = (wi) => {
+        const w = index.words[wi];
+        let n = 0;
+        for (let k = w.start; k < w.end; k++)
+            if (CONSONANTS.has(index.phonemes[k]) && (k === w.start || index.phonemes[k - 1] !== index.phonemes[k]))
+                n++;
+        return n;
+    };
+    /**
+     * refinements.consonantConfirm: the run's word `wi`, entered on weak evidence, has fewer than `CONFIRM_CONSONANTS` of
+     * its consonants heard as written, and what was heard of it fits another word's opening as well (`fitsElsewhere`).
+     */
+    const unconfirmed = (wi, pos) => consonantConfirm && weakEntry && pos.consonantMatches < Math.min(CONFIRM_CONSONANTS, consonantsOf(wi)) && wordHeard.word === wi &&
+        fitsElsewhere(wi, wordHeard.heard, false);
+    /**
+     * refinements.rivalHold: what was heard in word `wi`, not all as written, fits another word's opening in the window
+     * as well (`fitsElsewhere`), and fewer than `RIVAL_MATCHES` of its phonemes (all of a shorter word's) were heard as
+     * written.
+     */
+    const contested = (wi, pos) => rivalHold && pos.wordMatches < Math.min(RIVAL_MATCHES, index.words[wi].end - index.words[wi].start) && wordHeard.word === wi &&
+        fitsElsewhere(wi, wordHeard.heard, true);
     /** The local search's position as an event, or null when its word and run start haven't changed. */
     const localEvent = (shortlist) => {
         const pos = local.position();
-        const word = ref(index.wordAt(pos.offset - 1));
+        const at = index.wordAt(pos.offset - 1);
+        // refinements.declaredStart: while the take's speech may still be another ayah's opening, the declared opening's
+        // words show only as far as every rival in play shares them.
+        const shown = Math.min(at, openingContest ? openingContest.shows : Infinity);
+        const word = ref(shown);
         const length = pos.offset - pos.origin;
         const per = length ? pos.edits / length : 0;
         const confidence = Math.max(0, 1 - per / maxPer) * Math.max(0, 1 - pos.recentCost / maxCost);
@@ -1175,19 +1560,43 @@ export function createTracker(index, options = {}) {
         if (last.state === "locked" && JSON.stringify([prev.word, prev.span.start]) === JSON.stringify([word, candidate.span.start]))
             return null;
         const newRun = JSON.stringify(prev.span.start) !== JSON.stringify(candidate.span.start);
+        // A weak local search jumps around chasing evidence that may belong elsewhere; only its current run may advance. So
+        // too while near rivals hold the take's opening contest open (refinements.declaredMove): the speech is one of theirs.
+        if ((weak || openingContest?.held) && newRun)
+            return null;
         const newAyah = prev.word.surah !== word.surah || prev.word.ayah !== word.ayah;
         // A skip, restart or ayah crossing shows once its landing fits over recent steps.
         if (newRun && (stepCosts.length < CONFIRM || stepCosts.slice(-CONFIRM).reduce((a, b) => a + b, 0) / CONFIRM > CONFIRM_COST))
             return null;
         if (newAyah && (stepCosts.length < 2 || stepCosts.slice(-2).reduce((a, b) => a + b, 0) / 2 > CONFIRM_COST))
             return null;
+        if (at !== runWord) {
+            runWord = at;
+            // refinements.consonantConfirm: one of the run's last `CONFIRM` phonemes, this word's first among them, was not
+            // heard as written (or may be a breath).
+            weakEntry = consonantConfirm && (breath || pos.stepCost > 0 || stepCosts.some((c) => c > 0));
+        }
+        const later = !newRun && last.state === "locked" && shown === at && refOrder(word, prev.word) > 0;
+        let observed = candidate;
+        // refinements.consonantConfirm, refinements.rivalHold: a later word of the run that is not an ayah's first word
+        // waits for its own evidence while the search is still inside it. Meanwhile the word before it, if the run has gone
+        // past it without showing it and heard it as a visit counts a word read (`ADVANCE_MATCHES`), shows on its own: no
+        // word that was heard is kept dark, and none shows with the next one. A word the path left out whole stays dark.
+        if (later && !opensAyah(at) && pos.offset < index.words[at].end && (unconfirmed(at, pos) || contested(at, pos))) {
+            const before = spokenStep(at, -1);
+            if (before < 0 || refOrder(ref(before), prev.word) <= 0)
+                return null;
+            if (pos.previousMatches < Math.min(ADVANCE_MATCHES, index.words[before].end - index.words[before].start))
+                return null;
+            observed = { ...candidate, word: ref(before), span: { ...candidate.span, end: ref(before) } };
+        }
         const event = {
             type: "position",
             v: EVENT_SCHEMA_VERSION,
             timeMs: lastFrame * (frameMs ?? 0),
             referenceVersion: index.version,
-            expected: expectedFor(word),
-            observed: [candidate],
+            expected: expectedFor(observed.word),
+            observed: [observed],
             state: "locked",
         };
         emittedSinceLock = true;
@@ -1255,7 +1664,45 @@ export function createTracker(index, options = {}) {
     const follow = (evidence) => {
         const events = [];
         for (const ph of evidence.phonemes) {
+            const onset = heardEnd >= 0 && isPause(heardEnd, ph.start);
             observe(ph);
+            // refinements.declaredMove: after a move, the first onset after a pause is judged again against the declared
+            // opening and its rivals (`rejudge`); so is the onset after a pause while near rivals hold the contest open.
+            if (onset && (rejudge === "after" || (openingContest?.held && declaredMove))) {
+                if (openingContest?.held)
+                    openingContest = null;
+                rejudge = "on";
+                opening = "";
+                openingFrames = [];
+                onsets = [];
+                onsetFits = [];
+                openingEnd = -1;
+            }
+            // refinements.declaredStart: the reciter started another ayah that opens like the declared one: the lock on the
+            // declared opening is let go, and global search finds where they are; or, when that ayah is near the passage
+            // (refinements.declaredMove), the lock moves there on the speech since the onset.
+            if (openingContest) {
+                const contest = openingContest;
+                const rival = hearContest(ph);
+                if (rival !== null) {
+                    local = null;
+                    weak = false;
+                    pending = null;
+                    reacquiring = true;
+                    const moved = rival >= 0 ? rivalLock(rival, contest) : null;
+                    if (moved) {
+                        events.push(moved);
+                        continue;
+                    }
+                }
+            }
+            if (rejudge === "on" && local) {
+                const moved = rejudgeOnset(ph);
+                if (moved) {
+                    events.push(moved);
+                    continue;
+                }
+            }
             if (!local) {
                 const heardPhrase = hear(ph.p, null, NaN);
                 if (heardPhrase) {
@@ -1272,6 +1719,10 @@ export function createTracker(index, options = {}) {
             }
             const before = local.save();
             local.step(ph.p);
+            if (consonantConfirm || rivalHold) {
+                const w = index.wordAt(Math.max(0, local.position().offset - 1));
+                wordHeard = w === wordHeard.word ? { word: w, heard: wordHeard.heard + ph.p } : { word: w, heard: ph.p };
+            }
             stepCosts.push(local.position().stepCost);
             if (stepCosts.length > CONFIRM)
                 stepCosts.shift();
@@ -1294,6 +1745,7 @@ export function createTracker(index, options = {}) {
                         continue;
                     }
                     local.restore(heardState[from]);
+                    wordHeard = { word: -1, heard: "" };
                     if (heardPhrase.name === "takbir")
                         fatihaNext = true;
                     afterPhrase = true;
@@ -1321,8 +1773,9 @@ export function createTracker(index, options = {}) {
             else {
                 keepLast(WINDOW);
                 const info = local.windowInfo();
-                if (info.nextStart >= 0 && info.nextEnd > info.nextStart && observed.length >= 9) {
-                    const tailLen = Math.min(20, observed.length);
+                if (info.nextStart >= 0 && info.nextEnd - info.nextStart >= 9 && observed.length >= 9) {
+                    // Exclude the preceding verse from the recovery window for short ayahs.
+                    const tailLen = Math.min(20, observed.length, info.nextEnd - info.nextStart);
                     const query = observed.slice(-tailLen);
                     const qConf = observedConf.slice(-tailLen);
                     const nextFit = alignSubstring(index.phonemes, info.nextStart, info.nextEnd, query, isWordStart, { strictStart: true, conf: qConf });
@@ -1345,8 +1798,8 @@ export function createTracker(index, options = {}) {
         return events;
     };
     /**
-     * Before a new chunk: drop all but `MAX_HISTORY` phonemes of earlier chunks, or all but `LOOKBACK` after `lost`, and
-     * the posterior rows before what's kept. Done here rather than after evaluating, so `end` sees what the last push saw.
+     * Trim older phonemes and their posterior rows before evaluation. During ref-v3 acquisition the opening stays
+     * available through a temporary `lost` caused by an early error.
      */
     const trimHistory = () => {
         if (phraseCut) {
@@ -1359,7 +1812,7 @@ export function createTracker(index, options = {}) {
             surahStart = true;
         if (takbirHeard)
             fatihaNext = true;
-        const keep = last?.state === "lost" ? LOOKBACK : MAX_HISTORY;
+        const keep = last?.state === "lost" && (!boundaryToken || everLocked) ? LOOKBACK : MAX_HISTORY;
         if (observed.length <= keep)
             return;
         keepLast(keep);
@@ -1420,32 +1873,563 @@ export function createTracker(index, options = {}) {
         }
         // Nothing followed the lock: its event, with the global search's trace, is still the answer.
         if (local && !emittedSinceLock) {
-            const e = { ...lockEvent, timeMs };
+            const e = { ...settled(lockEvent), timeMs };
             return [e.trace ? { ...e, trace: { ...e.trace, transition: { from: "locked", to: "locked" } } } : e];
         }
-        const final = { ...last, timeMs };
+        const final = { ...settled(last), timeMs };
         return [options.trace ? { ...final, trace: quietTrace(final.state, final.state) } : final];
     };
     /** Phonemes of the current acquisition cell, held until a phoneme from a later cell shows the cell is complete. */
     let cell = [];
     let cellAt = 0;
-    return {
-        push(evidence) {
-            validate(evidence);
-            frameMs = evidence.frameMs;
-            if (evidence.posteriors)
-                withPosteriors = true;
+    /** refinements.declaredStart: phoneme offset of the declared passage's first word, or -1 when the rule does not apply. */
+    const declaredOffset = (() => {
+        const p = options.passage?.from;
+        if (!declaredStart || !p)
+            return -1;
+        const w = index.words.find((x) => x.surah === p.surah && x.ayah === p.ayah && x.word === p.word);
+        return w && w.end > w.start ? w.start : -1;
+    })();
+    /** Phrases a reciter may say before the passage; a passage that opens al-Fatiha opens with the basmala itself. */
+    const openingPhrases = declaredOffset === fatihaAyah1 ? phraseList.filter((ph) => ph.name !== "basmala") : phraseList;
+    /** The longest of those phrases: a finished phrase can set at most this much speech aside. */
+    const longestPhrase = Math.max(0, ...openingPhrases.map((ph) => ph.p.length));
+    /** refinements.declaredStart: the opening of the declared passage's first ayah, which is no rival of its own. */
+    const declaredAyah = (() => {
+        const p = options.passage?.from;
+        if (declaredOffset < 0 || !p)
+            return -1;
+        return index.words.find((x) => x.surah === p.surah && x.ayah === p.ayah && x.end > x.start)?.start ?? -1;
+    })();
+    /** refinements.declaredStart: the declared opening's first spoken word, or -1. */
+    const declaredFirst = declaredOffset < 0 ? -1 : index.wordAt(declaredOffset);
+    /**
+     * refinements.declaredStart: the phonemes the declared opening locks on (`DECLARED_MIN`, or its whole first word when
+     * that is shorter, never fewer than `CONFIRM`).
+     */
+    const declaredFloor = declaredFirst < 0 ? DECLARED_MIN
+        : Math.max(CONFIRM, Math.min(DECLARED_MIN, index.words[declaredFirst].end - index.words[declaredFirst].start));
+    /**
+     * refinements.declaredStart: after a lock on the declared opening while rivals are in play (`contestLimit`), the fits
+     * and the speech since its onset, grown with each phoneme heard; null otherwise. While it lasts, the declared
+     * opening's words show only as far as every rival in play shares them (`shows`). It ends when no rival is in play
+     * (the declared opening was said), when the speech has fitted both as far as a fit reads (`FIT_REACH`: the same
+     * text, and the order the reciter was asked for decides), or when another lock is made. When the speech no longer
+     * fits the declared opening as a landing must, or a rival fits it better by an edit, the reciter started that other
+     * ayah: the lock is let go and the tracker's search finds them, as after any wrong lock.
+     */
+    let openingContest = null;
+    /**
+     * refinements.declaredMove: after a move, `"after"` until the first onset after a pause, `"on"` while that onset is
+     * judged again (`rejudgeOnset`); null otherwise.
+     */
+    let rejudge = null;
+    /** refinements.declaredMove: the run the last move started, from its first word to the word it locked on. */
+    let moved = { start: -1, word: -1 };
+    /**
+     * refinements.declaredStart: the take's opening contest hears phoneme `ph`. Null while the lock holds; when it is to be
+     * let go, the offset of the rival opening the reciter is saying, if the lock is to move there (`declaredMove`: a
+     * rival near the passage, `nearDeclared`), else -1: global search finds them.
+     */
+    const hearContest = (ph) => {
+        const c = openingContest;
+        c.text += ph.p;
+        for (let i = 0; i < ph.p.length; i++)
+            c.frames.push({ start: ph.start, end: ph.end, conf: ph.conf });
+        const n = c.text.length;
+        const grow = (fit, bar = Infinity) => {
+            for (let cost = fit.cost(); fit.heard < n; cost = fit.cost()) {
+                if (cost === null || cost >= bar)
+                    return cost;
+                fit.push(c.text[fit.heard]);
+            }
+            return fit.cost();
+        };
+        const cost = grow(c.fits.declared);
+        const fails = cost === null || cost / UNIT / n > CONFIRM_COST;
+        // With declaredMove, a declared opening that no longer fits still yields to a near rival that fits as a landing must.
+        const rival = !fails ? rivalAhead(c.fits, grow, cost, c.text)
+            : declaredMove ? rivalAhead(c.fits, grow, Math.min(cost ?? Infinity, CONFIRM_COST * UNIT * n + minSeparation * UNIT), c.text) : -1;
+        // Near rivals that fit alike: the contest stays open, the declared words shown as far as they all share them.
+        c.held = rival === HELD;
+        if (c.held)
+            return null;
+        if (fails || rival >= 0) {
+            openingContest = null;
+            return declaredMove && rival >= 0 && nearDeclared(rival) ? rival : -1;
+        }
+        const shared = n >= FIT_REACH ? Infinity : contestLimit(c.fits, grow, cost, c.text, -1);
+        if (shared === Infinity)
+            openingContest = null;
+        else
+            c.shows = Math.max(c.shows, declaredWord(shared - 1));
+        return null;
+    };
+    /** The reference span a fit of an opening at `offset` reads (as `fitAt`). */
+    const reachEnd = (offset) => Math.min(index.phonemes.length, offset + FIT_REACH);
+    /**
+     * refinements.declaredStart: a word as written, without the marks the mushaf's orthography adds to it (the tatweel,
+     * the madd sign, the small high and low letters and the pause signs), with the dagger alif written as an alif: so
+     * تَبَٰرَكَ and تَبَارَكَ, or ٱلَّذِىٓ before a hamza and ٱلَّذِى, are one word. An index without the text compares
+     * phonemes alone.
+     */
+    const writtenAs = (wi) => index.wordText?.[wi]?.replace(/[\u0640\u0653\u06D6-\u06ED]/g, "").replace(/\u0670/g, "\u0627");
+    const soundsOf = (wi) => index.phonemes.slice(index.words[wi].start, index.words[wi].end);
+    /** refinements.declaredStart: how many of the declared opening's first words each rival opening shares, by offset. */
+    const sharedWords = new Map();
+    /**
+     * refinements.declaredStart: how many of the declared opening's first spoken words the ayah opening at `offset`
+     * shares with it, as far as a fit reads (`FIT_REACH`): word for word, the same word as written (`writtenAs`) or the
+     * same sounds; or the same sounds split into other words, ending together at a word's end (وَإِن مَّا and وَإِمَّا).
+     * 0 when their first words differ.
+     */
+    const sharedWith = (offset) => {
+        let n = sharedWords.get(offset);
+        if (n !== undefined)
+            return n;
+        const reach = reachEnd(declaredOffset);
+        n = 0;
+        for (let a = declaredFirst, b = index.wordAt(offset); a >= 0 && b >= 0 && index.words[a].start < reach; a = spokenStep(a, 1), b = spokenStep(b, 1)) {
+            const text = writtenAs(a);
+            if ((text === undefined || text !== writtenAs(b)) && soundsOf(a) !== soundsOf(b))
+                break;
+            n++;
+        }
+        let ours = "";
+        let theirs = "";
+        for (let a = declaredFirst, b = index.wordAt(offset), k = 0; a >= 0 && index.words[a].start < reach;) {
+            if (ours.length <= theirs.length) {
+                ours += soundsOf(a);
+                a = spokenStep(a, 1);
+                k++;
+            }
+            else if (b >= 0) {
+                theirs += soundsOf(b);
+                b = spokenStep(b, 1);
+            }
             else
-                decodedOnly = true;
-            if (local || reacquiring)
-                return follow(evidence);
-            if (evidence.posteriors)
-                (posteriors ??= new PosteriorFrames(index.tokens.size)).append(evidence.posteriors);
-            if (!options.acquireMs)
-                return acquire(evidence.phonemes);
-            const events = [];
-            const phs = evidence.phonemes;
-            for (let i = 0; i < phs.length; i++) {
+                break;
+            const length = Math.min(ours.length, theirs.length);
+            if (ours.slice(0, length) !== theirs.slice(0, length))
+                break;
+            if (ours.length === theirs.length)
+                n = Math.max(n, k);
+        }
+        sharedWords.set(offset, n);
+        return n;
+    };
+    /** refinements.declaredStart: the declared opening's spoken word `k` words after its first (its first for k <= 0). */
+    const declaredWord = (k) => {
+        let wi = declaredFirst;
+        for (let i = 0; i < k && spokenStep(wi, 1) >= 0; i++)
+            wi = spokenStep(wi, 1);
+        return wi;
+    };
+    /**
+     * refinements.declaredStart: the fewest of the declared opening's words that a rival in play shares with it
+     * (`sharedWith`), or Infinity when no rival is in play. A rival is in play while its fit of an onset's speech `text`
+     * is less than `DISTINCT` worse than the declared opening's fit (cost `cost`), or better. Every ayah's opening in the
+     * mushaf is a rival (`ayahOpenings`): `fitBounds` finds the ones whose fit of the speech may come within the bar,
+     * cheapest first, and each that shares fewer words than the fewest so far is then fitted as the declared opening is.
+     * It stops at the first one in play that shares `floor` words or fewer. With `declaredLeadIn`, every word of the
+     * lead-in tail inside its ayah (`leadStarts`) is a rival too, fitted from its first phoneme as an opening is, that
+     * shares no word: the declared ayah is the one next in order only to an ayah that opens alike, while a reciter who
+     * leads in says the tail's words first.
+     *
+     * Half an edit, not the commit margin global search needs for its own lock (30/n edits, six at the five phonemes a
+     * declared lock needs at least): the passage is declared, so its opening needs only to fit the speech better than any
+     * other ayah the reciter may be starting at, not to stand out from the whole Qur'an. A fit's cost only grows as it
+     * hears more, so a rival whose fit of part of the speech already reaches the bar is grown no further.
+     */
+    const contestLimit = (fits, grow, cost, text, floor) => {
+        const bar = cost + DISTINCT;
+        let fewest = Infinity;
+        const inPlay = (start, shared) => {
+            if (start === declaredAyah || shared >= fewest)
+                return false;
+            const rival = grow(rivalFit(fits, start), bar);
+            if (rival === null || rival >= bar)
+                return false;
+            fewest = shared;
+            return fewest <= floor;
+        };
+        for (const { start } of fitBounds(index.phonemes, ayahOpenings(index), reachEnd, text, bar))
+            if (inPlay(start, sharedWith(start)))
+                return fewest;
+        for (const start of leadStarts)
+            if (inPlay(start, 0))
+                return fewest;
+        return fewest;
+    };
+    /** refinements.declaredStart: an onset's fit of the rival opening at `start`, made the first time it is sought. */
+    const rivalFit = (fits, start) => {
+        let fit = fits.rivals.get(start);
+        if (!fit)
+            fits.rivals.set(start, (fit = growingFit(index.phonemes, start, reachEnd(start))));
+        return fit;
+    };
+    /**
+     * refinements.declaredStart: the lead-in tail: the declared ayah's spoken words before the declared word, and every
+     * spoken word of the `LEAD_AYAHS` ayahs before it, as word indices (`from` to the declared word), or null. A reciter
+     * may begin a little before the passage, reading into it.
+     */
+    const leadTail = (() => {
+        if (declaredFirst < 0)
+            return null;
+        const d = index.words[declaredFirst];
+        let from = declaredFirst;
+        let ayahs = 0;
+        let ayah = `${d.surah}:${d.ayah}`;
+        for (let wi = declaredFirst - 1; wi >= 0; wi--) {
+            const w = index.words[wi];
+            if (w.end <= w.start)
+                continue;
+            const at = `${w.surah}:${w.ayah}`;
+            if (at !== ayah && ++ayahs > LEAD_AYAHS)
+                break;
+            ayah = at;
+            from = wi;
+        }
+        return { from, to: declaredFirst };
+    })();
+    /**
+     * refinements.declaredLeadIn: the first phoneme of every word of the lead-in tail (`leadTail`) inside its ayah: rivals
+     * of the declared opening besides the ayah openings, which are rivals already.
+     */
+    const leadStarts = [];
+    if (declaredLeadIn && leadTail) {
+        for (let wi = leadTail.from; wi < leadTail.to; wi++)
+            if (index.words[wi].end > index.words[wi].start && !opensAyah(wi))
+                leadStarts.push(index.words[wi].start);
+    }
+    /**
+     * refinements.declaredMove: the last word of the passage's surroundings: `NEAR_AYAHS` ayahs past the passage's last
+     * ayah, in its surah.
+     */
+    const nearEnd = (() => {
+        const to = options.passage?.to;
+        if (!declaredMove || !to)
+            return -1;
+        let end = index.words.findIndex((w) => w.surah === to.surah && w.ayah === to.ayah && w.word === to.word);
+        if (end < 0)
+            return -1;
+        while (end + 1 < index.words.length && index.words[end + 1].surah === to.surah && index.words[end + 1].ayah <= to.ayah + NEAR_AYAHS)
+            end++;
+        return end;
+    })();
+    /**
+     * refinements.declaredMove: the rival opening at phoneme offset `offset` is near the passage: from the lead-in tail
+     * (`leadTail`) to `NEAR_AYAHS` ayahs past the passage's end (`nearEnd`).
+     */
+    const nearDeclared = (offset) => {
+        const wi = index.wordAt(offset);
+        return !!leadTail && wi >= leadTail.from && wi <= nearEnd;
+    };
+    /**
+     * refinements.declaredStart: another ayah's opening (or, with `declaredLeadIn`, a word of the lead-in tail) fits the
+     * onset's speech `text` better than the declared opening's fit (`cost`) by at least an edit: the reciter is saying
+     * that ayah. Gives its offset, or -1 for none. With `declaredMove`, a rival near the passage (`nearDeclared`) when
+     * there is one, once it stands apart: the one near rival within `DISTINCT` of the best. While two or more fit alike,
+     * the speech has not told them apart, and the order of the mushaf does not tell which one the reciter is saying (a
+     * lead-in from before the passage, or a later start, opens alike): `HELD`, the contest stays open. Past what a fit
+     * reads (`FIT_REACH`), the last before the declared ayah, else the first after it.
+     */
+    const rivalAhead = (fits, grow, cost, text) => {
+        const bar = cost - minSeparation * UNIT;
+        if (bar <= 0)
+            return -1;
+        let found = -1;
+        const near = [];
+        const ahead = (start) => {
+            if (start === declaredAyah)
+                return false;
+            const rival = grow(rivalFit(fits, start), bar);
+            if (rival === null || rival >= bar)
+                return false;
+            if (!declaredMove)
+                return true;
+            if (found < 0)
+                found = start;
+            if (nearDeclared(start))
+                near.push({ start, cost: rival });
+            return false;
+        };
+        for (const { start } of fitBounds(index.phonemes, ayahOpenings(index), reachEnd, text, bar))
+            if (ahead(start))
+                return start;
+        for (const start of leadStarts)
+            if (ahead(start))
+                return start;
+        if (!near.length)
+            return found;
+        const best = Math.min(...near.map((r) => r.cost));
+        const alike = near.filter((r) => r.cost < best + DISTINCT).map((r) => r.start);
+        if (alike.length === 1)
+            return alike[0];
+        if (text.length < FIT_REACH)
+            return HELD;
+        const before = alike.filter((start) => start < declaredOffset);
+        return before.length ? Math.max(...before) : Math.min(...alike);
+    };
+    /**
+     * refinements.declaredStart: phonemes heard before the first lock, from the oldest onset that can still fit the opening,
+     * with their frames; and where each onset (the take's first phoneme, or the first after a pause) begins in them.
+     */
+    let opening = "";
+    let openingFrames = [];
+    let onsets = [];
+    let onsetFits = [];
+    /** The end frame of the latest phoneme heard before the first lock, for the pause test. */
+    let openingEnd = -1;
+    /** Fits the declared opening from its first phoneme, strictly, with the speech `text`. */
+    const fitAt = (offset, text) => alignSubstring(index.phonemes, offset, reachEnd(offset), text, (o) => o === offset, { strictStart: true });
+    /**
+     * refinements.declaredStart: the declared opening, once the speech from some onset (leading phrases set aside) fits it from
+     * its first phoneme as a landing must (`CONFIRM_COST` per phoneme), no phrase still being said fits it as well, and
+     * every rival opening in play shares at least its first word (`contestLimit`). Onsets are tried oldest first: the
+     * most speech that fits.
+     */
+    const declaredLock = () => {
+        for (let k = 0; k < onsets.length; k++) {
+            const said = opening.slice(onsets[k]);
+            const cut = leadingPhrases(said, openingPhrases);
+            const text = said.slice(cut);
+            const n = text.length;
+            if (n < declaredFloor || n > WINDOW)
+                continue;
+            // The onset's speech only grows while the leading phrases set aside stay the same.
+            let fits = onsetFits[k];
+            if (!fits || fits.cut !== cut) {
+                fits = onsetFits[k] = {
+                    cut, rivals: new Map(),
+                    declared: growingFit(index.phonemes, declaredOffset, reachEnd(declaredOffset)),
+                    phrases: openingPhrases.map((phrase) => growingFit(phrase.p, 0, phrase.p.length)),
+                };
+            }
+            const grow = (fit, bar = Infinity) => {
+                for (let c = fit.cost(); fit.heard < n; c = fit.cost()) {
+                    if (c === null || c >= bar)
+                        return c;
+                    fit.push(text[fit.heard]);
+                }
+                return fit.cost();
+            };
+            // Speech said before a pause that does not fit the opening as a landing must (`DECLARED_MIN` phonemes or more) was
+            // not the opening: if the reciter has begun it, they began after the pause, at an onset tried in its turn. Fitted
+            // with it, that speech would count as insertions, and every rival within an edit of so poor a fit would be sought.
+            if (k + 1 < onsets.length && fits.other === undefined) {
+                const before = text.slice(0, Math.max(0, onsets[k + 1] - onsets[k] - cut));
+                const lead = growingFit(index.phonemes, declaredOffset, reachEnd(declaredOffset));
+                for (const p of before)
+                    lead.push(p);
+                const c = lead.cost();
+                fits.other = before.length >= DECLARED_MIN && (c === null || c / UNIT / before.length > CONFIRM_COST);
+            }
+            if (fits.other)
+                continue;
+            const cost = grow(fits.declared);
+            if (cost === null || cost / UNIT / n > CONFIRM_COST)
+                continue;
+            if (fits.phrases.some((fit) => {
+                const b = grow(fit);
+                return b !== null && b <= cost;
+            }))
+                continue;
+            // The whole alignment, for the path a lock reports: only once the speech is about to lock.
+            const a = fitAt(declaredOffset, text);
+            if (!a || a.start !== declaredOffset || a.per > maxPer)
+                continue;
+            // A rival in play whose first word differs: the first word is not yet told apart.
+            const shared = contestLimit(fits, grow, cost, text, 0);
+            if (shared === 0)
+                continue;
+            const contest = shared === Infinity ? null
+                : { fits, text, frames: openingFrames.slice(onsets[k] + cut), shows: declaredWord(shared - 1), lit: new Set(), held: false };
+            return { m: { offset: a.start, length: a.end - a.start, cost: a.cost, per: a.per, votes: 0, path: a.path }, n, base: onsets[k] + cut, contest };
+        }
+        return null;
+    };
+    /**
+     * refinements.declaredStart: one phoneme heard before the first lock. A pause before it opens a new onset. Onsets whose
+     * speech (leading phrases set aside) can no longer fit within a window are dropped, with the speech before the
+     * oldest one left, so the search before the first lock stays bounded however long the reciter speaks elsewhere.
+     */
+    const hearOpening = (ph) => {
+        if (openingEnd < 0 || isPause(openingEnd, ph.start)) {
+            onsets.push(opening.length);
+            onsetFits.push(undefined);
+        }
+        openingEnd = ph.end;
+        if (!onsets.length)
+            return;
+        opening += ph.p;
+        for (let i = 0; i < ph.p.length; i++)
+            openingFrames.push({ start: ph.start, end: ph.end, conf: ph.conf });
+        while (onsets.length && opening.length - onsets[0] > WINDOW + longestPhrase) {
+            onsets.shift();
+            onsetFits.shift();
+        }
+        const keep = onsets[0] ?? opening.length;
+        if (keep > 0) {
+            opening = opening.slice(keep);
+            openingFrames = openingFrames.slice(keep);
+            onsets = onsets.map((o) => o - keep);
+        }
+    };
+    /** refinements.declaredStart: lock on the declared opening, as an acquisition lock would, and hand over to local search. */
+    const openingLock = ({ m, n, base, contest }, midTake = false) => {
+        const heardAt = (j) => openingFrames[base + j];
+        let word = lockWord(m, heardAt);
+        // The phoneme that told the declared opening apart may be the first of its next word: the lock shows the word that
+        // was heard, and the next one shows as the local search hears it, so each shows as it is said.
+        if (word > declaredFirst && word === lastWord(m) && lockEntry(m, heardAt).matches < ADVANCE_MATCHES && spokenStep(word, -1) >= firstWord(m)) {
+            word = spokenStep(word, -1);
+        }
+        const shown = contest ? Math.min(word, contest.shows) : word;
+        const end = ref(shown);
+        const cost = m.cost / UNIT / n;
+        const confidence = Math.max(0, 1 - m.per / maxPer) * Math.max(0, 1 - cost / maxCost);
+        const event = {
+            type: "position",
+            v: EVENT_SCHEMA_VERSION,
+            timeMs: lastFrame * (frameMs ?? 0),
+            referenceVersion: index.version,
+            expected: expectedFor(end),
+            observed: [{ word: end, span: { start: ref(firstWord(m)), end }, confidence, cost, per: m.per }],
+            state: "locked",
+        };
+        if (longestSpanAt(allSpans, lastWord(m)) !== null)
+            arm = true;
+        hyps?.reset();
+        const out = emit(event, (from) => quietTrace(from, "locked"));
+        lockEvent = out;
+        startLocal(m, heardAt);
+        openingContest = contest;
+        // What the lock put on the page, sent before the contest was the tracker's.
+        if (contest)
+            pageLit(contest, out);
+        if (!midTake) {
+            // The opening's phonemes never went through `observe`: the next phoneme's pause test is against the last of them.
+            heardEnd = openingEnd;
+            posteriors = null;
+        }
+        cell = [];
+        opening = "";
+        openingFrames = [];
+        onsets = [];
+        onsetFits = [];
+        return out;
+    };
+    /**
+     * refinements.declaredMove: the reciter is saying the rival opening at `offset`, near the passage, that the take's
+     * opening `contest` let go for: lock there on the speech heard since the contest's onset, as `openingLock` locks the
+     * declared opening, and hand over to local search. The lock names in `withdrawn` the declared words shown since the
+     * declared lock that its run does not cover. Null when that speech does not fit the rival as a lock must: global
+     * search finds the reciter, as after any wrong lock. The move withdraws only declared words the page showed, and the
+     * first onset after a pause is judged again (`rejudgeOnset`).
+     */
+    const rivalLock = (offset, contest) => {
+        const { text, frames } = contest;
+        const a = fitAt(offset, text);
+        if (!a || a.start !== offset || a.per > maxPer)
+            return null;
+        const m = { offset: a.start, length: a.end - a.start, cost: a.cost, per: a.per, votes: 0, path: a.path };
+        const heardAt = (j) => frames[j];
+        const word = lockWord(m, heardAt);
+        const end = ref(word);
+        const cost = m.cost / UNIT / text.length;
+        const confidence = Math.max(0, 1 - m.per / maxPer) * Math.max(0, 1 - cost / maxCost);
+        const withdrawn = [];
+        for (const wi of [...contest.lit].sort((a, b) => a - b)) {
+            if (wi >= firstWord(m) && wi <= word)
+                continue;
+            withdrawn.push(ref(wi));
+        }
+        const event = {
+            type: "position",
+            v: EVENT_SCHEMA_VERSION,
+            timeMs: lastFrame * (frameMs ?? 0),
+            referenceVersion: index.version,
+            expected: expectedFor(end),
+            observed: [{ word: end, span: { start: ref(firstWord(m)), end }, confidence, cost, per: m.per }],
+            state: "locked",
+            ...(withdrawn.length && { withdrawn }),
+        };
+        const out = emit(event, (from) => quietTrace(from, "locked"));
+        lockEvent = out;
+        // The speech heard is the rival's: none of it is a phrase to set aside from the run that reads it.
+        forget();
+        startLocal(m, heardAt);
+        rejudge = "after";
+        moved = { start: firstWord(m), word };
+        return out;
+    };
+    /**
+     * refinements.declaredMove: a move is made on one onset's speech, so the first onset after a pause that follows it is
+     * judged again against the declared opening and its rivals, as the take's first is (`hearOpening`, `declaredLock`),
+     * while the local search goes on from the move. When the declared opening locks on that onset, the run shown does not
+     * already cover its first word, and the run the move started has not read on in order into that speech (an ayah the
+     * same as the declared one may follow the moved-to one: 109:5 after 109:4, with 109:3 declared), the lock goes there
+     * (`openingLock`): the reciter's run lights the declared ayah from its first word. The look ends with that lock, with
+     * any other, or once the onset's speech is longer than a lock reads (`WINDOW`).
+     */
+    const rejudgeOnset = (ph) => {
+        hearOpening(ph);
+        const lock = declaredLock();
+        if (!lock && opening.length <= WINDOW)
+            return null;
+        rejudge = null;
+        const shown = last?.state === "locked" ? last.observed[0] : undefined;
+        const covers = !!shown && wordOf(shown.span.start) <= declaredFirst && wordOf(shown.word) >= declaredFirst;
+        const readOn = !!shown && wordOf(shown.span.start) === moved.start && wordOf(shown.word) > moved.word;
+        if (lock && !covers && !readOn) {
+            local = null;
+            weak = false;
+            pending = null;
+            return openingLock(lock, true);
+        }
+        opening = "";
+        openingFrames = [];
+        onsets = [];
+        onsetFits = [];
+        return null;
+    };
+    /** refinements.declaredMove: the words a locked page `event` shows join the contest's (`OpeningContest.lit`). */
+    function pageLit(contest, event) {
+        const c = event.state === "locked" ? event.observed[0] : undefined;
+        if (!c)
+            return;
+        for (let wi = wordOf(c.span.start); wi >= 0 && wi <= wordOf(c.word); wi = spokenStep(wi, 1))
+            contest.lit.add(wi);
+    }
+    return {
+        push: pushPhonemes,
+        end: endTake,
+    };
+    function pushPhonemes(evidence) {
+        if (boundaryToken) {
+            const split = splitBoundaries(evidence, boundaryToken);
+            evidence = split.evidence;
+            if (split.boundaries.length)
+                boundaryFrames = [...boundaryFrames, ...split.boundaries].slice(-512);
+        }
+        validate(evidence);
+        frameMs = evidence.frameMs;
+        if (evidence.posteriors)
+            withPosteriors = true;
+        else
+            decodedOnly = true;
+        if (local || reacquiring)
+            return follow(evidence);
+        if (evidence.posteriors)
+            (posteriors ??= new PosteriorFrames(index.tokens.size, boundaryId)).append(evidence.posteriors);
+        const opens = declaredOffset >= 0 && !everLocked;
+        const events = [];
+        const phs = evidence.phonemes;
+        // Phonemes in time order: the acquisition cells a phoneme closes are searched before the declared opening hears
+        // it, so the events don't depend on how the caller chunks evidence.
+        for (let i = 0; i < phs.length; i++) {
+            if (options.acquireMs) {
                 const at = Math.floor((phs[i].start * frameMs) / options.acquireMs);
                 while (at > cellAt && !local) {
                     events.push(...acquire(cell));
@@ -1454,23 +2438,35 @@ export function createTracker(index, options = {}) {
                 }
                 if (local)
                     return [...events, ...follow({ ...evidence, phonemes: phs.slice(i), posteriors: undefined })];
+            }
+            if (opens && !everLocked) {
+                hearOpening(phs[i]);
+                const lock = declaredLock();
+                if (lock) {
+                    lastFrame = Math.max(lastFrame, phs[i].end + 1);
+                    const event = openingLock(lock);
+                    return [...events, event, ...follow({ ...evidence, phonemes: phs.slice(i + 1), posteriors: undefined })];
+                }
+            }
+            if (options.acquireMs)
                 cell.push(phs[i]);
-            }
-            const complete = evidence.decodedTo === undefined ? 0 : Math.floor((evidence.decodedTo * frameMs) / options.acquireMs);
-            while (complete > cellAt && !local) {
-                events.push(...acquire(cell));
-                cell = [];
-                cellAt++;
-            }
-            return events;
-        },
-        end() {
-            if (!local && !reacquiring) {
-                const events = cell.length ? acquire(cell) : [];
-                cell = [];
-                return [...events, ...(local ? endLocal() : evaluate(true))];
-            }
-            return endLocal();
-        },
-    };
+        }
+        if (!options.acquireMs)
+            return acquire(evidence.phonemes);
+        const complete = evidence.decodedTo === undefined ? 0 : Math.floor((evidence.decodedTo * frameMs) / options.acquireMs);
+        while (complete > cellAt && !local) {
+            events.push(...acquire(cell));
+            cell = [];
+            cellAt++;
+        }
+        return events;
+    }
+    function endTake() {
+        if (!local && !reacquiring) {
+            const events = cell.length ? acquire(cell) : [];
+            cell = [];
+            return [...events, ...(local ? endLocal() : evaluate(true))];
+        }
+        return endLocal();
+    }
 }

@@ -70,8 +70,7 @@ function createLibrary(app) {
       name.textContent = app.ui.getReciterDisplayName(reciter);
       const tag = document.createElement('span');
       tag.className = 'reciter-tag';
-      const prefix = (state.lang === 'ar') ? 'المصحف المعلم' : ((state.lang === 'fr') ? 'Coran Enseignant' : 'Teacher Quran');
-      tag.textContent = `${prefix} · ${formatReciterTag(reciter)}`;
+      tag.textContent = formatReciterTag(reciter);
       info.appendChild(name);
       info.appendChild(tag);
 

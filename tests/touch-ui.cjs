@@ -10,6 +10,8 @@ async function run(base){
     const failures=[];page.on('pageerror',e=>failures.push(e.message));
     await page.goto(base+'?tab=text&surah=2',{waitUntil:'domcontentloaded'});
     await page.waitForSelector('.current-page[data-page="2"]');
+    const cards=await page.locator('.reciter-card .reciter-tag').allTextContents();
+    assert.ok(cards.length && cards.every(label=>label.includes('سورة') && !label.includes('المصحف المعلم')));
     const tap=id=>page.evaluate(id=>document.getElementById(id).click(),id);
     await page.evaluate(()=>document.querySelector('.reciter-card[data-id="2"]').click());
     assert.equal(await page.locator('#selPlayerReciter').evaluate(e=>e.classList.contains('reciter-no-audio')),true);

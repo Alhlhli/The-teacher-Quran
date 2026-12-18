@@ -30,12 +30,13 @@ async function test() {
       `);
       if (url.pathname.endsWith('/vendor/tilawa/web.js')) return send(`
         export function createTilawa(){
-          return {startMemorization:(_,policy)=>create(policy),startFreeRecitation:policy=>create(policy),dispose:async()=>{}}
+          return {listen(_,opts){opts.prepared.release();return {async stop(){}}},startMemorization:(_,policy)=>create(policy),startFreeRecitation:policy=>create(policy),dispose:async()=>{}}
         }
       `);
       return route.continue();
     });
 
+    await page.addInitScript(()=>{navigator.mediaDevices.getUserMedia=async()=>new MediaStream();});
     await page.goto(site);
     await page.waitForSelector('#btnFastEngine');
     assert.equal(await page.locator('#tasmiLevel,#mushafLevel').count(), 0);
@@ -67,6 +68,30 @@ async function test() {
     await page.waitForFunction(() => !document.getElementById('btnFastEngine').disabled);
     assert.match(await page.textContent('#lblTasmiSummaryText'), /سورة الفاتحة/);
 
+    async function checkNotice(v4) {
+      await page.evaluate(()=>document.getElementById('btnTasmiStartStop').click());
+      await page.waitForSelector('#btnTasmiStartStop.is-listening',{state:'attached'});
+      await page.evaluate(v4=>{
+        const pos=word=>({surah:1,ayah:1,word});
+        if (v4) window.receive({type:'position',state:'locked',observed:[{word:pos(4)}],untracked:[pos(3)]});
+        else window.receive({type:'checker',id:1,state:'suspected',errorClass:'omitted_word',location:pos(3)});
+      },v4);
+      const notice=page.locator('#tasmiEarlyAlert');
+      await notice.waitFor({state:'visible'});
+      const clean=async()=> (await notice.textContent()).normalize('NFKD').replaceAll('ٱ','ا').replace(/\p{M}|ـ/gu,'');
+      assert.match(await clean(), /«الرحمن»/);
+      assert.doesNotMatch(await clean(), /[0-9٠-٩]/);
+      if (v4) {
+        await page.evaluate(()=>window.receive({type:'position',state:'lost',pendingWord:{surah:1,ayah:1,word:4},observed:[]}));
+        await page.waitForFunction(()=>document.getElementById('tasmiEarlyAlert').dataset.id==='lost');
+        assert.match(await clean(), /«الرحيم»/);
+      }
+      await page.evaluate(()=>document.getElementById('btnTasmiStartStop').click());
+      await notice.waitFor({state:'hidden'});
+      await page.waitForFunction(()=>!document.getElementById('btnV4Engine').disabled);
+    }
+    await checkNotice(false);
+
     // Check V4 engine selection and run
     await page.click('#btnV4Engine');
     await page.evaluate(() => { window.finish = null; window.policy = null; });
@@ -80,6 +105,8 @@ async function test() {
     });
     await page.waitForFunction(() => !document.getElementById('btnV4Engine').disabled);
     assert.match(await page.textContent('#lblTasmiSummaryText'), /لم يرصد/);
+
+    await checkNotice(true);
 
     // Mushaf practice bar toggle works cleanly on mobile
     await page.click('#tabMushafText');

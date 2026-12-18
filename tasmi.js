@@ -5,10 +5,10 @@
   const SCRIPT_URL = (document.currentScript && document.currentScript.src) ? document.currentScript.src : window.location.href;
   const TILAWA_WEB_PATH = new URL('./vendor/tilawa/web.js', SCRIPT_URL).href;
   const TILAWA_CACHE_NAME = 'tilawa-models';
-  const REF_CACHE_URL = 'https://tilawa.models/reference/ref-v2.json';
+  const REF_CACHE_URL = 'https://tilawa.models/reference/ref-v3.json';
   const ORT_RUNTIME_FILES = [
-    'https://tilawa.dev/v1/runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.mjs',
-    'https://tilawa.dev/v1/runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.wasm'
+    'https://tilawa.dev/v3/runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.mjs',
+    'https://tilawa.dev/v3/runtime/ort/1.30.0/ort-wasm-simd-threaded.jsep.wasm'
   ];
 
   // عدد آيات كل سورة من سور القرآن الكريم (1..114) لدعم العرض والتسميع لجميع السور
@@ -37,8 +37,10 @@
       fast: "تنبيه سريع",
       v4: "تحليل V4",
       fastTip: "تنبيه مبدئي أثناء القراءة يختفي عند التصحيح. تُسجّل التنبيهات المؤكدة فقط.",
-      suspect: "راجع الآية {0}، الكلمة {1} · احتمال يحتاج تأكيدًا",
-      confirmed: "راجع الآية {0}، الكلمة {1}",
+      suspect: "تحقّق من «{0}»",
+      confirmed: "راجع «{0}»",
+      skippedWord: "تجاوز المؤشر «{0}»",
+      unclearWord: "لم يتّضح موضع «{0}»",
       qalOpt: "تشغيل تنبيه القلقلة التجريبي غير المعتمد",
       trial: "تجريبي غير معتمد",
       reviewed: "شمل الفحص الآلي {0}",
@@ -174,8 +176,10 @@
       fast: "Quick alert",
       v4: "V4 analysis",
       fastTip: "Live hints clear when resolved. Only confirmed alerts are counted.",
-      suspect: "Check ayah {0}, word {1} · provisional",
-      confirmed: "Review ayah {0}, word {1}",
+      suspect: "Check “{0}”",
+      confirmed: "Review “{0}”",
+      skippedWord: "Tracker passed over “{0}”",
+      unclearWord: "Position unclear near “{0}”",
       qalOpt: "Enable experimental qalqalah (unvalidated)",
       trial: "Experimental, unvalidated",
       reviewed: "Checked {0}",
@@ -311,8 +315,10 @@
       fast: "Alerte rapide",
       v4: "Analyse V4",
       fastTip: "Les alertes provisoires disparaissent après correction. Seules les alertes confirmées comptent.",
-      suspect: "Vérifiez le verset {0}, mot {1} · provisoire",
-      confirmed: "Revoir le verset {0}, mot {1}",
+      suspect: "Vérifiez « {0} »",
+      confirmed: "Revoir « {0} »",
+      skippedWord: "Suivi passé au-delà de « {0} »",
+      unclearWord: "Position incertaine près de « {0} »",
       qalOpt: "Activer la qalqala expérimentale non validée",
       trial: "Expérimental, non validé",
       reviewed: "Évaluation de {0}",
@@ -558,7 +564,7 @@
     return list;
   }
 
-  // استخراج كلمات الآية مطابقة لفهرس Tilawa (1-based) سواء من ref-v2 أو QURAN_DATA
+  // استخراج كلمات الآية مطابقة لفهرس Tilawa (1-based) سواء من ref-v3 أو QURAN_DATA
   function getAyahWords(surahNum, ayahNum) {
     const key = `${surahNum}:${ayahNum}`;
     if (!isV4() && tasmiState.refWordsMap && tasmiState.refWordsMap.has(key)) {
@@ -1010,7 +1016,7 @@
 
   const isV4=()=>tasmiState.tier==='v4';
   const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
-  const v4=()=>import('./js/tasmi-v4.js?v=3.8.0');
+  const v4=()=>import('./js/tasmi-v4.js?v=3.8.4');
   function showHeard(decoded) {
     const box=el.tasmiHeard;
     const tokens=decoded.tokens;
@@ -1068,7 +1074,7 @@
         return engine;
       }
       const web=await import(TILAWA_WEB_PATH);
-      const instance=await web.createTilawa({tier:requestedTier,providers:['wasm'],signal,onProgress});
+      const instance=await web.createTilawa({telemetry:false,tier:requestedTier,providers:['wasm'],signal,onProgress});
       tasmiState.tilawa=instance;
       tasmiState.tilawaTier=requestedTier;
       await hydrateRefWordsFromCache();
@@ -1111,7 +1117,7 @@
     tasmiState.checked=false;
     tasmiState.checkedAyahs=[];
     tasmiState.completedAyahs=null;
-    el.tasmiEarlyAlert.hidden=true;
+    clearNotice();
     tasmiState.events = [];
     tasmiState.mistakes.clear();
     tasmiState.activePos = null;
@@ -1405,26 +1411,57 @@
     applyMushafOverlay();
   }
 
-  let alertTimer;
-  function quickAlert(e) {
-    if (isV4() || !tasmiState.isListening || !e.location) return;
+  let alertTimer, lostTimer;
+  function clearNotice() {
+    clearTimeout(alertTimer);
+    clearTimeout(lostTimer);
+    el.tasmiEarlyAlert.hidden=true;
+  }
+
+  function wordLabel(pos) {
+    return pos && getAyahWords(pos.surah,pos.ayah)[pos.word-1];
+  }
+
+  function showNotice(id, text, confirmed=false) {
     const box=el.tasmiEarlyAlert;
-    if(e.state==='resolved'){
-      if(box.dataset.id===String(e.id)) box.hidden=true;
-      return;
-    }
-    if(!['suspected','confirmed'].includes(e.state))return;
-    box.dataset.id=String(e.id);
-    box.dataset.confirmed=String(e.state==='confirmed');
-    box.textContent=tr(e.state==='confirmed'?'confirmed':'suspect',e.location.ayah,e.location.word);
+    box.dataset.id=String(id);
+    box.dataset.confirmed=String(confirmed);
+    box.textContent=text;
     box.hidden=false;
     clearTimeout(alertTimer);
     alertTimer=setTimeout(()=>{box.hidden=true;},3500);
   }
 
+  function quickAlert(e) {
+    if (isV4() || !tasmiState.isListening) return;
+    if (e.state==='resolved' || e.state==='uncertain') {
+      if(el.tasmiEarlyAlert.dataset.id===String(e.id)) clearNotice();
+      return;
+    }
+    const word=wordLabel(e.location);
+    if (!word || !['suspected','confirmed'].includes(e.state)) return;
+    const confirmed=e.state==='confirmed';
+    showNotice(e.id,tr(confirmed?'confirmed':'suspect',word),confirmed);
+  }
+
+  // Tracking gaps are transient UI hints only. They never enter the checker or score.
+  function trackingNotice(e) {
+    if (!isV4() || !tasmiState.isListening) return;
+    clearTimeout(lostTimer);
+    if (el.tasmiEarlyAlert.dataset.id==='lost') clearNotice();
+    if (e.untracked?.length) {
+      const words=e.untracked.map(wordLabel).filter(Boolean);
+      if (words.length) showNotice('gap',tr('skippedWord',words.join(' ')));
+    } else if (e.state==='lost' && e.pendingWord) {
+      const word=wordLabel(e.pendingWord);
+      if (word) lostTimer=setTimeout(()=>showNotice('lost',tr('unclearWord',word)),1000);
+    }
+  }
+
   function handleEngineEvent(e) {
     tasmiState.events.push(e);
     if (e.type === 'position') {
+      trackingNotice(e);
       if (e.state === 'lost') {
         setTrackerPill('lost');
         el.lblTasmiStageHint.textContent = tr('stageLostHint');
@@ -1803,7 +1840,7 @@
   async function stopLiveSession() {
     if (!tasmiState.isListening) return;
     tasmiState.isListening = false;
-    el.tasmiEarlyAlert.hidden=true;
+    clearNotice();
     tasmiState.isStarting=true;
     clearInterval(tasmiState.timerInterval);
     tasmiState.timerInterval = null;
@@ -2062,12 +2099,12 @@
       let modelDesc = '';
       let hasRef = false;
       keys.forEach(req => {
-        if (req.url.includes('spliced-clean-lite')) modelDesc = 'Lite ~25 MB';
-        else if (req.url.includes('spliced-clean')) modelDesc = 'Full ~68 MB';
-        if (req.url.includes('ref-v2.json')) hasRef = true;
+        if (req.url.includes('tilawa-v3-lite-')) modelDesc = 'Lite ~25 MB';
+        else if (req.url.includes('tilawa-v3-full-')) modelDesc = 'Full ~68 MB';
+        if (req.url.includes('ref-v3.json')) hasRef = true;
       });
-      const text = modelDesc
-        ? tr('cacheReady', hasRef ? `${modelDesc} + ref-v2` : modelDesc)
+      const text = modelDesc && hasRef
+        ? tr('cacheReady', `${modelDesc} + ref-v3`)
         : tr('cacheEmpty');
       if(isV4())return;
       if (el.lblTasmiCacheStatus) el.lblTasmiCacheStatus.textContent = text;

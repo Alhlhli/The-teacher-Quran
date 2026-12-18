@@ -9,5 +9,10 @@ export const MODEL_REGISTRY = { ...registry, auxiliary: [{
         }] };
 export function withBase(r, base) {
     const root = base.endsWith("/") ? base : `${base}/`;
-    return { ...r, tiers: r.tiers.map((t) => ({ ...t, base: /^[a-z]+:/.test(t.base) ? t.base : root + t.base })) };
+    const resolve = (u) => (/^[a-z]+:/.test(u) ? u : root + u);
+    return {
+        ...r,
+        tiers: r.tiers.map((t) => ({ ...t, base: resolve(t.base) })),
+        ...(r.verifier ? { verifier: { ...r.verifier, base: resolve(r.verifier.base) } } : {}),
+    };
 }

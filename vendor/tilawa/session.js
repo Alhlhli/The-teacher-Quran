@@ -37,7 +37,7 @@ export function createEngine(options) {
         },
         startMemorization(passage, policy) {
             const s = inner.startMemorization(passage, policy);
-            const declared = { surah: passage.surah, ...(passage.toSurah != null && { toSurah: passage.toSurah }), fromAyah: passage.fromAyah, toAyah: passage.toAyah, ...s.passage };
+            const declared = { surah: passage.surah, fromAyah: passage.fromAyah, toAyah: passage.toAyah, ...s.passage };
             return wrap(s, declared, resolvePolicy(policy, frameMs), capsOf(s), rate);
         },
         startFreeRecitation(policy) {
@@ -66,6 +66,7 @@ function wrap(research, passage, policy, capabilities, rate) {
     let running = false;
     const idlers = [];
     let ending = null;
+    let onFail = () => { };
     // The research session calls a new subscriber with its capabilities at once; ours get the V1 ones instead.
     let attached = false;
     research.subscribe((e) => {
@@ -179,6 +180,7 @@ function wrap(research, passage, policy, capabilities, rate) {
                     failed = true;
                     if (state !== "disposed")
                         state = "ended";
+                    onFail(e);
                     close();
                     throw e;
                 }
@@ -198,7 +200,13 @@ function wrap(research, passage, policy, capabilities, rate) {
                 // The listener flushes its resampler's tail into the model at end; so does the tap.
                 if (resampler)
                     deliver(resampler.flush());
-                return inner.end();
+                try {
+                    return await inner.end();
+                }
+                catch (e) {
+                    onFail(e);
+                    throw e;
+                }
             });
             ending.then(() => {
                 if (state !== "disposed")
@@ -255,6 +263,7 @@ function wrap(research, passage, policy, capabilities, rate) {
     internals.set(session, {
         setVad: (on) => void (vad = on),
         onClose: (fn) => (state === "ended" || state === "disposed" ? fn() : void closers.push(fn)),
+        onFail: (fn) => void (onFail = fn),
     });
     return session;
 }
