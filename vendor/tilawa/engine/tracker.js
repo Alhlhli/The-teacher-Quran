@@ -176,6 +176,21 @@ export function createTracker(index, options = {}) {
     const priorRange = options.priorRange;
     const jumpPhonemes = options.jumpPhonemes ?? 8;
     const memorization = options.mode === "memorization";
+    const declaredPassage = options.passage ?? null;
+    const startAyahWords = declaredPassage
+        ? index.words.filter((w) => w.surah === declaredPassage.from.surah && w.ayah === declaredPassage.from.ayah)
+        : null;
+    const passageStartAyah = startAyahWords?.length ? {
+        surah: declaredPassage.from.surah,
+        ayah: declaredPassage.from.ayah,
+        lo: startAyahWords[0].start,
+        hi: startAyahWords.at(-1).end,
+        spokenWords: Math.max(1, startAyahWords.filter((w) => w.end > w.start).length),
+    } : null;
+    const endAyahWords = declaredPassage
+        ? index.words.filter((w) => w.surah === declaredPassage.to.surah && w.ayah === declaredPassage.to.ayah)
+        : null;
+    const passageMaxOffset = endAyahWords?.length ? endAyahWords.at(-1).end : index.phonemes.length;
     const wordStarts = new Set(index.words.map((w) => w.start));
     const isWordStart = (offset) => wordStarts.has(offset);
     const fatiha = index.words.filter((w) => w.surah === 1 && w.ayah === 1);
@@ -247,7 +262,10 @@ export function createTracker(index, options = {}) {
     const expectedHistory = [];
     /** The local search's cost for each of the last `CONFIRM` phonemes. */
     const stepCosts = [];
-    const phraseList = options.phrases ? [...options.phrases.phrases, { name: "basmala", text: "", p: basmala }] : [];
+    const includeBasmalaPhrase = !(passageStartAyah && passageStartAyah.surah === 1 && passageStartAyah.ayah === 1);
+    const phraseList = options.phrases
+        ? [...options.phrases.phrases, ...(includeBasmalaPhrase ? [{ name: "basmala", text: "", p: basmala }] : [])]
+        : [];
     /** The latest phonemes, with the local search's cost for each and its state before each, for phrase detection. */
     let heard = "";
     let heardCost = [];
@@ -376,8 +394,34 @@ export function createTracker(index, options = {}) {
         }
         return [...byStart.values()].sort((a, b) => a.cost - b.cost || a.offset - b.offset);
     };
+    const alignInStartAyah = (query, queryConf) => {
+        if (!passageStartAyah || !query.length)
+            return [];
+        const a = alignSubstring(index.phonemes, passageStartAyah.lo, passageStartAyah.hi, query, isWordStart, { conf: queryConf });
+        if (!a || a.per > maxPer)
+            return [];
+        return [{ offset: a.start, length: a.end - a.start, cost: a.cost, per: a.per, votes: query.length, path: a.path }];
+    };
     /** Matches for the evidence, plus matches for what follows a leading basmala, which the index only holds as 1:1. */
     const locate = () => {
+        if (passageStartAyah && !everLocked) {
+            const plain = alignInStartAyah(observed, observedConf);
+            if (passageStartAyah.surah === 1 && passageStartAyah.ayah === 1)
+                return plain;
+            const prefix = alignSubstring(observed, 0, observed.length, basmala, (o) => o === 0, { strictStart: true });
+            if (!prefix || prefix.per > MAX_BASMALA_PER || observed.length - prefix.end < 3)
+                return plain;
+            const k = prefix.end;
+            const after = alignInStartAyah(observed.slice(k), observedConf.slice(k)).map((m) => ({
+                ...m,
+                cost: m.cost + prefix.cost,
+                basmala: true,
+                prefixEnd: k,
+                prefixCost: prefix.cost,
+                path: m.path.map((o) => (o.op === "del" ? o : { ...o, obsAt: o.obsAt + k })),
+            }));
+            return [...plain, ...after].sort((a, b) => a.cost - b.cost || a.offset - b.offset);
+        }
         const plain = fuzzyMatches(observed, observedConf);
         const prefix = alignSubstring(observed, 0, observed.length, basmala, (o) => o === 0, { strictStart: true });
         if (!prefix || prefix.per > MAX_BASMALA_PER || observed.length - prefix.end < index.gramSize)
@@ -579,7 +623,13 @@ export function createTracker(index, options = {}) {
                 const t = terms(c);
                 return t.fit * t.separation;
             };
-            const enough = n >= minPhonemes && top !== undefined && lastWord(top.m) - firstWord(top.m) + 1 >= minWords && confidence(top) >= minLockConfidence;
+            const reqPhones = passageStartAyah && !everLocked
+                ? Math.min(minPhonemes, Math.max(3, passageStartAyah.hi - passageStartAyah.lo - 1))
+                : minPhonemes;
+            const reqWords = passageStartAyah && !everLocked
+                ? Math.min(minWords, passageStartAyah.spokenWords)
+                : minWords;
+            const enough = n >= reqPhones && top !== undefined && lastWord(top.m) - firstWord(top.m) + 1 >= reqWords && confidence(top) >= minLockConfidence;
             const state = !top ? "lost" : !separated ? "ambiguous" : !enough ? "acquiring" : "locked";
             // Ambiguous lists every candidate within the margin of the best; otherwise only the best.
             const shown = !top ? [] : separated ? [top] : pool.filter((c) => c.score - top.score < required);
@@ -645,8 +695,6 @@ export function createTracker(index, options = {}) {
         if (!observed)
             return [];
         const a = assessOutsidePhrases();
-        if (a.lock && !everLocked && longestSpanAt(allSpans, lastWord(a.lock)) !== null)
-            arm = true;
         if (unchanged(a.event) && !final)
             return [];
         if (a.lock && !final)
@@ -783,7 +831,7 @@ export function createTracker(index, options = {}) {
         observedFrames.length = keep;
     };
     const startLocal = (m) => {
-        local = createLocalSearch(index, { offset: m.offset + m.length, origin: m.offset, edits: Math.round(m.per * m.length) });
+        local = createLocalSearch(index, { offset: m.offset + m.length, origin: m.offset, edits: Math.round(m.per * m.length) }, passageMaxOffset);
         weak = false;
         pending = null;
         reacquiring = false;
@@ -1127,11 +1175,11 @@ export function createTracker(index, options = {}) {
         if (last.state === "locked" && JSON.stringify([prev.word, prev.span.start]) === JSON.stringify([word, candidate.span.start]))
             return null;
         const newRun = JSON.stringify(prev.span.start) !== JSON.stringify(candidate.span.start);
-        // A weak local search jumps around chasing evidence that may belong elsewhere; only its current run may advance.
-        if (weak && newRun)
+        const newAyah = prev.word.surah !== word.surah || prev.word.ayah !== word.ayah;
+        // A skip, restart or ayah crossing shows once its landing fits over recent steps.
+        if (newRun && (stepCosts.length < CONFIRM || stepCosts.slice(-CONFIRM).reduce((a, b) => a + b, 0) / CONFIRM > CONFIRM_COST))
             return null;
-        // A skip or restart shows once its landing fits: at a jump's onset, local skips chase audio that belongs elsewhere.
-        if (newRun && stepCosts.length >= CONFIRM && stepCosts.slice(-CONFIRM).reduce((a, b) => a + b, 0) / CONFIRM > CONFIRM_COST)
+        if (newAyah && (stepCosts.length < 2 || stepCosts.slice(-2).reduce((a, b) => a + b, 0) / 2 > CONFIRM_COST))
             return null;
         const event = {
             type: "position",
@@ -1232,15 +1280,15 @@ export function createTracker(index, options = {}) {
                 const from = heardCost.length - heardPhrase.length;
                 const cost = heardCost.slice(from).reduce((a, b) => a + b, 0) / heardPhrase.length;
                 if (cost >= PHRASE_LOCAL_COST) {
-                    // Not Quran text where we are: rewind the local search to before the phrase, as if it was never heard.
+                    // Not Quran text where we are: rewind the local search to before the phrase, or step sequentially into the next surah at a surah end.
                     if (heardPhrase.name === "basmala") {
-                        // A surah starts, not necessarily the next one: hand over to global search, favouring openings.
-                        afterBasmala = { from: last.observed[0].word, held: 0 };
-                        if (memorization)
-                            steady = last.expected;
-                        local = null;
-                        reacquiring = true;
-                        surahStart = true;
+                        const info = local.windowInfo();
+                        if (info.atSurahEnd && info.nextStart >= 0 && info.nextStart < passageMaxOffset) {
+                            startLocal({ offset: info.nextStart, length: 0, cost: 0, per: 0, votes: 0, path: [] });
+                        }
+                        else {
+                            local.restore(heardState[from]);
+                        }
                         forget();
                         keepLast(0);
                         continue;
@@ -1250,7 +1298,6 @@ export function createTracker(index, options = {}) {
                         fatihaNext = true;
                     afterPhrase = true;
                     forget();
-                    // The phrase is a boundary: global search restarts after it.
                     keepLast(0);
                     const e = localEvent([]);
                     if (e)
@@ -1259,11 +1306,6 @@ export function createTracker(index, options = {}) {
                 }
             }
             const pos = local.position();
-            const relocated = considerTwin(ph.p, pos);
-            if (relocated) {
-                events.push(relocated);
-                continue;
-            }
             if (!weak && pos.recentCost > WEAK_COST) {
                 weak = true;
                 steady = expectedHistory[0] ?? last.expected;
@@ -1278,27 +1320,19 @@ export function createTracker(index, options = {}) {
                 keepLast(LOOKBACK);
             else {
                 keepLast(WINDOW);
-                const a = assessOutsidePhrases();
-                if (options.trace)
-                    shortlist = a.trace(null).shortlist;
-                if (a.lock && !near(a.lock, pos.offset)) {
-                    pending = { m: a.lock, held: pending && sameLocation(pending.m, a.lock) ? pending.held + 1 : 1 };
-                }
-                else
-                    pending = null;
-                if (pending && pending.held >= (afterPhrase ? 1 : jumpPhonemes) && relocationCommits(pending.m, index.wordAt(Math.max(0, pos.offset - 1)))) {
-                    if (memorization)
-                        frozen ??= steady;
-                    const fromWi = index.wordAt(Math.max(0, pos.offset - 1));
-                    const rebind = takeJump(fromWi, pending.m);
-                    if (rebind)
-                        events.push(rebind);
-                    startLocal(pending.m);
-                }
-                else if (!pending && a.event.state === "lost" && pos.recentCost > maxCost && observed.length >= LOST_AFTER) {
-                    // Nothing has committed elsewhere. Keep this anchor until the search locks off it, or the session ends.
-                    events.push(beginHold());
-                    continue;
+                const info = local.windowInfo();
+                if (info.nextStart >= 0 && info.nextEnd > info.nextStart && observed.length >= 9) {
+                    const tailLen = Math.min(20, observed.length);
+                    const query = observed.slice(-tailLen);
+                    const qConf = observedConf.slice(-tailLen);
+                    const nextFit = alignSubstring(index.phonemes, info.nextStart, info.nextEnd, query, isWordStart, { strictStart: true, conf: qConf });
+                    if (nextFit && nextFit.per <= 0.25 && index.wordAt(nextFit.end - 1) > index.wordAt(nextFit.start)) {
+                        const curFit = alignSubstring(index.phonemes, info.curStart, info.curEnd, query, isWordStart, { conf: qConf });
+                        if (!curFit || nextFit.cost + UNIT < curFit.cost) {
+                            stepCosts.splice(0, stepCosts.length, 0, 0, 0);
+                            startLocal({ offset: nextFit.start, length: nextFit.end - nextFit.start, cost: nextFit.cost, per: nextFit.per, votes: tailLen, path: nextFit.path });
+                        }
+                    }
                 }
             }
             const e = localEvent(shortlist);
@@ -1345,8 +1379,6 @@ export function createTracker(index, options = {}) {
         const a = assessOutsidePhrases();
         if (a.lock) {
             lockedOn = a.lock;
-            if (!everLocked && longestSpanAt(allSpans, lastWord(a.lock)) !== null)
-                arm = true;
             return [emit(a.event, a.trace)];
         }
         observed = saved.observed;

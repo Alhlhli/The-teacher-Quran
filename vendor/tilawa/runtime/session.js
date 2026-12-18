@@ -26,7 +26,8 @@ export function createEngine(options) {
         return { from: ref(first), to: ref(last) };
     }
     function start(mode, passage, policy = {}) {
-        const tracker = createTracker(index, { mode, phrases, acquireMs: ACQUIRE_MS });
+        const acquireMs = passage ? 200 : ACQUIRE_MS;
+        const tracker = createTracker(index, { mode, passage, phrases, acquireMs });
         const checkerOptions = {
             phrases,
             policy: { countResolved: policy.countSelfCorrections ?? false, confirm: policy.confirm, minConfidence: policy.minConfidence },
@@ -132,7 +133,7 @@ export function createEngine(options) {
                     if (model.insertionTeacher) {
                         // Auxiliary replay cannot replace primary events or change the live tracker.
                         // Only newly certified seam additions are published at end().
-                        const reviewTracker = createTracker(index, { mode, phrases, acquireMs: ACQUIRE_MS });
+                        const reviewTracker = createTracker(index, { mode, passage, phrases, acquireMs });
                         const review = createChecker(index, checkerOptions);
                         for (const e of insertionCells(enriched))
                             review.push(e, reviewTracker.push(trackerInput(e)));

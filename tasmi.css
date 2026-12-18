@@ -143,18 +143,6 @@
   transition: all var(--transition-fast);
 }
 
-.tasmi-level {
-  display: grid;
-  gap: 5px;
-  flex: 1 0 100%;
-  min-width: 0;
-}
-.tasmi-level-label { font-size: .86rem; font-weight: 700; }
-.tasmi-level .tasmi-mode-switch { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.tasmi-level .tasmi-mode-btn { min-height: 40px; padding-inline: 3px; }
-.tasmi-level .tasmi-mode-btn:focus-visible { outline: 2px solid var(--accent-gold); }
-.tasmi-level .tasmi-stage-hint { line-height: 1.6; }
-#mushafTasmiBar:has(.is-listening) .tasmi-level { display: none; }
 #lblTasmiEngine { margin: 0; line-height: 1.6; }
 
 .tasmi-mode-btn:hover {
@@ -747,6 +735,11 @@
   content: "⌃";
 }
 
+.tasmi-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+}
 
 .tasmi-footer-note {
   font-size: 0.74rem;
@@ -766,6 +759,7 @@
 
 @media (max-width: 640px) {
   .tasmi-passage-grid,
+  .tasmi-options-grid,
   .tasmi-summary-grid {
     grid-template-columns: 1fr;
   }

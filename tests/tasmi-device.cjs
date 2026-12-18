@@ -5,7 +5,7 @@ const {chromium,devices}=require('playwright');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {server}=require('./server.cjs');
-const path='./js/tasmi-v4.js?v=3.7.8';
+const path='./js/tasmi-v4.js?v=3.8.0';
 const fast=process.argv.includes('--tilawa');
 const published=process.argv.includes('--published');
 const mobile=process.argv.includes('--mobile');
@@ -110,7 +110,7 @@ async function run(){
         if(e.type==='position'&&e.state==='locked'){
           const w=e.observed[0].word;
           positions.push([w.ayah,w.word].join(':'));
-        } else if(e.state==='lost') held.push([e.expected.ayah,e.expected.word].join(':'));
+        } else if(e.state==='lost') held.push('lost');
         else if(e.type==='checker') flags.push(e.errorClass);
       },heard(){}});
       const clips=[[0,3670],[7940,12690],[17860,20550],[24020,27350]];
@@ -129,7 +129,7 @@ async function run(){
     assert.deepEqual(check.positions,['1:1','1:2','1:3','1:4','2:1','2:2','2:3','2:4','3:1','3:2','4:1','4:2','4:3']);
     const retry=await runSequence([1,4,2]);
     console.log('Skipped ahead, then corrected',retry);
-    assert.ok(retry.held.includes('2:1'));
+    assert.ok(retry.held.includes('lost'));
     assert.deepEqual(retry.positions,check.positions.slice(0,8));
     assert.deepEqual(retry.completed,['1:1','1:2']);
   }finally{await browser.close();}

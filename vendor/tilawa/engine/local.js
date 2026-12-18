@@ -6,53 +6,93 @@ import { UNIT, deletionCost, insertionCost, subCost } from "./fuzzy.js";
 const JUMP_COST = 2 * UNIT;
 /** Per phoneme of jump distance; small enough to only break ties, in favour of the nearer landing. */
 const JUMP_DISTANCE = 1e-3;
-/** The window spans this many ayahs before and after the bookmark's ayah. */
-const BACK_AYAHS = 2;
-const AHEAD_AYAHS = 2;
 /**
- * Entering the next surah: reciters say a basmala between surahs, which the tracker hands to global search, so what
- * reaches a surah's end here (a takbir, a new passage) shouldn't slide into the next surah's opening.
+ * Entering the next surah: reciters say a basmala between surahs, which the tracker hands to sequential boundary
+ * progression, so what reaches a surah's end here shouldn't slide into the next surah's opening unprompted.
  */
 const SURAH_ENTRY = 3 * UNIT;
 /** Recent cost is averaged over this many observed phonemes. */
 const RECENT = 16;
 /**
- * Streaming alignment around a bookmark: one DP column over a window of nearby ayahs, advanced one observed phoneme at
- * a time, with jump arcs from the best state to any word start in the window. Work per phoneme is bounded by the window.
+ * Streaming alignment confined sequentially to the active ayah (allowing word skips for unheard words and intra-ayah
+ * repeats) and opening only the immediately following sequential ayah when near/at the end of the active ayah.
  */
-export function createLocalSearch(index, start) {
+export function createLocalSearch(index, start, maxOffset = index.phonemes.length) {
     const ref = index.phonemes;
     const ayahOfWord = [];
     const ayahStart = [];
     const ayahEnd = [];
+    const ayahSurah = [];
+    const ayahFirstWordEnd = [];
+    const ayahLastWordStart = [];
+    const ayahWordCount = [];
+    const ayahSpokenStarts = [];
     index.words.forEach((w, i) => {
         const prev = index.words[i - 1];
-        if (!prev || prev.surah !== w.surah || prev.ayah !== w.ayah)
+        if (!prev || prev.surah !== w.surah || prev.ayah !== w.ayah) {
             ayahStart.push(w.start);
-        ayahOfWord.push(ayahStart.length - 1);
-        ayahEnd[ayahStart.length - 1] = w.end;
+            ayahSurah.push(w.surah);
+            ayahFirstWordEnd.push(w.end);
+            ayahLastWordStart.push(w.start);
+            ayahWordCount.push(0);
+            ayahSpokenStarts.push([]);
+        }
+        const a = ayahStart.length - 1;
+        ayahOfWord.push(a);
+        ayahEnd[a] = w.end;
+        if (w.end > w.start) {
+            if (ayahWordCount[a] === 0)
+                ayahFirstWordEnd[a] = w.end;
+            ayahLastWordStart[a] = w.start;
+            ayahWordCount[a]++;
+            ayahSpokenStarts[a].push(w.start);
+        }
     });
     const wordStarts = new Set(index.words.map((w) => w.start));
     // At-Tawba is the one surah entered without a basmala.
     const surahFirst = new Set(index.words.filter((w, i) => i > 0 && w.surah !== index.words[i - 1].surah && w.surah !== 9).map((w) => w.start));
-    const surahOf = (offset) => index.words[index.wordAt(offset)].surah;
+    const surahOf = (offset) => index.words[index.wordAt(Math.min(index.phonemes.length - 1, Math.max(0, offset)))].surah;
     const entry = (offset) => (surahFirst.has(offset) ? SURAH_ENTRY : 0);
     const crossing = (offset) => (surahOf(offset) === surahOf(Math.max(0, best - 1)) ? 0 : SURAH_ENTRY);
-    const ayahOf = (offset) => ayahOfWord[index.wordAt(Math.max(0, offset - 1))];
+
+    const canOpenNext = (a, maxOff) => {
+        if (a < 0 || a + 1 >= ayahStart.length || ayahStart[a + 1] >= maxOffset)
+            return false;
+        if (ayahSurah[a + 1] !== ayahSurah[a])
+            return maxOff > ayahLastWordStart[a];
+        if (ayahWordCount[a] <= 1)
+            return maxOff >= ayahEnd[a] - 1;
+        if (maxOff <= ayahStart[a])
+            return false;
+        let remaining = 0;
+        for (const ws of ayahSpokenStarts[a])
+            if (ws >= maxOff)
+                remaining++;
+        return remaining <= 2;
+    };
+
+    const initialWordIdx = start.offset > start.origin
+        ? index.wordAt(Math.min(index.phonemes.length - 1, start.offset - 1))
+        : index.wordAt(Math.min(index.phonemes.length - 1, Math.max(0, start.offset)));
+    let ayah = ayahOfWord[initialWordIdx];
+    let maxInAyah = Math.max(ayahStart[ayah], Math.min(ayahEnd[ayah], start.offset));
+    let nextOpen = false;
     let lo = 0;
+    let hi = 0;
     let cost = new Float64Array(0);
     let origin = new Int32Array(0);
     let edits = new Int32Array(0);
-    let best = start.offset;
-    let ayah = -1;
+    let best = Math.min(maxOffset, start.offset);
     const recent = [];
-    const recentre = (offset) => {
-        const a = ayahOf(offset);
-        if (a === ayah)
+
+    const resize = (targetAyah, openNext) => {
+        const newLo = ayahStart[targetAyah];
+        const rawHi = openNext ? ayahFirstWordEnd[targetAyah + 1] : ayahEnd[targetAyah];
+        const newHi = Math.max(newLo, Math.min(maxOffset, rawHi));
+        if (cost.length && targetAyah === ayah && openNext === nextOpen && newLo === lo && newHi === hi)
             return;
-        ayah = a;
-        const newLo = ayahStart[Math.max(0, a - BACK_AYAHS)];
-        const newHi = ayahEnd[Math.min(ayahEnd.length - 1, a + AHEAD_AYAHS)];
+        ayah = targetAyah;
+        nextOpen = openNext;
         const c = new Float64Array(newHi - newLo + 1).fill(Infinity);
         const o = new Int32Array(c.length);
         const e = new Int32Array(c.length);
@@ -65,14 +105,19 @@ export function createLocalSearch(index, start) {
             }
         }
         lo = newLo;
+        hi = newHi;
         cost = c;
         origin = o;
         edits = e;
     };
-    recentre(start.offset);
-    cost[start.offset - lo] = 0;
-    origin[start.offset - lo] = start.origin;
-    edits[start.offset - lo] = start.edits;
+
+    resize(ayah, canOpenNext(ayah, maxInAyah));
+    const initIdx = Math.max(0, Math.min(cost.length - 1, best - lo));
+    best = lo + initIdx;
+    cost[initIdx] = 0;
+    origin[initIdx] = Math.max(lo, Math.min(best, start.origin));
+    edits[initIdx] = start.edits;
+
     return {
         step(p) {
             const n = cost.length;
@@ -80,22 +125,30 @@ export function createLocalSearch(index, start) {
             const c = new Float64Array(n);
             const o = new Int32Array(n);
             const e = new Int32Array(n);
+            const curStart = ayahStart[ayah];
+            const curEnd = ayahEnd[ayah];
+            const nextStart = nextOpen ? ayahStart[ayah + 1] : -1;
             for (let i = 0; i < n; i++) {
                 const at = lo + i;
                 let bc = cost[i] + insertionCost(ref, at, p);
                 let bo = origin[i];
                 let be = edits[i] + 1;
                 if (i > 0) {
+                    const atNextStart = nextOpen && at - 1 === nextStart;
                     const s = subCost(ref[at - 1], p) + entry(at - 1);
                     const edit = ref[at - 1] === p ? 0 : 1;
-                    // On a tie, consuming the reference beats an insertion, so a correct recitation keeps advancing.
-                    if (cost[i - 1] + s <= bc) {
+                    const soundFits = !atNextStart || subCost(ref[at - 1], p) < UNIT;
+                    // Consume reference on a tie only when the sound matches or is confusable; pure mismatches hold position.
+                    const consumeWins = soundFits && ((edit === 0 || s < UNIT) ? cost[i - 1] + s <= bc : cost[i - 1] + s < bc);
+                    if (consumeWins) {
                         bc = cost[i - 1] + s;
                         bo = origin[i - 1];
                         be = edits[i - 1] + edit;
                     }
                     const from = at - 1;
-                    if (from !== best && wordStarts.has(from)) {
+                    const allowJump = soundFits && from !== best && wordStarts.has(from) &&
+                        ((from >= curStart && from < curEnd) || (nextOpen && from === nextStart));
+                    if (allowJump) {
                         const j = base + JUMP_COST + Math.abs(from - best) * JUMP_DISTANCE + s + (entry(at - 1) ? 0 : crossing(from));
                         if (j < bc) {
                             bc = j;
@@ -103,11 +156,13 @@ export function createLocalSearch(index, start) {
                             be = edit;
                         }
                     }
-                    const d = c[i - 1] + deletionCost(ref, at - 1) + entry(at - 1);
-                    if (d < bc) {
-                        bc = d;
-                        bo = o[i - 1];
-                        be = e[i - 1] + 1;
+                    if (!atNextStart) {
+                        const d = c[i - 1] + deletionCost(ref, at - 1) + entry(at - 1);
+                        if (d < bc) {
+                            bc = d;
+                            bo = o[i - 1];
+                            be = e[i - 1] + 1;
+                        }
                     }
                 }
                 c[i] = bc;
@@ -130,18 +185,47 @@ export function createLocalSearch(index, start) {
             origin = o;
             edits = e;
             best = lo + k;
-            recentre(best);
+
+            if (best <= curEnd) {
+                if (best > maxInAyah)
+                    maxInAyah = best;
+                const open = canOpenNext(ayah, maxInAyah);
+                if (open !== nextOpen)
+                    resize(ayah, open);
+            }
+            else if (nextOpen) {
+                const minAdvance = Math.min(ayahFirstWordEnd[ayah + 1], ayahStart[ayah + 1] + 2);
+                const last2 = recent.length >= 2
+                    ? (recent.at(-1) + recent.at(-2)) / 2 / UNIT
+                    : (recent.at(-1) ?? 0) / UNIT;
+                if (best >= minAdvance && last2 <= 0.35) {
+                    const nextAyah = ayah + 1;
+                    maxInAyah = Math.min(ayahEnd[nextAyah], best);
+                    resize(nextAyah, canOpenNext(nextAyah, maxInAyah));
+                }
+            }
         },
         position() {
             const i = best - lo;
             const recentCost = recent.length ? recent.reduce((a, b) => a + b, 0) / UNIT / recent.length : 0;
             return { offset: best, origin: origin[i], edits: edits[i], recentCost, stepCost: (recent.at(-1) ?? 0) / UNIT };
         },
+        windowInfo() {
+            return {
+                ayah,
+                curStart: ayahStart[ayah],
+                curEnd: ayahEnd[ayah],
+                nextStart: nextOpen ? ayahStart[ayah + 1] : -1,
+                nextEnd: nextOpen ? Math.min(maxOffset, ayahEnd[ayah + 1]) : -1,
+                nextSurah: ayah + 1 < ayahSurah.length ? ayahSurah[ayah + 1] : -1,
+                atSurahEnd: ayah + 1 < ayahSurah.length && ayahSurah[ayah + 1] !== ayahSurah[ayah] && maxInAyah > ayahLastWordStart[ayah],
+            };
+        },
         // Steps replace the arrays rather than writing into them, so a saved state can share them.
-        save: () => ({ lo, cost, origin, edits, best, ayah, recent: [...recent] }),
+        save: () => ({ lo, hi, cost, origin, edits, best, ayah, maxInAyah, nextOpen, recent: [...recent] }),
         restore(state) {
             const s = state;
-            ({ lo, cost, origin, edits, best, ayah } = s);
+            ({ lo, hi, cost, origin, edits, best, ayah, maxInAyah, nextOpen } = s);
             recent.splice(0, recent.length, ...s.recent);
         },
     };

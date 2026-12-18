@@ -5,7 +5,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {server}=require('./server.cjs');
 const {fixtures,check}=require('./tasmi-feedback.cjs');
-const sdkPath='./js/tasmi-v4.js?v=3.7.8';
+const sdkPath='./js/tasmi-v4.js?v=3.8.0';
 
 async function run(){
   const browser=await chromium.launchPersistentContext(process.env.TASMI_TEST_PROFILE||'',{channel:'chrome',headless:true,permissions:['microphone'],args:['--use-fake-device-for-media-stream']});
@@ -69,23 +69,22 @@ async function run(){
       const audio=await ctx.decodeAudioData(await(await fetch('sound/minshawi/001.mp3')).arrayBuffer());
       const input=audio.getChannelData(0), results=[];
       for(const [ayah,start,cut,resume,end] of [[1,0,1300,2640,3670],[5,30820,32280,34220,35710]]){
-        const positions=[],untracked=[];
-        const session=sdk.take({level:'medium',passage:{surah:1,fromAyah:ayah,toAyah:ayah},heard(){},emit(e){
+        const positions=[];
+        const session=sdk.take({passage:{surah:1,fromAyah:ayah,toAyah:ayah},heard(){},emit(e){
           if (e.state!=='locked') return;
           positions.push(e.observed[0].word.word);
-          for(const w of e.untracked||[]) untracked.push(w.word);
         }});
         session.pushAudio(input.slice(start*16,cut*16),16000);
         session.pushAudio(input.slice(resume*16,end*16),16000);
         session.pushAudio(new Float32Array(12000),16000);
         await session.end();
-        results.push({positions,untracked,checked:session.checked,flags:session.mistakes().length});
+        results.push({positions,checked:session.checked,flags:session.mistakes().length});
       }
       return results;
     },sdkPath);
     assert.deepEqual(gaps,[
-      {positions:[1,2,4],untracked:[3],checked:false,flags:0},
-      {positions:[1,4],untracked:[2,3],checked:false,flags:0}
+      {positions:[1,2,4],checked:false,flags:0},
+      {positions:[1,4],checked:false,flags:0}
     ]);
     console.log('Bundled one- and two-word gaps passed');
     if(report.calibration===fixtures.model.calibration_sha256){

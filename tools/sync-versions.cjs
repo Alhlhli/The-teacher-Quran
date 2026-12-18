@@ -39,7 +39,9 @@ const swHash = crypto.createHash('sha256')
   .update(nextHtml)
   .update(fs.readFileSync(path.join(root, 'js/tasmi-v4.js')))
   .update(fs.readFileSync(path.join(root, 'js/tasmi-feedback.js')))
-  .update(fs.readFileSync(path.join(root, 'js/tasmi-follow.js')))
+  .update(fs.readFileSync(path.join(root, 'vendor/tilawa/runtime/session.js')))
+  .update(fs.readFileSync(path.join(root, 'vendor/tilawa/engine/tracker.js')))
+  .update(fs.readFileSync(path.join(root, 'vendor/tilawa/engine/local.js')))
   .digest('hex')
   .slice(0, 8);
 

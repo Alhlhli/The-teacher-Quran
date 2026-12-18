@@ -28,35 +28,55 @@ function phone(id, vocab) {
   return id === vocab.blank || id === vocab.wordBar ? '' : String.fromCharCode(id + 1);
 }
 
+function editCost(a, b) {
+  let prev = Uint16Array.from({length: b.length + 1}, (_, j) => j);
+  let next = new Uint16Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    next[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(next[j-1]+1, prev[j]+1, prev[j-1]+Number(a[i-1] !== b[j-1]));
+    }
+    [prev, next] = [next, prev];
+  }
+  return prev[b.length];
+}
+
 export async function indexReference(model, counts, signal, progress) {
   const { reference, tokens } = model;
   if (!reference?.words) throw failure('reference_missing');
   await reference.fetch();
-  const ayahs = [];
+  const list = [];
   counts.forEach((count, i) => {
-    for (let a = 1; a <= count; a++) ayahs.push([i + 1, a]);
+    for (let a = 1; a <= count; a++) list.push([i + 1, a]);
   });
-  const offsets = new Map(), words = [], parts = [];
+  const offsets = new Map(), ayahs = new Map(), words = [], parts = [];
   let length = 0;
   // Batch cross-frame calls without queuing the entire Quran on the phone.
-  for (let i = 0; i < ayahs.length; i += 48) {
+  for (let i = 0; i < list.length; i += 48) {
     signal.throwIfAborted();
-    const batch = ayahs.slice(i, i + 48);
+    const batch = list.slice(i, i + 48);
     const rows = await Promise.all(batch.map(([s, a]) => reference.words(s, a)));
     rows.forEach((row, j) => {
       const [surah, ayah] = batch[j];
       if (!row.length) throw failure('reference_missing');
-      offsets.set(surah + ':' + ayah, length);
-      const verse=globalThis.QURAN_DATA?.[surah]?.verses?.[ayah-1];
-      const wasl=verse?.num===ayah && /^\s*ٱ/u.test(verse.text) && tokens.name?.(row[0].units[0])==='ء';
+      const ayahStart = length;
+      const firstWord = words.length;
+      offsets.set(surah + ':' + ayah, ayahStart);
       row.forEach(({ units }, k) => {
         const text = units.map(id => phone(id, tokens)).join('');
         parts.push(text);
-        words.push({ surah, ayah, word:k+1, start:length, end:length+text.length, wasl:k===0 && wasl });
+        words.push({ surah, ayah, word:k+1, start:length, end:length+text.length });
         length += text.length;
       });
+      const nextKey = ayah < counts[surah - 1]
+        ? surah + ':' + (ayah + 1)
+        : (surah < counts.length ? (surah + 1) + ':1' : null);
+      ayahs.set(surah + ':' + ayah, {
+        surah, ayah, start: ayahStart, end: length,
+        firstWord, lastWord: words.length - 1, wordCount: row.length, nextKey
+      });
     });
-    progress((i + batch.length) / ayahs.length);
+    progress((i + batch.length) / list.length);
   }
   const text = parts.join('');
   const at = offset => {
@@ -76,190 +96,204 @@ export async function indexReference(model, counts, signal, progress) {
     if (start == null || start >= end || p.toAyah > counts[last-1]) throw failure('reference_missing');
     return [start, end];
   }
-  return {text, words, at, range, tokens};
+  return {text, words, ayahs, at, range, tokens};
 }
 
-// Free recitation needs one unambiguous starting point. Once found, never
-// search the page or the book again during this take.
-function findStart(index, tail) {
-  for (let size = tail.length; size >= 9; size--) {
-    const needle = tail.slice(-size);
-    const hit = index.text.indexOf(needle);
-    if (hit < 0) continue;
-    const other = index.text.indexOf(needle, hit + 1);
-    const word = index.at(hit + size - 1);
-    if (other >= 0 && index.at(other + size - 1) !== word) return -2;
-    return index.words[word].end === hit + size ? word : -1;
+function findUnique(text, at, heard, lo, hi) {
+  for (let trim = 0; trim <= 2; trim++) {
+    const tail = heard.slice(0, heard.length - trim);
+    for (let size = Math.min(tail.length, 30); size >= 9; size--) {
+      const needle = tail.slice(-size);
+      const hit = text.indexOf(needle, lo);
+      if (hit < 0 || hit + size > hi) continue;
+      const other = text.indexOf(needle, hit + 1);
+      if (other >= 0 && other + size <= hi && at(other + size - 1) !== at(hit + size - 1)) return -2;
+      return hit + size;
+    }
   }
   return -1;
 }
 
-// Navigation only. A mismatch holds the last position; it is never an
-// error verdict. Retrying the pending word needs no microphone restart.
-// Compare settled sounds for locating a word. The assessment engine does
-// not use this comparison. Allow one changed sound while keeping a clear ending.
-function nearWordEnd(heard, reference) {
-  if (heard.length<4 || reference.length<5 || heard.slice(-2)!==reference.slice(-2)) return false;
-  let first=0;
-  while (first<heard.length && heard[first]===reference[first]) first++;
-  const a=heard.slice(first), b=reference.slice(first);
-  return a===b || (a.length===b.length ? a.slice(1)===b.slice(1) :
-    a.length>b.length ? a.slice(1)===b : a===b.slice(1));
+function validNextEntry(text, cur, nextInfo, firstWordEnd, heard, hit) {
+  const into = hit - nextInfo.start;
+  const firstLen = firstWordEnd - nextInfo.start;
+  const minInto = Math.min(firstLen, Math.max(2, firstLen - 1));
+  if (into < minInto || heard.length < into) return false;
+  const spoken = heard.slice(-into);
+  const target = text.slice(nextInfo.start, hit);
+  const w1Check = Math.min(into, firstLen);
+  if (editCost(spoken.slice(0, w1Check), target.slice(0, w1Check)) > Math.floor(w1Check * 0.25)) return false;
+  if (editCost(spoken, target) > Math.floor(into * 0.25)) return false;
+  if (text.slice(cur.start, cur.end).endsWith(spoken)) {
+    const bridge = Math.min(3, cur.end - cur.start);
+    if (heard.length < into + bridge) return false;
+    const seam = heard.slice(-(into + bridge));
+    if (editCost(seam, text.slice(cur.end - bridge, hit)) > 1) return false;
+  }
+  return true;
 }
 
-export function track(index, passage, emit, mark, level) {
-  const [start, end] = index.range(passage);
-  let next = passage ? index.at(start) : null;
-  let pending = '', prefix = '', processed = 0, lastState, matched = false;
-  // Navigation only. The decoder can join words without emitting word bars.
-  // Look ahead only from a known boundary, never from a suffix of a mismatch.
-  const sounds = w => index.text.slice(w.start,w.end);
-  let alternatives = [], recovery = [], anchors = [], tail = '', tailLimit = 0;
-  let lastSoundEnd, lastSoundToken, lastLocked;
-  function lock(at, untracked, tokenEnd=processed) {
-    const word=index.words[at];
-    next=at+1;
-    pending=prefix='';
-    matched=true;
-    lastLocked=word;
-    lastState='locked';
-    lookAhead();
-    mark?.(word,word.end,tokenEnd,untracked);
-    emit({type:'position',state:'locked',observed:[{word}],untracked});
-  }
-  function resume(atBoundary) {
-    const exact=recovery.filter(pair=>tail.endsWith(pair.text));
-    if (exact.length===1) {
-      lock(exact[0].i+1,index.words.slice(next,exact[0].i),lastSoundToken);
-      return;
-    }
-    const candidates=anchors.filter(({text,competing})=>{
-      if (!atBoundary) {
-        // Joining can elide the onset. Require all remaining sounds and a
-        // distinctive suffix before moving the cursor in a live chunk.
-        const suffix=text.slice(1);
-        return (tail.endsWith(text) || (suffix.length>=5 && tail.endsWith(suffix))) &&
-          !competing.some(other=>other.includes(suffix));
+// A short edit-distance search around the last reliable position handles
+// waqf, repetitions, unheard words and small recognition differences while
+// confining progression strictly to the current ayah and sequential next ayah.
+function locate(index, heard, start, end, cursor, cur, nextInfo) {
+  const { text, at, words } = index;
+  if (cursor == null) return findUnique(text, at, heard, start, end);
+  if (heard.length < 2 || !cur) return -1;
+
+  const curEnd = Math.min(end, cur.end);
+  const nextFirstEnd = nextInfo ? Math.min(end, words[nextInfo.firstWord].end) : curEnd;
+
+  let dpBest = -1;
+  if (heard.length >= 3) {
+    const sample = heard.slice(-24);
+    const alignLo = Math.max(start, cursor - sample.length - 20);
+    const minCand = Math.max(start, cur.start);
+    const hi = Math.min(nextInfo ? nextFirstEnd : curEnd, cursor + 60);
+    if (hi > alignLo && hi >= minCand) {
+      let prev = new Uint16Array(hi - alignLo + 1), next = prev.slice();
+      for (let i = 1; i <= sample.length; i++) {
+        next[0] = i;
+        for (let j = 1; j < next.length; j++) {
+          next[j] = Math.min(next[j-1]+1, prev[j]+1, prev[j-1]+Number(sample[i-1] !== text[alignLo+j-1]));
+        }
+        [prev, next] = [next, prev];
       }
-      return [text.length-1,text.length,text.length+1].some(size=>{
-        const heard=tail.slice(-size);
-        return nearWordEnd(heard,text) &&
-          !competing.some(other=>other===heard || nearWordEnd(heard,other));
-      });
-    });
-    if (candidates.length!==1) return;
-    const [{i}]=candidates;
-    lock(i,index.words.slice(next,i),lastSoundToken);
-  }
-  function lookAhead() {
-    alternatives = [];
-    recovery = [];
-    anchors = [];
-    tail = '';
-    tailLimit = 0;
-    const expected = index.words[next];
-    if (level !== 'medium' || !expected || expected.end > end) return;
-    const previous = index.words[next-1];
-    // A gap can only be recovered inside the ayah already being followed.
-    if (lastLocked?.surah!==expected.surah || lastLocked.ayah!==expected.ayah) return;
-    for (let i=next+1; i<=next+2; i++) {
-      const w = index.words[i];
-      if (!w || w.end>end || w.surah!==expected.surah || w.ayah!==expected.ayah) break;
-      const text = sounds(w);
-      const following = index.words[i+1];
-      if (text.length>=5) anchors.push({i,text,competing:[]});
-      if (following?.ayah===w.ayah && following.surah===w.surah && following.end<=end) {
-        recovery.push({i,text:text+sounds(following)});
+      let best = -1, cost = Infinity;
+      for (let j = Math.max(1, minCand - alignLo); j < prev.length; j++) {
+        const cand = alignLo + j;
+        if (cand > curEnd && nextInfo && !validNextEntry(text, cur, nextInfo, nextFirstEnd, heard, cand)) continue;
+        const distance = Math.abs(cand - cursor);
+        const score = prev[j] + Math.min(distance / 60, 0.9);
+        if (score < cost) { best = cand; cost = score; }
       }
-      if (text && !sounds(expected).startsWith(text) &&
-          !(previous && previous.start>=start && sounds(previous)===text)) {
-        alternatives.push({i,text});
+      if (best > 0 && Math.floor(cost) <= Math.floor(sample.length * 0.23) &&
+          (sample.length >= 7 || best - cursor <= sample.length + 2)) {
+        if (best >= 2 && sample.slice(-2) === text.slice(best - 2, best)) return best;
+        dpBest = best;
       }
     }
-    // A pair can restore the cursor after unclear sounds. Ignore pairs that
-    // could also belong to another position in the same local window.
-    recovery = recovery.filter(candidate=>{
-      for (let i=Math.max(0,next-1); i<=next+2; i++) {
-        if (i===candidate.i) continue;
-        const w=index.words[i], following=index.words[i+1];
-        if (w?.surah!==expected.surah || w.ayah!==expected.ayah ||
-            following?.surah!==expected.surah || following.ayah!==expected.ayah) continue;
-        if (sounds(w)+sounds(following)===candidate.text) return false;
-      }
-      return true;
-    });
-    for (const anchor of anchors) {
-      for (let i=Math.max(0,next-1); i<=next+2; i++) {
-        const other=index.words[i];
-        if (i!==anchor.i && other?.surah===expected.surah && other.ayah===expected.ayah) {
-          anchor.competing.push(sounds(other));
+  }
+
+  // Recover forward inside the same ayah after one or more unheard words.
+  const firstCandidate = at(Math.max(cur.start, cursor));
+  if (firstCandidate <= cur.lastWord) {
+    const maxLen = Math.min(heard.length, 20, curEnd - words[firstCandidate].start);
+    for (let size = maxLen; size >= 4; size--) {
+      const sample = heard.slice(-size);
+      const maxEdits = size >= 7 ? Math.floor(size * 0.2) : 0;
+      let matchEnd = -1, matchWord = -1, bestEdits = maxEdits + 1, ambiguous = false;
+      for (let wi = firstCandidate; wi <= cur.lastWord; wi++) {
+        const wStart = words[wi].start;
+        if (wStart + size - maxEdits > curEnd) break;
+        const spanMin = Math.max(1, size - maxEdits);
+        const spanMax = Math.min(curEnd - wStart, size + maxEdits);
+        for (let span = spanMin; span <= spanMax; span++) {
+          const hit = wStart + span;
+          const targetWord = words[at(hit - 1)];
+          if (size === 4 && (wStart !== targetWord.start || hit !== targetWord.end)) continue;
+          if (size < 7 && hit !== targetWord.end && span < targetWord.end - targetWord.start) continue;
+          const d = editCost(sample, text.slice(wStart, hit));
+          if (d < bestEdits) {
+            bestEdits = d;
+            matchEnd = hit;
+            matchWord = at(hit - 1);
+            ambiguous = false;
+          } else if (d === bestEdits && at(hit - 1) !== matchWord) {
+            ambiguous = true;
+          }
         }
       }
+      if (matchEnd > 0 && !ambiguous) return matchEnd;
     }
-    tailLimit=Math.max(0,...recovery.map(pair=>pair.text.length),...anchors.map(a=>a.text.length+1));
   }
-  lookAhead();
-  function wait(state) {
-    if (state !== lastState) emit({type:'position',state,observed:[],expected:index.words[next]});
-    lastState = state;
+  if (dpBest > 0) return dpBest;
+
+  // Sequential entry into the immediately following ayah when current ayah is near/at completion.
+  if (nextInfo && nextInfo.start < end) {
+    const nextEnd = Math.min(end, nextInfo.end);
+    const firstWordLen = nextFirstEnd - nextInfo.start;
+    const minEntry = Math.min(firstWordLen, Math.max(2, firstWordLen - 1));
+    const maxEntry = Math.min(heard.length, 20, nextEnd - nextInfo.start);
+    for (let size = maxEntry; size >= minEntry; size--) {
+      if (validNextEntry(text, cur, nextInfo, nextFirstEnd, heard, nextInfo.start + size)) {
+        return nextInfo.start + size;
+      }
+    }
+    const subHit = findUnique(text, at, heard, nextInfo.start, nextEnd);
+    if (subHit > 0) {
+      const matchedLen = Math.min(heard.length, subHit - nextInfo.start);
+      const startWord = at(subHit - Math.min(matchedLen, 9));
+      const endWord = at(subHit - 1);
+      const tail9 = heard.slice(-Math.min(9, heard.length));
+      if (endWord > startWord && !text.slice(cur.start, cur.end).includes(tail9)) return subHit;
+    }
   }
+
+  return -1;
+}
+
+export function track(index, passage, emit, mark) {
+  const [start, end] = index.range(passage);
+  let cursor = passage ? start : null;
+  let activeKey = passage ? passage.surah + ':' + passage.fromAyah : null;
+  let maxWordInAyah = 0;
+  let lastState, lastWord = -1, lastTail;
+  let processed = 0, retreat = 0, previousWord;
   return decoded => {
     const n = decoded.isFinal ? decoded.tokens.length : decoded.settled;
     if (!n || n < processed) return false;
-    while (processed < n) {
-      const {id,firstMs,lastMs} = decoded.tokens[processed++];
-      const sound = phone(id, index.tokens);
-      if (!sound) {
-        if (id===index.tokens.wordBar && tail) resume(true);
-        if (level==='medium' && lastState==='lost' && id===index.tokens.wordBar) {
-          pending = prefix = '';
-          lookAhead();
-        }
-        continue;
-      }
-      if (tail && firstMs-lastSoundEnd>=240) resume(true);
-      lastSoundEnd=lastMs;
-      lastSoundToken=processed;
-      let untracked;
-      matched = false;
-      if (next == null) {
-        pending = (pending + sound).slice(-30);
-        const first = findStart(index, pending);
-        if (first < 0) {
-          wait(first === -2 ? 'ambiguous' : 'acquiring');
-          continue;
-        }
-        next = first;
-      } else {
-        const word = index.words[next];
-        if (!word || word.end > end) return false;
-        const target = sounds(word);
-        pending = (pending + sound).slice(-target.length);
-        if (tailLimit) tail = (tail + sound).slice(-tailLimit);
-        // At a joined verse boundary the decoder can omit the glottal
-        // onset of alif wasl. Still require the rest of this exact word.
-        const joined=word.wasl && word.start>start && pending.endsWith(target.slice(1));
-        if (pending !== target && !joined) {
-          if (alternatives.length) {
-            prefix += sound;
-            alternatives = alternatives.filter(a=>a.text.startsWith(prefix));
-          }
-          if (alternatives.length===1 && alternatives[0].text===prefix) {
-            const candidate=alternatives[0].i;
-            untracked = index.words.slice(next,candidate);
-            next = candidate;
-          } else {
-            resume(false);
-            if (!matched && !alternatives.length && !target.startsWith(pending)) wait('lost');
-            continue;
-          }
-        }
-      }
-      lock(next,untracked);
+    while (processed + 1 < n) {
+      processed++;
+      advance(decoded, processed);
     }
-    if (decoded.isFinal && tail) resume(true);
-    return matched;
+    processed = n;
+    return advance(decoded, n);
   };
+  function advance(decoded, n) {
+    const tail = decoded.tokens.slice(Math.max(0, n - 45), n).map(t => phone(t.id, index.tokens)).join('');
+    if (tail === lastTail && !decoded.isFinal) return false;
+    lastTail = tail;
+    const cur = activeKey ? index.ayahs.get(activeKey) : null;
+    const candidateNext = cur?.nextKey ? index.ayahs.get(cur.nextKey) : null;
+    const canOpenNext = Boolean(
+      cur && candidateNext && candidateNext.start < end && maxWordInAyah > 0 &&
+      (candidateNext.surah === cur.surah
+        ? cur.wordCount - maxWordInAyah <= 2
+        : maxWordInAyah >= cur.wordCount)
+    );
+    const hit = locate(index, tail, start, end, cursor, cur, canOpenNext ? candidateNext : null);
+    const state = hit === -2 ? 'ambiguous' : hit < 0 ? (cursor == null || tail.length < 9 ? 'acquiring' : 'lost') : 'locked';
+    const current = hit > 0 ? index.at(hit - 1) : -1;
+    // Ignore transient backwards jitter inside an ayah; require sustained repetition to step back.
+    if (hit > 0 && cursor != null && cursor > hit && ++retreat < 4) return false;
+    if (hit > 0) retreat = 0;
+    // A single extra sound after a stop is not enough to switch ayahs.
+    const candidate = index.words[current];
+    if (candidate && previousWord &&
+        (candidate.ayah !== previousWord.ayah || candidate.surah !== previousWord.surah) &&
+        hit - candidate.start < Math.min(2, candidate.end - candidate.start)) return false;
+    if (candidate) {
+      previousWord = candidate;
+      const key = candidate.surah + ':' + candidate.ayah;
+      if (key !== activeKey) {
+        activeKey = key;
+        maxWordInAyah = candidate.word;
+      } else if (candidate.word > maxWordInAyah) {
+        maxWordInAyah = candidate.word;
+      }
+    }
+    if (hit > 0 && hit !== cursor) {
+      cursor = hit;
+      mark?.(index.words[current], hit, n);
+    }
+    if (state !== lastState || current !== lastWord) {
+      emit({ type:'position', state, observed:current < 0 ? [] : [{word:index.words[current]}] });
+      lastWord = current;
+      lastState = state;
+    }
+    return current >= 0 && hit === index.words[current].end;
+  }
 }
 
 const key = globalThis.document?.querySelector('meta[name="quranlab-web-key"]')?.content;
@@ -268,7 +302,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.8'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.8.0'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;
@@ -346,24 +380,20 @@ export function ruleInput(table, key, ref) {
   return {input:{units:ref.units,words:ref.words,lengthening,geminate},sources};
 }
 
-// The calibration's strict set is strict about evidence (fewest alerts).
-// Only sites have a third preset. Duration checks stop at balanced.
-export function flags(result,ref,ctx,level='normal') {
-  const duration = level==='medium' || level==='strict' ? 'balanced' : 'strict';
-  const preset = level==='strict' ? 'sensitive' : duration;
+export function flags(result,ref,ctx) {
   const out=[];
   for(const site of result.sites) {
-    const cls=(site.flagged[preset] ?? site.flagged.strict).site_class;
+    const cls=site.flagged.strict.site_class;
     if(cls) out.push({cls,i:site.i,word:site.word+1,expected:site.window,alternative:site.classes[cls].alternative});
   }
   for(const [cls,items] of [['madd',result.madd.items],['gemination',result.gemination],['qalqalah',result.qalqalah]]) {
     for(const x of items) {
-      if (!x.flagged[duration]) continue;
+      if (!x.flagged.strict) continue;
       const source=ref.sources[cls][x.i];
       out.push({cls,i:x.i,word:result.path_word[x.i]+1,
         rule:x.aared_at_stop && source?.id!=='R189_AARED'?null:source,
         experimental:ctx[cls].status!=='validated',
-        scoring:x.scoring,count:x.count?.[duration]});
+        scoring:x.scoring,count:x.count?.strict});
     }
   }
   return out;
@@ -371,23 +401,29 @@ export function flags(result,ref,ctx,level='normal') {
 
 // Each entry point must agree with the reference. A silence detector only
 // separates recordings. It never contributes to the feedback scores.
-export function splitTake(index,passage,decoded,quiet,level) {
+export function splitTake(index,passage,decoded,quiet) {
   if(!decoded?.isFinal || !index) return [];
   const runs=[];
+  let offset=0;
   const tokens=decoded.tokens;
-  const advance=track(index,passage,()=>{},(w,hit,n,untracked)=>{
+  const advance=track(index,passage,()=>{},(w,hit,n)=>{
     const token=tokens[n-1];
     if(!w || token.id===index.tokens.wordBar) return;
     let run=runs.at(-1);
     if(!run || run.surah!==w.surah || run.ayah!==w.ayah){
       const bounds=index.range({surah:w.surah,fromAyah:w.ayah,toAyah:w.ayah});
       const entry=hit-bounds[0];
-      run={surah:w.surah,ayah:w.ayah,bounds,first:n-entry,end:null,complete:false};
+      run={surah:w.surah,ayah:w.ayah,bounds,first:n-entry,end:null,complete:false,lastHit:hit,lastN:n};
       runs.push(run);
+    } else {
+      if((hit - run.lastHit) - (n - run.lastN) > 2) run.gap=true;
+      run.lastHit=hit;
+      run.lastN=n;
     }
-    if(untracked) run.gap=true;
     if(hit===run.bounds[1]) {run.end=n;run.complete=!run.gap;}
-  },level);
+    else if(run.complete && hit<run.bounds[1]-2) run.complete=false;
+    offset=n;
+  });
   advance(decoded);
   const segments=[];
   let from=0;
@@ -410,7 +446,7 @@ export function splitTake(index,passage,decoded,quiet,level) {
           break;
         }
       }
-    } else if(!next && run.end && tokens.slice(run.end).every(t=>t.id===index.tokens.wordBar)) {
+    } else if(!next && run.end===offset && run.end && tokens.slice(run.end).every(t=>t.id===index.tokens.wordBar)) {
       to=Infinity;
     }
     const previous=runs[i-1];
@@ -467,7 +503,7 @@ async function evaluate(heads, context, input, {from,to}, optIn) {
     const values=head.values.slice(first*classes,last*classes);
     return [name,{values,frames:last-first,classes}];
   }));
-  const worker=new Worker(new URL('./tasmi-feedback.js?v=3.6.6',import.meta.url),{type:'module'});
+  const worker=new Worker(new URL('./tasmi-feedback.js?v=3.8.0',import.meta.url),{type:'module'});
   try {
     return await new Promise((resolve,reject)=>{
       worker.onmessage=({data})=>data.error?reject(failure(data.error)):resolve(data);
@@ -477,18 +513,24 @@ async function evaluate(heads, context, input, {from,to}, optIn) {
   } finally { worker.terminate(); }
 }
 
-export function take({passage,level,emit,heard,warsh,onEnded,experimentalQalqalah}) {
+export function take({passage,emit,heard,warsh,onEnded,experimentalQalqalah}) {
   const positions=[],meter=levels(),checked=[],completed=new Set();
   let finalDecode;
   const follow=index && track(index,passage,e=>{
     const w=e.observed[0]?.word;
-    if(w) positions.push(w);
+    if(w) {
+      const prev=positions.at(-1);
+      if(prev && (prev.surah!==w.surah || prev.ayah!==w.ayah)) {
+        completed.add(prev.surah+':'+prev.ayah);
+      }
+      positions.push(w);
+    }
     emit(e);
   }, (word,hit)=>{
     if(hit!==word.end)return;
     const end=index.range({surah:word.surah,fromAyah:word.ayah,toAyah:word.ayah})[1];
     if(hit===end)completed.add(word.surah+':'+word.ayah);
-  },level);
+  });
   const mistakes=[];
   const context=model.defaultContext;
   let session, reading, ending, failureReason, closed=false;
@@ -521,9 +563,9 @@ export function take({passage,level,emit,heard,warsh,onEnded,experimentalQalqala
       session.reportRecited(first.surah,first.ayah,last.ayah);
     }
     if(warsh || !model.calibration || !finalDecode) return;
-    const segments=splitTake(index,passage,finalDecode,meter.quiet,level);
+    const segments=splitTake(index,passage,finalDecode,meter.quiet);
     if(!segments.length)return;
-    const {default:table}=await import('./tasmi-rules.js?v=3.6.6');
+    const {default:table}=await import('./tasmi-rules.js?v=3.8.0');
     const ctx=model.calibration.context(context);
     if(!ctx || !Object.values(ctx.sites).some(rule=>rule.status==='validated'))return;
     const optIn=experimentalQalqalah ? ['qalqalah'] : [];
@@ -537,7 +579,7 @@ export function take({passage,level,emit,heard,warsh,onEnded,experimentalQalqala
       catch(error){if(error.code==='incomplete_take')continue; throw error;}
       checked.push(key);
       const names=ids=>ids.map(id=>model.tokens.name(id)).join(' ') || '∅';
-      for (const flag of flags(result,ref,ctx,level)) {
+      for (const flag of flags(result,ref,ctx)) {
         const {cls,word,i}=flag;
         const warning={...flag,type:'checker',state:'confirmed',id:[key,i,cls].join('-'),
           location:{surah,ayah,word},errorClass:cls};

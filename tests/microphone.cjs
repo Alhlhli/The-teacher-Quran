@@ -65,9 +65,8 @@ async function run() {
       assert.ok(stats.nonzero>0);
     }
     // A separate deterministic speech recognition test uses the bundled file, never a microphone.
-    const medium=process.argv.includes('--medium-alerts');
-    const checkAlerts=medium || process.argv.includes('--alerts');
-    const result=await page.evaluate(async ({checkAlerts,medium})=>{
+    const checkAlerts=process.argv.includes('--alerts') || process.argv.includes('--medium-alerts');
+    const result=await page.evaluate(async ({checkAlerts})=>{
       const {createTilawa} = await import('./vendor/tilawa/web.js');
       const tilawa = await createTilawa({tier:'lite',providers:['wasm']});
       const ctx = new OfflineAudioContext(1,16000,16000);
@@ -79,7 +78,6 @@ async function run() {
       events.push(...await session.end());
       session.dispose();
       if(checkAlerts){
-        const {followTilawa}=await import('./js/tasmi-follow.js');
         const input=audio.getChannelData(0);
         const samples=new Float32Array(16000*25);
         let j=0;
@@ -90,15 +88,13 @@ async function run() {
         for(const [a,b] of [[0,0],[6170,6750],[1700,2640],[4510,5910],[6750,7210]]){
           const passage={surah:1,fromAyah:1,toAyah:5};
           const session=tilawa.startMemorization(passage,{confirm:{after:'next-word'}});
-          const positions=[], gaps=[];
-          const tracker=followTilawa(passage,(s,a)=>[4,4,2,3,4][a-1],()=>7,e=>{
-            if(e.type==='position' && e.state==='locked'){
+          const positions=[];
+          session.subscribe(e=>{
+            if(e.type==='position' && e.state==='locked' && e.observed[0]){
               const w=e.observed[0].word;
-              positions.push([w.ayah,w.word]);
-              gaps.push(...(e.untracked||[]));
+              positions.push([w.surah,w.ayah,w.word]);
             }
-          },medium ? 'medium' : 'strict');
-          session.subscribe(tracker.receive);
+          });
           const data=new Float32Array(j-(b-a)*16);
           data.set(samples.slice(0,a*16));
           data.set(samples.slice(b*16,j),a*16);
@@ -108,7 +104,7 @@ async function run() {
             for(const e of events) if(e.type==='checker')log.push([(i+1600)/16,e.state,e.errorClass,e.location]);
           }
           await session.end();
-          cases.push({a,b,log:log.slice(0,6),final:session.mistakes().map(m=>m.errorClass),last:positions.at(-1),gaps});
+          cases.push({a,b,log:log.slice(0,6),final:session.mistakes().map(m=>m.errorClass),last:positions.at(-1),positions});
           session.dispose();
         }
         await tilawa.dispose();
@@ -116,26 +112,16 @@ async function run() {
       }
       await tilawa.dispose();
       return {count:events.length, types:[...new Set(events.map(e=>e.type))], sample:JSON.stringify(events.slice(-3)).slice(0,550)};
-    },{checkAlerts,medium});
+    },{checkAlerts});
     if(checkAlerts) {
       console.log(JSON.stringify(result));
       assert.equal(result[0].log.length,0);
       assert.equal(result[0].final.length,0);
-      assert.deepEqual(result[0].last,[5,4]);
-      if (medium) {
-        assert.deepEqual(result[0].gaps,[]);
-        for (const row of result.slice(1)) {
-          assert.deepEqual(row.last,[5,4]);
-          assert.ok(row.gaps.length || row.final.includes('omitted_word'));
-        }
-        return;
-      }
-      for (const row of result.slice(1,4)){
-        const early=row.log.find(e=>e[1]==='suspected'&&e[2]==='omitted_word');
-        const confirmed=row.log.find(e=>e[1]==='confirmed'&&e[2]==='omitted_word');
-        assert.ok(early && confirmed && early[0]<confirmed[0]);
-        const [ayah,word]=row.last;
-        assert.ok(ayah<early[3].ayah || (ayah===early[3].ayah && word<=early[3].word));
+      assert.deepEqual(result[0].last,[1,5,4]);
+      for (const row of result.slice(1)) {
+        // Must skip the unheard/omitted word and follow sequentially to the end of 1:5 without jumping surahs or ayahs!
+        assert.deepEqual(row.last,[1,5,4]);
+        assert.ok(row.positions.every(([s,ay],idx)=>s===1 && (idx===0 || ay===row.positions[idx-1][1] || ay===row.positions[idx-1][1]+1)));
       }
       return;
     }

@@ -35,14 +35,11 @@ function check(c,heads,calibration=fixtures.calibration,input=c.input) {
   }
   const result=evaluateTake(heads,JSON.stringify(cal),c.context,input,c.opt_in);
   const reference=ref||{sources:{madd:{},gemination:{},qalqalah:{}}};
-  for (const [level,sites,duration] of [['normal','strict','strict'],['medium','balanced','balanced'],['strict','sensitive','balanced']]) {
-    const alerts=flags(result,reference,cal.contexts[c.context],level);
-    if (level==='normal') assert.deepEqual(flags(result,reference,cal.contexts[c.context]),alerts);
-    assert.deepEqual(alerts.filter(x=>x.expected).map(x=>[x.i,x.cls]),c.must_flag[sites]);
-    for(const [cls,items] of [['madd',c.madd.items],['gemination',c.gemination],['qalqalah',c.qalqalah]]) {
-      assert.deepEqual(alerts.filter(x=>x.cls===cls).map(x=>[x.i,x.count]),
-        items.filter(x=>x.flagged[duration]).map(x=>[x.i,x.count?.[duration]]));
-    }
+  const alerts=flags(result,reference,cal.contexts[c.context]);
+  assert.deepEqual(alerts.filter(x=>x.expected).map(x=>[x.i,x.cls]),c.must_flag.strict);
+  for(const [cls,items] of [['madd',c.madd.items],['gemination',c.gemination],['qalqalah',c.qalqalah]]) {
+    assert.deepEqual(alerts.filter(x=>x.cls===cls).map(x=>[x.i,x.count]),
+      items.filter(x=>x.flagged.strict).map(x=>[x.i,x.count?.strict]));
   }
   for(const field of metrics) compare(c[field],result[field],c.id+'.'+field);
 }
