@@ -5,7 +5,7 @@ const {chromium,devices}=require('playwright');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const {server}=require('./server.cjs');
-const path='./js/tasmi-v4.js?v=3.7.7';
+const path='./js/tasmi-v4.js?v=3.7.8';
 const fast=process.argv.includes('--tilawa');
 const published=process.argv.includes('--published');
 const mobile=process.argv.includes('--mobile');

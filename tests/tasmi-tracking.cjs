@@ -198,6 +198,11 @@ async function run(){
   const two={surah:1,fromAyah:1,toAyah:2};
   const final={tokens:timed,isFinal:true};
   assert.deepEqual(splitTake(pair,two,final,[[3680,4420]]).map(x=>x.ayah),[1,2]);
+  const afterFirst=[];
+  const withTail=track(pair,two,e=>{if(e.state==='locked')afterFirst.push(e.observed[0].word)},null,'medium');
+  const wrongAyahStart=[...tokens,...rows[3].units.map(id=>({id}))];
+  withTail({tokens:wrongAyahStart,isFinal:true});
+  assert.deepEqual(afterFirst.map(w=>w.ayah),[1,1,1,1]);
   // The gap disqualifies only the incomplete ayah, not the next whole take.
   const gapThenComplete={...final,tokens:timed.filter((_,i)=>i<9 || i>=16)};
   assert.deepEqual(splitTake(pair,two,gapThenComplete,[[3680,4420]],'medium').map(x=>x.ayah),[2]);

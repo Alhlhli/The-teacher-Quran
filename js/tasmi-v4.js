@@ -115,14 +115,15 @@ export function track(index, passage, emit, mark, level) {
   // Look ahead only from a known boundary, never from a suffix of a mismatch.
   const sounds = w => index.text.slice(w.start,w.end);
   let alternatives = [], recovery = [], anchors = [], tail = '', tailLimit = 0;
-  let lastSoundEnd, lastSoundToken;
+  let lastSoundEnd, lastSoundToken, lastLocked;
   function lock(at, untracked, tokenEnd=processed) {
     const word=index.words[at];
     next=at+1;
     pending=prefix='';
-    lookAhead();
     matched=true;
+    lastLocked=word;
     lastState='locked';
+    lookAhead();
     mark?.(word,word.end,tokenEnd,untracked);
     emit({type:'position',state:'locked',observed:[{word}],untracked});
   }
@@ -159,6 +160,8 @@ export function track(index, passage, emit, mark, level) {
     const expected = index.words[next];
     if (level !== 'medium' || !expected || expected.end > end) return;
     const previous = index.words[next-1];
+    // A gap can only be recovered inside the ayah already being followed.
+    if (lastLocked?.surah!==expected.surah || lastLocked.ayah!==expected.ayah) return;
     for (let i=next+1; i<=next+2; i++) {
       const w = index.words[i];
       if (!w || w.end>end || w.surah!==expected.surah || w.ayah!==expected.ayah) break;
@@ -265,7 +268,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.7'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.8'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;
