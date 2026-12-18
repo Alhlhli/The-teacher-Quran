@@ -120,6 +120,7 @@
       tierFull: 'كامل وأعلى دقة (Full ~68 MB)',
       levelTitle: "درجة التسميع",
       levelNames: ["عادي","متوسط","صارم"],
+      fastGapHint: "ينبّهك عند تجاوز كلمة أو كلمتين، ويتابع عند التعرّف على موضع قريب أو بداية الآية التالية.",
       gapHint: "يواصل التتبّع مع تنبيهك إذا تجاوز المؤشر كلمة أو كلمتين في الآية نفسها.",
       gapNotice: "تجاوز المؤشر «{0}» في {1}، الآية {2}.",
       tracked: "تتبّع التلاوة في {0}.",
@@ -261,6 +262,7 @@
       tierFull: 'Full & Highest Accuracy (~68 MB)',
       levelTitle: "Review level",
       levelNames: ["Normal","Medium","Strict"],
+      fastGapHint: "Alerts you when one or two words are passed over, then continues nearby or from the start of the next ayah.",
       gapHint: "Tracking continues with a notice for one or two words passed over within an ayah.",
       gapNotice: "The cursor passed over “{0}” in {1}, ayah {2}.",
       tracked: "Followed {0}.",
@@ -402,6 +404,7 @@
       tierFull: 'Complet & précis (~68 Mo)',
       levelTitle: "Niveau de contrôle",
       levelNames: ["Normal","Moyen","Strict"],
+      fastGapHint: "Signale un ou deux mots non suivis, puis reprend à proximité ou au début du verset suivant.",
       gapHint: "Le suivi continue et signale un ou deux mots non suivis dans le même verset.",
       gapNotice: "Le curseur a passé « {0} » dans {1}, verset {2}.",
       tracked: "Suivi de {0}.",
@@ -674,7 +677,7 @@
     for (const box of [el.tasmiLevel, el.mushafLevel]) {
       box.querySelector('.tasmi-level-label').textContent = tr('levelTitle');
       box.querySelector('.tasmi-stage-hint').textContent = tr(isV4() ? 'v4Levels' : 'fastLevels')[levels.indexOf(level)] +
-        (level==='medium' ? ' '+tr('gapHint') : '');
+        (level==='medium' ? ' '+tr(isV4() ? 'gapHint' : 'fastGapHint') : '');
       const group = box.querySelector('[role="group"]');
       for (const [i, value] of levels.entries()) {
         let button = group.children[i];
@@ -1114,7 +1117,7 @@
         await engine.prepare(SURAH_AYAH_COUNTS,signal,onProgress);
         return engine;
       }
-      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.7.8')]);
+      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.7.9')]);
       tasmiState.followTilawa=tracker.followTilawa;
       const instance=await web.createTilawa({tier:requestedTier,providers:['wasm'],signal,onProgress});
       tasmiState.tilawa=instance;
@@ -1486,6 +1489,10 @@
     }
     if (!['suspected','confirmed'].includes(e.state)) return;
     if (e.state==='suspected' && currentLevel()==='normal') return;
+    if (currentLevel()==='medium' && ['omitted_word','wrong_word'].includes(e.errorClass)) {
+      showNotice(tr('confirmed',e.location.ayah,e.location.word),String(e.id));
+      return;
+    }
     const confirmed=e.state==='confirmed';
     showNotice(tr(confirmed?'confirmed':'suspect',e.location.ayah,e.location.word),String(e.id),confirmed);
   }

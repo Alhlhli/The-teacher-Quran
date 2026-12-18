@@ -44,20 +44,41 @@ export function followTilawa(passage, wordCount, ayahCount, emit, level) {
     // The basmala can remain ambiguous until well into the next verse.
     // In a selected passage only, use a continuous exact span at our cursor.
     if (passage && event.state==='ambiguous' && next) {
-      const candidate=event.observed?.find(({word,per})=>per===0 &&
-        word.surah===next.surah && word.ayah===next.ayah &&
-        (word.word===next.word || word.word===next.word+1 || same(word,current)));
-      if (candidate) event={...event,state:'locked',observed:[candidate]};
+      const candidates=event.observed?.filter(({word,per,span})=>{
+        if (word.surah!==next.surah || word.ayah!==next.ayah) return false;
+        const distance=word.word-next.word;
+        if (per===0 && (distance===0 || distance===1 || same(word,current))) return true;
+        const start=span?.start;
+        const inRun=start?.surah===next.surah && start.ayah===next.ayah && start.word<=next.word;
+        return medium && inRun && (distance===0 || (omission && distance>=1 && distance<=2));
+      });
+      if (candidates?.length && (!medium || candidates.length===1)) {
+        event={...event,state:'locked',observed:[candidates[0]]};
+      }
     }
     const observed=event.observed?.[0], word=observed?.word;
     if (!word || event.state!=='locked') {
       if (current || blocked) return hold();
       return emit(event);
     }
-    const distance=next && word.surah===next.surah && word.ayah===next.ayah ? word.word-next.word : 0;
-    const shortGap=medium && locked && !event.relocated && (distance===1 || distance===2) &&
-      (observed.per===0 || omission);
-    const bypass=shortGap && observed.per===0 && blocked?.errorClass==='wrong_word' && same(blocked.location,next);
+    const start=observed.span?.start;
+    const local=next && word.surah===next.surah && word.ayah===next.ayah;
+    const distance=local ? word.word-next.word : 0;
+    const continuousSpan=local && start?.surah===next.surah && start.ayah===next.ayah &&
+      start.word<=next.word;
+    const hearingNextAyah=next && current?.surah===next.surah && current.ayah===next.ayah &&
+      word.surah===next.surah && word.ayah===next.ayah+1 &&
+      (observed.per===0 || (omission && start?.surah===next.surah && start.ayah===next.ayah && start.word<=next.word)) &&
+      (word.word===1 || (start?.surah===word.surah && start.ayah===word.ayah && start.word===1));
+    const remaining=hearingNextAyah ? wordCount(next.surah,next.ayah)-next.word+1 : 0;
+    const canRecover=medium && locked && !event.relocated;
+    const batchedOmission=medium && !event.relocated && omission && continuousSpan && distance>=1 && distance<=3;
+    const shortGap=batchedOmission || (canRecover && distance>=1 && distance<=2 &&
+      (observed.per===0 || continuousSpan || (omission && distance===1)));
+    const endGap=canRecover && remaining>=1 && remaining<=2;
+    const bypass=blocked?.errorClass==='wrong_word' &&
+      ((same(blocked.location,next) && (shortGap || endGap)) ||
+       (same(blocked.location,current) && same(word,next) && canRecover && observed.per===0));
     if (bypass) blocked=null;
     if (blocked) {
       // An omission can itself produce a position at the omitted word.
@@ -70,7 +91,7 @@ export function followTilawa(passage, wordCount, ayahCount, emit, level) {
       blocked=null;
     }
     if (omission && same(word,next) && !omission.away) return;
-    if (omission && !same(word,next) && !shortGap) {
+    if (omission && !same(word,next) && !shortGap && !endGap) {
       omission.away=true;
       return hold();
     }
@@ -78,21 +99,24 @@ export function followTilawa(passage, wordCount, ayahCount, emit, level) {
     if (current && !next && !same(word,current)) return;
     let untracked;
     if (next && !same(word,next) && !same(word,current)) {
-      const start=observed.span?.start;
-      const continuous=!waiting && !omission && !event.relocated && observed.per===0 &&
-        start?.surah===next.surah && start.ayah===next.ayah && start.word<=next.word;
+      const continuous=!waiting && !omission && !bypass && !event.relocated && observed.per===0 && continuousSpan;
       if (continuous && (distance===1 || (shortGap && distance===2))) {
         // One exact observation can include multiple spoken words.
         for(let i=0;i<distance;i++) visited.add(key({...next,word:next.word+i}));
-      } else if (shortGap) {
-        untracked=Array.from({length:distance},(_,i)=>({...next,word:next.word+i}));
-        for(const w of untracked) visited.add(key(w));
+      } else if (shortGap || endGap) {
+        const passed=Array.from({length:endGap ? remaining : distance},(_,i)=>({...next,word:next.word+i}));
+        untracked=batchedOmission ? passed.slice(0,1) : passed;
+        for(const w of passed) visited.add(key(w));
       } else return hold();
     }
     omission=null;
     waiting=false;
     current=word;
     visited.add(key(word));
+    if (endGap) {
+      // The locked span can contain several spoken words of the next ayah.
+      for(let i=1;i<word.word;i++) visited.add(key({...word,word:i}));
+    }
     next=after(word);
     emit(untracked ? {...event,untracked} : event);
   }

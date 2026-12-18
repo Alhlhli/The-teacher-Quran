@@ -141,6 +141,24 @@ async function run(){
     assert.deepEqual(log.filter(e=>e.type==='checker').map(e=>e.state),['suspected','confirmed']);
     assert.equal(tracker.relevant(pos(3)),level==='medium');
   }
+  for (const level of ['normal','medium','strict']) {
+    const {log,send,tracker}=tilawa(level);
+    [2,3,4].forEach(i=>send(pos(i)));
+    const omission={...wrong,errorClass:'omitted_word',location:pos(5),state:'suspected'};
+    tracker.receive(omission);
+    send(pos(1,8)); // never skip a whole ayah
+    send(pos(1,7,85)); // never relocate to another surah
+    send(pos(1,7),{},{relocated:true});
+    assert.equal(log.filter(e=>e.type==='position').at(-1).state,'lost');
+    send(pos(1,7));
+    if (level==='medium') {
+      assert.deepEqual(log.at(-1).untracked,[pos(5),pos(6)]);
+      tracker.receive({...omission,state:'confirmed'});
+      assert.equal(log.at(-1).state,'confirmed');
+      send(pos(2,7));
+      assert.deepEqual(log.at(-1).observed[0].word,pos(2,7));
+    } else assert.equal(log.filter(e=>e.type==='position').at(-1).state,'lost');
+  }
   const batch=tilawa();
   batch.send(pos(4),{span:{start:pos(2)}});
   assert.equal(batch.log.at(-1).state,'locked');
