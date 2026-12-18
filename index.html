@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="referrer" content="same-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c1119">
+  <meta name="theme-color" content="#fcf8f1">
   <meta name="color-scheme" content="light dark">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,13 +24,13 @@
   <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap">
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:ital,wght@0,400;0,700;1,400&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap"></noscript>
   
-  <link rel="stylesheet" href="style.css?v=8d79842a">
+  <link rel="stylesheet" href="style.css?v=03f077dd">
   <link rel="stylesheet" href="qcf4-fonts.css?v=c6719458">
   <link rel="stylesheet" media="print" onload="this.media='all'" href="tajweed-fonts.css?v=0e4cb922">
-  <link rel="stylesheet" media="print" onload="this.media='all'" href="tasmi.css?v=304ed9bf">
+  <link rel="stylesheet" media="print" onload="this.media='all'" href="tasmi.css?v=ca3c83dd">
   <noscript>
     <link rel="stylesheet" href="tajweed-fonts.css?v=0e4cb922">
-    <link rel="stylesheet" href="tasmi.css?v=304ed9bf">
+    <link rel="stylesheet" href="tasmi.css?v=ca3c83dd">
   </noscript>
 </head>
 <body>
@@ -80,11 +80,12 @@
         <div class="header-actions">
           <!-- Theme Palette (6 Themes) -->
           <div class="theme-palette-wrapper">
-            <div class="theme-palette" id="themePalette" role="radiogroup" aria-label="Palette Selector">
-              <button type="button" class="theme-swatch" data-theme-name="warmAmber" title="عسلي كهرماني دافئ" style="background-color: rgb(180, 85, 20);"></button>
-              <button type="button" class="theme-swatch" data-theme-name="islamicEmerald" title="أخضر زمردي إسلامي" style="background-color: rgb(15, 118, 78);"></button>
-              <button type="button" class="theme-swatch" data-theme-name="midnight" title="كحلي ليلي فاخر" style="background-color: rgb(30, 25, 60);"></button>
-              <button type="button" class="theme-swatch" data-theme-name="royalBlue" title="أزرق ملكي سماوي" style="background-color: rgb(90, 105, 215);"></button>
+            <div class="theme-palette" id="themePalette" role="group" aria-label="Palette Selector">
+              <button type="button" class="theme-swatch" data-theme-name="warmAmber" title="عسلي كهرماني دافئ" style="background-color: #916b4b;"></button>
+              <button type="button" class="theme-swatch" data-theme-name="islamicEmerald" title="أخضر زمردي إسلامي" style="background-color: #437562;"></button>
+              <button type="button" class="theme-swatch" data-theme-name="midnight" title="كحلي ليلي فاخر" style="background-color: #354451;"></button>
+              <button type="button" class="theme-swatch" data-theme-name="royalBlue" title="أزرق ملكي سماوي" style="background-color: #567197;"></button>
+              <button type="button" class="theme-swatch" data-theme-name="ivoryOlive" title="العاجي الزيتوني" style="background: linear-gradient(135deg, #fbfaf2 50%, #647644 50%);"></button>
               <button type="button" class="theme-swatch active" data-theme-name="calmBeige" title="بيج هادئ وقور" style="background-color: rgb(218, 196, 162);"></button>
               <button type="button" class="theme-swatch" data-theme-name="pearlLight" title="لؤلؤي فاتح نقي" style="background-color: rgb(235, 240, 248);"></button>
             </div>
@@ -1040,7 +1041,7 @@
             <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>2</kbd></td><td id="scMultiMode">نمط الاختيار المتعدد</td></tr>
             <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>M</kbd></td><td>فتح / إغلاق عارض المصحف والتفسير</td></tr>
             <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>R</kbd></td><td id="scReset">إعادة ضبط كامل للبرنامج (عدا التحميلات)</td></tr>
-            <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>T</kbd></td><td id="scTheme">تبديل ألوان الثيم (6 ثيمات)</td></tr>
+            <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>T</kbd></td><td id="scTheme">تبديل ألوان الثيم (7 ثيمات)</td></tr>
             <tr><td class="key-cell"><kbd>Ctrl</kbd> + <kbd>L</kbd></td><td id="scLang">تغيير لغة البرنامج</td></tr>
             <tr><td class="key-cell"><kbd>F1</kbd></td><td id="scHelp">عرض نافذة الاختصارات</td></tr>
             <tr><td class="key-cell"><kbd>Esc</kbd></td><td id="scClose">إغلاق النوافذ المنبثقة وعارض المصحف</td></tr>
@@ -1059,7 +1060,7 @@
       <div class="modal-header">
         <div class="about-header-titles">
           <h3 class="modal-title" id="aboutTitle">المصحف المعلم</h3>
-          <span class="about-version" id="aboutVersion" data-version="3.8.2">الإصدار 3.8.2</span>
+          <span class="about-version" id="aboutVersion" data-version="3.8.3">الإصدار 3.8.3</span>
         </div>
         <button type="button" class="modal-close-btn" data-close-modal="aboutModal">✕</button>
       </div>
@@ -1130,6 +1131,7 @@
                   <option value="warmAmber">عسلي كهرماني دافئ (Amber)</option>
                   <option value="royalBlue">أزرق ملكي سماوي (Royal Blue)</option>
                   <option value="pearlLight">لؤلؤي فاتح نقي (Pearl Light)</option>
+                  <option value="ivoryOlive">العاجي الزيتوني (Ivory Olive)</option>
                   <option value="calmBeige">بيج هادئ وقور (Calm Beige)</option>
                 </select>
               </div>
@@ -1718,7 +1720,7 @@
 
       </div>
       <div class="modal-footer">
-        <span class="settings-version" id="settingsVersion">الإصدار 3.8.2</span>
+        <span class="settings-version" id="settingsVersion">الإصدار 3.8.3</span>
         <button type="button" class="btn modal-action-btn" data-close-modal="settingsModal" id="btnSettingsClose">إغلاق</button>
       </div>
     </div>
@@ -1840,7 +1842,7 @@
   <script defer src="js/stats.js?v=e09d3a6b"></script>
   <script defer src="js/study.js?v=36837d9d"></script>
   <script defer src="js/sync.js?v=ef7a500a"></script>
-  <script defer src="js/ui.js?v=0c502631"></script>
+  <script defer src="js/ui.js?v=ca73e97c"></script>
   <script defer src="app.js?v=6e15c4fe"></script>
   <script defer src="tasmi.js?v=63dc3cf9"></script>
   <div id="tasmiEarlyAlert" role="status" aria-live="polite" hidden></div>

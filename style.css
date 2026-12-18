@@ -46,25 +46,8 @@
 /* كافة خطوط QCF4 (01..47 + QCF4_QBSML) معرّفة في qcf4-fonts.css */
 
 :root {
-  /* Default: Midnight Slate Theme */
-  --bg: #101620;
-  --header-bg: #0c1119;
-  --toolbar-bg: #151d29;
-  --island-bg: #171f2d;
-  --card-bg: #192230;
-  --card-hover: #212d40;
-  --card-selected: #183446;
-  --card-border: #263246;
-  --card-selected-border: #f5c518;
-  --text-primary: #f3f6fa;
-  --text-secondary: #98a8bc;
-  --accent-gold: #f5c518;
-  --accent-secondary: #4a90e2;
-  --btn-bg: #1e2838;
-  --btn-hover: #2a364c;
-  --accent-green: #2ecc71;
-  --is-dark: 1;
-
+  --on-accent: #18201f;
+  --play-end: var(--accent-secondary);
   --font-family: "Noto Naskh Arabic", "Segoe UI", -apple-system, BlinkMacSystemFont, Tahoma, sans-serif;
   --font-quran: "QCF4_Hafs_45", "QCF4_Hafs_46", "QCF4_Hafs_47", "QCF4_Hafs_01", "QCF4_QBSML", "Amiri Quran", "Amiri", serif;
   --radius-sm: 6px;
@@ -75,92 +58,95 @@
   --transition-normal: 0.25s ease;
 }
 
-/* 1. Theme: Midnight (Default) */
+/* 1. Midnight */
+:root,
 [data-theme="midnight"] {
-  --bg: #101620;
-  --header-bg: #0c1119;
-  --toolbar-bg: #151d29;
-  --island-bg: #171f2d;
-  --card-bg: #192230;
-  --card-hover: #212d40;
-  --card-selected: #183446;
-  --card-border: #263246;
-  --card-selected-border: #f5c518;
-  --text-primary: #f3f6fa;
-  --text-secondary: #98a8bc;
-  --accent-gold: #f5c518;
-  --accent-secondary: #4a90e2;
-  --btn-bg: #1e2838;
-  --btn-hover: #2a364c;
-  --accent-green: #2ecc71;
+  --bg: #171e26;
+  --header-bg: #141a21;
+  --toolbar-bg: #1d2630;
+  --island-bg: #212b35;
+  --card-bg: #222c36;
+  --card-hover: #293641;
+  --card-selected: #303e49;
+  --card-border: #394652;
+  --text-primary: #e5e8e8;
+  --text-secondary: #b5c1cb;
+  --accent-gold: #dac392;
+  --accent-secondary: #a3bed2;
+  --btn-bg: #293540;
+  --btn-hover: #354451;
+  --accent-green: #91c3a9;
+  --card-selected-border: var(--accent-gold);
   --is-dark: 1;
 }
 
 /* 2. Theme: Islamic Emerald */
 [data-theme="islamicEmerald"] {
-  --bg: #0a1a14;
-  --header-bg: #07140f;
-  --toolbar-bg: #0e221a;
-  --island-bg: #0f261d;
-  --card-bg: #112a20;
-  --card-hover: #18382b;
-  --card-selected: #144632;
-  --card-border: #1c3e30;
-  --card-selected-border: #2ecc71;
-  --text-primary: #f3f6fa;
-  --text-secondary: #98a8bc;
-  --accent-gold: #2ecc71;
-  --accent-secondary: #f1c40f;
-  --btn-bg: #163026;
-  --btn-hover: #1e4032;
-  --accent-green: #2ecc71;
+  --bg: #14211f;
+  --header-bg: #111d1b;
+  --toolbar-bg: #1b2b28;
+  --island-bg: #20332e;
+  --card-bg: #20302d;
+  --card-hover: #283e37;
+  --card-selected: #2a423a;
+  --card-border: #365149;
+  --text-primary: #e2ebe5;
+  --text-secondary: #b0c6bb;
+  --accent-gold: #9ecbb2;
+  --accent-secondary: #d9c49c;
+  --btn-bg: #263933;
+  --btn-hover: #314a40;
+  --accent-green: #a1cdb7;
+  --card-selected-border: var(--accent-gold);
   --is-dark: 1;
 }
 
 /* 3. Theme: Warm Amber */
 [data-theme="warmAmber"] {
-  --bg: #1c120c;
-  --header-bg: #140d08;
-  --toolbar-bg: #241810;
-  --island-bg: #261a11;
-  --card-bg: #2a1c13;
-  --card-hover: #38261a;
-  --card-selected: #462a14;
-  --card-border: #3c281c;
-  --card-selected-border: #f39c12;
-  --text-primary: #f3f6fa;
-  --text-secondary: #98a8bc;
-  --accent-gold: #f39c12;
-  --accent-secondary: #e67e22;
-  --btn-bg: #302016;
-  --btn-hover: #402c1e;
-  --accent-green: #2ecc71;
+  --bg: #241f1c;
+  --header-bg: #1e1a18;
+  --toolbar-bg: #2d2621;
+  --island-bg: #342d28;
+  --card-bg: #322b26;
+  --card-hover: #40362e;
+  --card-selected: #493b30;
+  --card-border: #51443a;
+  --text-primary: #eee6dc;
+  --text-secondary: #cbbcac;
+  --accent-gold: #e1bc8a;
+  --accent-secondary: #d6ab92;
+  --btn-bg: #3b312b;
+  --btn-hover: #483c33;
+  --accent-green: #abc4a9;
+  --card-selected-border: var(--accent-gold);
   --is-dark: 1;
 }
 
 /* 4. Theme: Royal Blue */
 [data-theme="royalBlue"] {
-  --bg: #0e1628;
-  --header-bg: #0a101e;
-  --toolbar-bg: #121c32;
-  --island-bg: #141f38;
-  --card-bg: #16233e;
-  --card-hover: #1e3052;
-  --card-selected: #203a6e;
-  --card-border: #233458;
-  --card-selected-border: #60a5fa;
-  --text-primary: #f3f6fa;
-  --text-secondary: #98a8bc;
-  --accent-gold: #60a5fa;
-  --accent-secondary: #818cf8;
-  --btn-bg: #1c2a48;
-  --btn-hover: #263860;
-  --accent-green: #2ecc71;
+  --bg: #181f2e;
+  --header-bg: #151b28;
+  --toolbar-bg: #20293a;
+  --island-bg: #232e42;
+  --card-bg: #242f43;
+  --card-hover: #2d3a50;
+  --card-selected: #31425b;
+  --card-border: #3c4b63;
+  --text-primary: #e3e9f2;
+  --text-secondary: #b6c3d7;
+  --accent-gold: #abc8e9;
+  --accent-secondary: #c2bce2;
+  --btn-bg: #293750;
+  --btn-hover: #354662;
+  --accent-green: #9ac9b9;
+  --card-selected-border: var(--accent-gold);
   --is-dark: 1;
 }
 
 /* 5. Theme: Pearl Light */
 [data-theme="pearlLight"] {
+  --on-accent: white;
+  --play-end: #126444;
   --bg: #f4f7fa;
   --header-bg: #ffffff;
   --toolbar-bg: #eef2f7;
@@ -182,6 +168,7 @@
 
 /* 6. Theme: Calm Beige */
 [data-theme="calmBeige"] {
+  --play-end: #d69745;
   --bg: #f6f1e8;
   --header-bg: #fcf8f1;
   --toolbar-bg: #eee7db;
@@ -199,6 +186,38 @@
   --btn-hover: #e4dad2;
   --accent-green: #2ecc71;
   --is-dark: 0;
+}
+
+[data-theme="ivoryOlive"] {
+  --bg: #f3f0e3;
+  --header-bg: #eae9d8;
+  --toolbar-bg: #eeeedd;
+  --island-bg: #fbf9ef;
+  --card-bg: #fbfaf2;
+  --card-hover: #efefdc;
+  --card-selected: #e2e7cc;
+  --card-border: #cccfb5;
+  --text-primary: #303826;
+  --text-secondary: #575f47;
+  --accent-gold: #4c602e;
+  --accent-secondary: #795429;
+  --btn-bg: #e8ead5;
+  --btn-hover: #dce2c4;
+  --accent-green: #3d6747;
+  --card-selected-border: var(--accent-gold);
+  --is-dark: 0;
+  --on-accent: #fffef5;
+  --play-end: #65743f;
+}
+
+html { color-scheme: dark; }
+html:is([data-theme="calmBeige"], [data-theme="pearlLight"], [data-theme="ivoryOlive"]) {
+  color-scheme: light;
+}
+
+[data-theme="ivoryOlive"] .quran-word.word-active {
+  color: #273c16 !important;
+  border-bottom-color: #485e29 !important;
 }
 
 /* Base Styles */
@@ -332,6 +351,8 @@ html, body {
   outline: none;
 }
 
+.theme-swatch:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 4px; }
+
 .theme-swatch:hover {
   transform: scale(1.18);
 }
@@ -368,12 +389,12 @@ html, body {
 }
 
 .header-btn.primary-btn {
-  border-color: rgba(245, 197, 24, 0.4);
+  border-color: color-mix(in srgb, var(--accent-gold) 30%, transparent);
 }
 
 .header-btn.primary-btn:hover {
   border-color: var(--accent-gold);
-  box-shadow: 0 0 8px rgba(245, 197, 24, 0.25);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-gold) 19%, transparent);
 }
 
 /* Dropdown Menu System */
@@ -477,7 +498,7 @@ html, body {
 .reciter-card.active {
   background-color: var(--card-selected);
   border-color: var(--card-selected-border);
-  box-shadow: 0 0 10px rgba(245, 197, 24, 0.2);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent-gold) 15%, transparent);
 }
 
 .reciter-info {
@@ -563,14 +584,14 @@ html, body {
 }
 
 .highlight-tool-btn {
-  border-color: rgba(245, 197, 24, 0.5);
+  border-color: color-mix(in srgb, var(--accent-gold) 38%, transparent);
   color: var(--accent-gold);
 }
 
 .highlight-tool-btn.active {
   background-color: var(--card-selected);
   border-color: var(--accent-gold);
-  box-shadow: 0 0 8px rgba(245, 197, 24, 0.3);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-gold) 23%, transparent);
 }
 
 /* Student Voice Practice Button */
@@ -629,8 +650,8 @@ html, body {
 
 .action-btn-main:hover {
   background-color: var(--accent-gold);
-  color: #000000;
-  box-shadow: 0 0 12px rgba(245, 197, 24, 0.4);
+  color: var(--on-accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent-gold) 30%, transparent);
 }
 
 .instant-play-label {
@@ -684,7 +705,7 @@ html, body {
 .search-input:focus {
   width: 190px;
   border-color: var(--accent-gold);
-  box-shadow: 0 0 6px rgba(245, 197, 24, 0.3);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--accent-gold) 23%, transparent);
 }
 
 .clear-search-btn {
@@ -745,7 +766,7 @@ html, body {
   height: 30px;
   padding: 0 14px;
   background: var(--accent-gold);
-  color: #000000;
+  color: var(--on-accent);
   border: none;
   border-radius: var(--radius-sm);
   font-weight: 700;
@@ -899,14 +920,14 @@ html, body {
 .surah-card.playing {
   border: 2px solid var(--accent-gold);
   background-color: var(--card-selected);
-  box-shadow: 0 0 14px rgba(245, 197, 24, 0.35);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent-gold) 26%, transparent);
   animation: pulseCard 2s infinite ease-in-out;
 }
 
 @keyframes pulseCard {
-  0% { box-shadow: 0 0 8px rgba(245, 197, 24, 0.25); }
-  50% { box-shadow: 0 0 16px rgba(245, 197, 24, 0.45); }
-  100% { box-shadow: 0 0 8px rgba(245, 197, 24, 0.25); }
+  0% { box-shadow: 0 0 8px color-mix(in srgb, var(--accent-gold) 19%, transparent); }
+  50% { box-shadow: 0 0 16px color-mix(in srgb, var(--accent-gold) 34%, transparent); }
+  100% { box-shadow: 0 0 8px color-mix(in srgb, var(--accent-gold) 19%, transparent); }
 }
 
 /* Card Header: Number Badge & Selection/Play Icon */
@@ -939,7 +960,7 @@ html, body {
 
 .surah-card.playing .surah-num-badge {
   background-color: var(--accent-gold);
-  color: #000000;
+  color: var(--on-accent);
 }
 
 .card-state-icon {
@@ -959,7 +980,7 @@ html, body {
 
 .surah-card.playing .card-state-icon {
   background-color: var(--accent-gold);
-  color: #000000;
+  color: var(--on-accent);
 }
 
 .card-fav-btn {
@@ -1093,7 +1114,7 @@ html, body {
 }
 
 .workspace-splitter.dragging::after {
-  color: #12101e;
+  color: var(--on-accent);
 }
 
 .mushaf-side-panel {
@@ -1921,7 +1942,7 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
 .tafsir-goto-text:hover {
   background-color: var(--accent-gold);
   border-color: var(--accent-gold);
-  color: #12101e;
+  color: var(--on-accent);
 }
 
 .tafsir-message {
@@ -1983,7 +2004,7 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
 .encyclopedia-print-btn:hover {
   background-color: var(--accent-gold);
   border-color: var(--accent-gold);
-  color: #12101e;
+  color: var(--on-accent);
 }
 
 .mindmap-topics-flow {
@@ -2234,17 +2255,17 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent-gold), #e67e22);
-  color: #000000;
+  background: linear-gradient(135deg, var(--accent-gold), var(--play-end));
+  color: var(--on-accent);
   border: none;
-  box-shadow: 0 4px 14px rgba(245, 197, 24, 0.4);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-gold) 30%, transparent);
 }
 
 .play-pause-btn:hover {
-  background: linear-gradient(135deg, #ffffff, var(--accent-gold));
-  color: #000000;
+  background: linear-gradient(135deg, var(--play-end), var(--accent-gold));
+  color: var(--on-accent);
   transform: scale(1.1);
-  box-shadow: 0 6px 18px rgba(245, 197, 24, 0.6);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-gold) 45%, transparent);
 }
 
 .play-pause-btn .media-svg {
@@ -2264,7 +2285,7 @@ html.no-dark-images[data-theme="royalBlue"] .mushaf-page-image {
   font-size: 0.6rem;
   font-weight: 800;
   background-color: var(--accent-gold);
-  color: #000000;
+  color: var(--on-accent);
   border-radius: 50%;
   width: 13px;
   height: 13px;
@@ -2908,12 +2929,12 @@ kbd {
 .download-btn.highlight {
   border-color: var(--accent-gold);
   color: var(--accent-gold);
-  background-color: rgba(245, 197, 24, 0.08);
+  background-color: color-mix(in srgb, var(--accent-gold) 6%, transparent);
 }
 
 .download-btn.highlight:hover {
   background-color: var(--accent-gold);
-  color: #101620;
+  color: var(--on-accent);
 }
 
 .download-actions-row {
@@ -3028,7 +3049,7 @@ kbd {
 
 .mobile-nav-tab.active {
   background-color: var(--accent-gold);
-  color: #12101e;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -3249,16 +3270,16 @@ kbd {
 }
 
 .quran-word:hover {
-  background-color: rgba(245, 197, 24, 0.2);
+  background-color: color-mix(in srgb, var(--accent-gold) 15%, transparent);
   color: var(--accent-gold);
 }
 
 .quran-word.word-active {
-  background-color: rgba(245, 197, 24, 0.28) !important;
-  color: var(--accent-gold) !important;
+  background-color: color-mix(in srgb, var(--accent-gold) 21%, transparent) !important;
+  color: var(--text-primary) !important;
   border-bottom: 2.5px solid var(--accent-gold) !important;
   border-radius: 3px;
-  text-shadow: 0 0 8px rgba(245, 197, 24, 0.4);
+  text-shadow: none;
 }
 
 [data-theme="pearlLight"] .quran-word.word-active,
@@ -3271,13 +3292,13 @@ kbd {
 
 .quran-word.verse-active,
 .verse-sign.verse-active {
-  background-color: rgba(245, 197, 24, 0.12);
+  background-color: color-mix(in srgb, var(--accent-gold) 9%, transparent);
 }
 
 .tafsir-item.tafsir-active {
   border-color: var(--accent-gold) !important;
-  background-color: rgba(245, 197, 24, 0.12) !important;
-  box-shadow: 0 0 16px rgba(245, 197, 24, 0.3) !important;
+  background-color: color-mix(in srgb, var(--accent-gold) 9%, transparent) !important;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--accent-gold) 23%, transparent) !important;
   transform: translateX(-4px);
   transition: all 0.2s ease;
 }
@@ -3289,8 +3310,8 @@ kbd {
 
 .mindmap-block.mindmap-active {
   border-color: var(--accent-gold) !important;
-  background: linear-gradient(135deg, rgba(245, 197, 24, 0.15), var(--toolbar-bg)) !important;
-  box-shadow: 0 0 14px rgba(245, 197, 24, 0.25) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-gold) 11%, transparent), var(--toolbar-bg)) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent-gold) 19%, transparent) !important;
   transform: translateX(-4px);
 }
 
@@ -3359,8 +3380,8 @@ kbd {
 
 .page-nav-btn.quicknav-switch,
 .page-nav-btn.quicknav-follow {
-  background-color: rgba(245, 197, 24, 0.12);
-  border-color: rgba(245, 197, 24, 0.4);
+  background-color: color-mix(in srgb, var(--accent-gold) 9%, transparent);
+  border-color: color-mix(in srgb, var(--accent-gold) 30%, transparent);
   color: var(--accent-gold);
   font-weight: 600;
 }
@@ -3368,7 +3389,7 @@ kbd {
 .page-nav-btn.quicknav-switch:hover,
 .page-nav-btn.quicknav-follow:hover {
   background-color: var(--accent-gold);
-  color: #12101e;
+  color: var(--on-accent);
 }
 
 /* Settings Tabs Navigation */
@@ -3551,7 +3572,7 @@ kbd {
   z-index: -1;
   inset: 4% var(--verse-right) 4% var(--verse-left);
   border-radius: 5px;
-  background: var(--verse-tint, rgba(245,197,24,.14));
+  background: var(--verse-tint, color-mix(in srgb, var(--accent-gold) 11%, transparent));
 }
 [data-highlight-style="emerald"] { --verse-tint: rgba(46,204,113,.15); }
 [data-highlight-style="blue"] { --verse-tint: rgba(74,144,226,.15); }

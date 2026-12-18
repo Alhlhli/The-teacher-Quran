@@ -242,16 +242,20 @@ function createUi(app) {
     state.theme = themeName;
     localStorage.setItem('quran_theme', themeName);
     dom.html.setAttribute('data-theme', themeName);
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    themeColor.content = getComputedStyle(dom.html).getPropertyValue('--header-bg').trim();
 
     document.querySelectorAll('.theme-swatch').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-theme-name') === themeName);
+      const selected = btn.dataset.themeName === themeName;
+      btn.classList.toggle('active', selected);
+      btn.setAttribute('aria-pressed', String(selected));
     });
 
     if (dom.selTheme) dom.selTheme.value = themeName;
   }
 
   function cycleTheme() {
-    const themes = ['midnight', 'islamicEmerald', 'warmAmber', 'royalBlue', 'pearlLight', 'calmBeige'];
+    const themes = Array.from(dom.selTheme.options, option => option.value);
     const nextIdx = (themes.indexOf(state.theme) + 1) % themes.length;
     applyTheme(themes[nextIdx]);
   }
@@ -371,7 +375,7 @@ function createUi(app) {
       scSingleMode: ['نمط الاختيار الفردي', 'Single-Select Mode', 'Mode sélection unique'],
       scMultiMode: ['نمط الاختيار المتعدد', 'Multi-Select Mode', 'Mode sélection multiple'],
       scReset: ['إعادة ضبط كامل للبرنامج (عدا التحميلات)', 'Full Reset (keeps downloads)', 'Réinitialisation complète (hors téléchargements)'],
-      scTheme: ['تبديل ألوان الثيم (6 ثيمات)', 'Cycle Theme (6 themes)', 'Changer de thème (6 thèmes)'],
+      scTheme: ['تبديل ألوان الثيم (7 ثيمات)', 'Cycle Theme (7 themes)', 'Changer de thème (7 thèmes)'],
       scLang: ['تغيير لغة البرنامج', 'Cycle Interface Language', 'Changer la langue'],
       scHelp: ['عرض نافذة الاختصارات', 'Show Shortcuts Dialog', 'Afficher les raccourcis'],
       scClose: ['إغلاق النوافذ المنبثقة وعارض المصحف', 'Close Modals / Mushaf Viewer', 'Fermer les fenêtres et le Mushaf'],

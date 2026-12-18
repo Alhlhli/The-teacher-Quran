@@ -42,7 +42,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 12px;
-  background: linear-gradient(90deg, rgba(46, 204, 113, 0.14), rgba(245, 197, 24, 0.1));
+  background: linear-gradient(90deg, rgba(46, 204, 113, 0.14), color-mix(in srgb, var(--accent-gold) 8%, transparent));
   border-bottom: 1px solid var(--accent-green);
   font-size: 0.8rem;
   flex-wrap: wrap;
@@ -362,7 +362,7 @@
 
 .tasmi-state-pill.state-acquiring,
 .tasmi-state-pill.state-ambiguous {
-  background: rgba(245, 197, 24, 0.15);
+  background: color-mix(in srgb, var(--accent-gold) 11%, transparent);
   border-color: var(--accent-gold);
   color: var(--accent-gold);
 }
@@ -474,7 +474,7 @@
 }
 
 .tasmi-w:hover {
-  background: rgba(245, 197, 24, 0.16);
+  background: color-mix(in srgb, var(--accent-gold) 12%, transparent);
 }
 
 .tasmi-w.tasmi-w-said {
@@ -482,7 +482,7 @@
 }
 
 .tasmi-w.tasmi-w-current {
-  background: rgba(245, 197, 24, 0.26);
+  background: color-mix(in srgb, var(--accent-gold) 20%, transparent);
   color: var(--accent-gold);
   border-bottom: 2.5px solid var(--accent-gold);
 }
@@ -798,7 +798,7 @@
 #btnPracticeOptions, #btnMushafTasmiStartStop { min-height: 34px; }
 
 .mushaf-tasmi-bar.mtb-pulse {
-  box-shadow: 0 0 0 2px var(--accent-gold), 0 6px 18px rgba(245, 197, 24, 0.25);
+  box-shadow: 0 0 0 2px var(--accent-gold), 0 6px 18px color-mix(in srgb, var(--accent-gold) 19%, transparent);
 }
 
 .mtb-row {
@@ -865,12 +865,12 @@
 }
 
 [data-theme="pearlLight"] .mtb-start-btn,
-[data-theme="calmBeige"] .mtb-start-btn {
+:is([data-theme="calmBeige"], [data-theme="ivoryOlive"]) .mtb-start-btn {
   color: #196f3d;
 }
 
 [data-theme="pearlLight"] .mtb-start-btn.is-listening,
-[data-theme="calmBeige"] .mtb-start-btn.is-listening {
+:is([data-theme="calmBeige"], [data-theme="ivoryOlive"]) .mtb-start-btn.is-listening {
   color: #b03a2e;
 }
 
