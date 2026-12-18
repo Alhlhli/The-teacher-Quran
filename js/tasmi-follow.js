@@ -54,6 +54,11 @@ export function followTilawa(passage, wordCount, ayahCount, emit, level) {
       if (current || blocked) return hold();
       return emit(event);
     }
+    const distance=next && word.surah===next.surah && word.ayah===next.ayah ? word.word-next.word : 0;
+    const shortGap=medium && locked && !event.relocated && (distance===1 || distance===2) &&
+      (observed.per===0 || omission);
+    const bypass=shortGap && observed.per===0 && blocked?.errorClass==='wrong_word' && same(blocked.location,next);
+    if (bypass) blocked=null;
     if (blocked) {
       // An omission can itself produce a position at the omitted word.
       // Wait for a retry after the engine has moved away, or a resolution.
@@ -64,9 +69,6 @@ export function followTilawa(passage, wordCount, ayahCount, emit, level) {
       if (!blocked.away) return hold();
       blocked=null;
     }
-    const distance=next && word.surah===next.surah && word.ayah===next.ayah ? word.word-next.word : 0;
-    const shortGap=medium && locked && !event.relocated && (distance===1 || distance===2) &&
-      (observed.per===0 || omission);
     if (omission && same(word,next) && !omission.away) return;
     if (omission && !same(word,next) && !shortGap) {
       omission.away=true;

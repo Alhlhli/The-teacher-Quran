@@ -95,6 +95,7 @@
       stageListeningMemorize: 'ابدأ بقراءة المقطع المحدد…',
       stageListeningFree: 'اقرأ بضع كلمات من أي سورة؛ سيتعرّف المحرك على موضعك تلقائياً…',
       stageAmbiguousHint: 'تتشابه هذه الكلمات مع أكثر من موضع، استمر في التلاوة…',
+      stageRecoverHint: "تابع القراءة. سيستأنف المؤشر التتبّع عند التعرّف على الكلمات التالية.",
       stageLostHint: 'توقّف المؤشر. أعد قراءة الكلمة المنتظرة لمتابعة التسميع.',
       retryPlace: 'أعد الكلمة {1} من الآية {0}',
       summaryTitle: '📊 ملخص جلسة التسميع',
@@ -235,6 +236,7 @@
       stageListeningMemorize: 'Begin reciting the selected passage…',
       stageListeningFree: 'Recite a few words from any surah to locate your place…',
       stageAmbiguousHint: 'A few verses match; keep reciting…',
+      stageRecoverHint: "Keep reading. The cursor will resume when it recognizes the next words.",
       stageLostHint: 'Tracking paused. Repeat the expected word to continue.',
       retryPlace: 'Repeat word {1} of verse {0}',
       summaryTitle: '📊 Recitation Summary',
@@ -375,6 +377,7 @@
       stageListeningMemorize: 'Commencez la récitation du passage choisi…',
       stageListeningFree: 'Récitez quelques mots pour localiser le verset…',
       stageAmbiguousHint: 'Plusieurs versets correspondent ; continuez…',
+      stageRecoverHint: "Continuez à lire. Le suivi reprendra dès que les mots suivants seront reconnus.",
       stageLostHint: 'Suivi en pause. Répétez le mot attendu pour continuer.',
       retryPlace: 'Répétez le mot {1} du verset {0}',
       summaryTitle: '📊 Résumé de récitation',
@@ -941,7 +944,8 @@
 
   function updateLiveBanner() {
     const pending=tasmiState.isListening && tasmiState.pendingWord;
-    const placeText = pending ? tr('retryPlace',pending.ayah,pending.word) : tasmiState.activePos
+    const recovering=pending && currentLevel()==='medium';
+    const placeText = pending && !recovering ? tr('retryPlace',pending.ayah,pending.word) : tasmiState.activePos
       ? `${getSurahTitle(tasmiState.activePos.surah)} • ${tasmiState.activePos.ayah}`
       : tr('bannerListening');
     const count = tasmiState.mistakes.size;
@@ -1053,7 +1057,7 @@
 
   const isV4=()=>tasmiState.tier==='v4';
   const engineName=()=>isV4()?'TajweedFormer V4':'Tilawa';
-  const v4=()=>import('./js/tasmi-v4.js?v=3.7.5');
+  const v4=()=>import('./js/tasmi-v4.js?v=3.7.6');
   function showHeard(decoded) {
     const box=el.tasmiHeard;
     const tokens=decoded.tokens;
@@ -1110,7 +1114,7 @@
         await engine.prepare(SURAH_AYAH_COUNTS,signal,onProgress);
         return engine;
       }
-      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.7.5')]);
+      const [web,tracker]=await Promise.all([import(TILAWA_WEB_PATH),import('./js/tasmi-follow.js?v=3.7.6')]);
       tasmiState.followTilawa=tracker.followTilawa;
       const instance=await web.createTilawa({tier:requestedTier,providers:['wasm'],signal,onProgress});
       tasmiState.tilawa=instance;
@@ -1493,7 +1497,7 @@
         setTrackerPill('lost');
         tasmiState.pendingWord=e.expected;
         updateLiveBanner();
-        el.lblTasmiStageHint.textContent = tr('stageLostHint');
+        el.lblTasmiStageHint.textContent = tr(currentLevel()==='medium' ? 'stageRecoverHint' : 'stageLostHint');
       } else if (e.state === 'ambiguous') {
         setTrackerPill('ambiguous');
         el.lblTasmiStageHint.textContent = tr('stageAmbiguousHint');

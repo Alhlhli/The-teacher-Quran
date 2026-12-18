@@ -82,6 +82,9 @@ async function test(){
     await page.evaluate(()=>{ window.receive=null; });
     await page.click('#btnTasmiStartStop');
     await page.waitForFunction(()=>window.receive);
+    await page.evaluate(()=>window.receive({type:'position',state:'lost',observed:[],expected:{surah:1,ayah:1,word:3}}));
+    assert.match(await page.textContent('#lblTasmiStageHint'),/تابع القراءة/);
+    assert.doesNotMatch(await page.textContent('#lblTasmiIslandPlace'),/أعد/);
     await page.evaluate(()=>{
       const at=word=>({surah:1,ayah:1,word});
       window.receive({type:'position',state:'locked',observed:[{word:at(4)}],untracked:[at(3)]});

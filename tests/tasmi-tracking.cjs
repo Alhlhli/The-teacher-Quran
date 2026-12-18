@@ -79,6 +79,13 @@ async function run(){
       {tokens:input.map(id=>({id})),isFinal:true});
     assert.equal(log.filter(e=>e.state==='locked').length,1);
   }
+  for (const [ids,locked] of [[[2,9,4,5],[1,4]],[[2,9,1,4],[1,3]],[[2,9,4],[1]]]) {
+    const log=[];
+    track(await smallModel([[2],[3],[4],[5]]),{surah:1,fromAyah:1,toAyah:1},e=>log.push(e),null,'medium')(
+      {tokens:ids.map(id=>({id})),isFinal:true});
+    assert.deepEqual(log.filter(e=>e.state==='locked').map(e=>e.observed[0].word.word),locked);
+    assert.deepEqual(log.flatMap(e=>(e.untracked||[]).map(w=>w.word)),locked.length===2?[2]:[]);
+  }
   const fastEvents=[];
   const fast=followTilawa({surah:84,fromAyah:6,toSurah:114,toAyah:6},()=>4,()=>25,
     e=>{if(e.type==='position')fastEvents.push(e.observed[0]?.word.word??e.state)});
@@ -136,7 +143,8 @@ async function run(){
     const {log,send,tracker}=tilawa();
     tracker.receive({...wrong,errorClass,state:'suspected',location:pos(2)});
     send(pos(3));
-    assert.equal(log.filter(e=>e.state==='locked').length,1);
+    assert.equal(log.filter(e=>e.state==='locked').length,errorClass==='wrong_word'?2:1);
+    if(errorClass==='wrong_word') assert.deepEqual(log.at(-1).untracked,[pos(2)]);
   }
   // Synthetic reference for the similar passages in 84 and 69. A full
   // competing phrase must not relocate either a free or selected take.

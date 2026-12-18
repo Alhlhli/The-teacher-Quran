@@ -103,9 +103,12 @@ export function track(index, passage, emit, mark, level) {
   // Navigation only. The decoder can join words without emitting word bars.
   // Look ahead only from a known boundary, never from a suffix of a mismatch.
   const sounds = w => index.text.slice(w.start,w.end);
-  let alternatives = [];
+  let alternatives = [], recovery = [], tail = '', tailLimit = 0;
   function lookAhead() {
     alternatives = [];
+    recovery = [];
+    tail = '';
+    tailLimit = 0;
     const expected = index.words[next];
     if (level !== 'medium' || !expected || expected.end > end) return;
     const previous = index.words[next-1];
@@ -113,11 +116,28 @@ export function track(index, passage, emit, mark, level) {
       const w = index.words[i];
       if (!w || w.end>end || w.surah!==expected.surah || w.ayah!==expected.ayah) break;
       const text = sounds(w);
+      const following = index.words[i+1];
+      if (following?.ayah===w.ayah && following.surah===w.surah && following.end<=end) {
+        recovery.push({i,text:text+sounds(following)});
+      }
       if (text && !sounds(expected).startsWith(text) &&
           !(previous && previous.start>=start && sounds(previous)===text)) {
         alternatives.push({i,text});
       }
     }
+    // A pair can restore the cursor after unclear sounds. Ignore pairs that
+    // could also belong to another position in the same local window.
+    recovery = recovery.filter(candidate=>{
+      for (let i=Math.max(0,next-1); i<=next+2; i++) {
+        if (i===candidate.i) continue;
+        const w=index.words[i], following=index.words[i+1];
+        if (w?.surah!==expected.surah || w.ayah!==expected.ayah ||
+            following?.surah!==expected.surah || following.ayah!==expected.ayah) continue;
+        if (sounds(w)+sounds(following)===candidate.text) return false;
+      }
+      return true;
+    });
+    tailLimit = Math.max(0,...recovery.map(pair=>pair.text.length));
   }
   lookAhead();
   function wait(state) {
@@ -128,8 +148,15 @@ export function track(index, passage, emit, mark, level) {
     const n = decoded.isFinal ? decoded.tokens.length : decoded.settled;
     if (!n || n < processed) return false;
     while (processed < n) {
-      const sound = phone(decoded.tokens[processed++].id, index.tokens);
-      if (!sound) continue;
+      const {id} = decoded.tokens[processed++];
+      const sound = phone(id, index.tokens);
+      if (!sound) {
+        if (level==='medium' && lastState==='lost' && id===index.tokens.wordBar) {
+          pending = prefix = '';
+          lookAhead();
+        }
+        continue;
+      }
       let untracked;
       matched = false;
       if (next == null) {
@@ -145,6 +172,7 @@ export function track(index, passage, emit, mark, level) {
         if (!word || word.end > end) return false;
         const target = sounds(word);
         pending = (pending + sound).slice(-target.length);
+        if (tailLimit) tail = (tail + sound).slice(-tailLimit);
         // At a joined verse boundary the decoder can omit the glottal
         // onset of alif wasl. Still require the rest of this exact word.
         const joined=word.wasl && word.start>start && pending.endsWith(target.slice(1));
@@ -153,13 +181,20 @@ export function track(index, passage, emit, mark, level) {
             prefix += sound;
             alternatives = alternatives.filter(a=>a.text.startsWith(prefix));
           }
-          if (alternatives.length !== 1 || alternatives[0].text !== prefix) {
-            if (!alternatives.length && !target.startsWith(pending)) wait('lost');
-            continue;
+          if (alternatives.length===1 && alternatives[0].text===prefix) {
+            const candidate=alternatives[0].i;
+            untracked = index.words.slice(next,candidate);
+            next = candidate;
+          } else {
+            const matches=recovery.filter(pair=>tail.endsWith(pair.text));
+            if (matches.length!==1) {
+              if (!alternatives.length && !target.startsWith(pending)) wait('lost');
+              continue;
+            }
+            const [{i}]=matches;
+            untracked = index.words.slice(next,i);
+            next = i+1;
           }
-          const candidate = alternatives[0].i;
-          untracked = index.words.slice(next,candidate);
-          next = candidate;
         }
       }
       const word = index.words[next++];
@@ -180,7 +215,7 @@ let connecting, download, model, index, progress, bytes;
 export async function client() {
   if (!key) throw failure('missing_key');
   if (!connecting) {
-    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.5'}))
+    connecting = loadSDK().then(sdk => sdk.TajweedClient.create({key,appVersion:'3.7.6'}))
       .catch(error => { connecting=null; throw error; });
   }
   return connecting;
